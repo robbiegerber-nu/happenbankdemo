@@ -25,6 +25,7 @@
   .phone-f { display: none; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .chips:empty { display: none; }
+  .dayhint { font-size: 13px; color: var(--text-secondary); }
   .chip.daypick { border: 2px solid var(--text-primary); color: var(--text-primary); font-weight: 600; min-height: 40px; }
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
@@ -79,7 +80,7 @@
     .card { padding: 14px; }
     .tile .v { font-size: 22px; }
     .name, .chip { min-height: 44px; }
-    .chip.daypick { order: 5; flex: 1 1 100%; }
+    .chip.daypick { order: 5; flex: 1 1 100%; } .dayhint { order: 6; flex: 1 1 100%; font-size: 12px; margin-top: -4px; }
   }
 </style>
 </head>
@@ -95,7 +96,7 @@
     <label class="filter"><span class="flabel">Day</span><select id="f-dow"></select></label>
     <button class="link-btn" id="f-reset" type="button">Reset</button>
   </div>
-  <button class="chip daypick" id="f-daypick" type="button" hidden></button>
+  <button class="chip daypick" id="f-daypick" type="button" hidden></button><span class="dayhint" id="f-dayhint" hidden></span>
   <span class="spacer"></span><button class="btn" id="copy-link" type="button">Copy link</button>
 </div></div>
 <main class="wrap" id="main">
@@ -230,7 +231,8 @@
     $('f-team').innerHTML = `<option value="">All</option>` + many(S.team) + teams().filter((t) => !S.site || t.site === S.site).map((t) => `<option value="${t.id}"${S.team.length === 1 && S.team[0] === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     $('f-dow').innerHTML = `<option value="">All</option>` + many(S.dow) + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
-    const dp = $('f-daypick'); dp.hidden = !S.day; if (S.day) { dp.textContent = `Day picked: ${dayName()} ×`; dp.setAttribute('aria-label', `Day picked: ${dayName()}. The whole page shows this day. Remove`); }
+    const dp = $('f-daypick'); dp.hidden = !S.day; if (S.day) { dp.textContent = `Day picked: ${dayName()} ×`; dp.setAttribute('aria-label', `Day picked: ${dayName()}. The whole page shows this day. Remove to see all of ${periodName()} again`); }
+    const dh = $('f-dayhint'); dh.hidden = !S.day; dh.textContent = S.day ? `Click × to see all of ${periodName()} again` : '';
     $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${G().name} agents (${G().serves}) · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? P.compare(S.days, W.s0, W.e0) : 'no full earlier period to compare'}`;
@@ -247,6 +249,8 @@
   const badge = (m, p) => (kpi(m).target == null ? '' : `<span class="status ${stat(m, p)}">${low(m, p) ? 'Too few' : STATUS_WORD[stat(m, p)]}</span>`);
 
   // the picked day, in full ("Thursday, Oct 8, 2026"), named on every pane it filters
+  // the chosen period as the Ending menu names it ("Nov 8–14, 2026", "Oct 2026", "Aug – Oct 2026")
+  const periodName = () => ($('f-end').selectedOptions[0]?.textContent || `${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))}`).replace(/\s*\(latest\)\s*$/, '');
   const dayName = () => (S.day ? `${DOW[dowOf(S.day)]}, ${fmt.date(S.day)}` : '');
   const dayOff = () => !!S.day && !A.iv.some((x) => x.d === S.day && x.c.open[x.j] > 0);   // a picked day with no one scheduled (reachable by a link)
   const noOne = () => `No one was scheduled on ${dayName()}.`;
