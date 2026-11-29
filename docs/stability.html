@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.4"></script>
+<script src="assets/site.js?v=3.6"></script>
 <script src="assets/spc.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -166,9 +166,10 @@
   Promise.all(['kpis', 'events'].map((f) => fetch(`data/dashboards/${f}.json`, { cache: 'no-cache' }).then((r) => r.json()))).then(([k, e]) => {
     KPIS = k.kpis; SECTIONS = k.sections; EV = e.events; THROUGH = e.data_through;
     $('f-metric').innerHTML = SECTIONS.map((s) => `<optgroup label="${esc(s.name)}">${KPIS.filter((q) => q.section === s.id).map((q) => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</optgroup>`).join('');
-    const months = []; let [y, mo] = THROUGH.split('-').map(Number);
-    for (mo -= 1; months.length < 28; mo--) { if (mo < 1) { mo = 12; y--; } months.push(`${y}-${String(mo).padStart(2, '0')}`); }
-    $('f-end').innerHTML = `<option value="latest">Latest (${fmt.date(THROUGH)})</option>` + months.map((m) => `<option value="${m}">${fmt.month(m)}</option>`).join('');
+    // complete months only: 'latest' is the newest complete month
+    const months = []; let [y, mo] = Site.period.lastFullMonth(THROUGH).split('-').map(Number);
+    for (; months.length < 29; mo--) { if (mo < 1) { mo = 12; y--; } months.push(`${y}-${String(mo).padStart(2, '0')}`); }
+    $('f-end').innerHTML = `<option value="latest">${fmt.month(months[0])} (latest)</option>` + months.slice(1).map((m) => `<option value="${m}">${fmt.month(m)}</option>`).join('');
     const p = new URLSearchParams(location.search), one = (id, v) => [...$(id).options].some((o) => o.value === v);
     if (one('f-metric', p.get('metric'))) S.metric = p.get('metric');
     if (DIMS.includes(p.get('dim'))) S.dim = p.get('dim');
@@ -178,7 +179,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.2`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.3`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -210,8 +211,7 @@
   function addMonths(t, m) { const d = new Date(t), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + m); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return +d; }
   function windowOf() {
     let e = ts(THROUGH), s;
-    if (S.end === 'latest') s = addMonths(e, -S.period) + DAY;
-    else { const [y, m] = S.end.split('-').map(Number); e = Date.UTC(y, m, 0); s = Date.UTC(y, m - +S.period, 1); }
+    { const [y, m] = (S.end === 'latest' ? Site.period.lastFullMonth(THROUGH) : S.end).split('-').map(Number); e = Date.UTC(y, m, 0); s = Date.UTC(y, m - +S.period, 1); }
     const first = ts(M.d.start);
     s = Math.max(s, first);
     return { s, e, b: S.base === 'self' ? s : Math.max(first, addMonths(s, -S.base)), first };

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.4"></script>
+<script src="assets/site.js?v=3.6"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -169,7 +169,7 @@
     ROWS = C.prepare(i.rows.map((r) => Object.fromEntries(i.keys.map((c, j) => [c, r[j]]))), (g) => AG.get(g).ch);
     BY = new Map(); for (const r of ROWS) (BY.get(r.m) || (BY.set(r.m, []), BY.get(r.m))).push(r);
     DEF.end = [...i.months].reverse().find((m) => !partial(m)); S.end = DEF.end;
-    $('f-end').innerHTML = [...i.months].reverse().map((m) => `<option value="${m}">${fmt.month(m)}${partial(m) ? ` (to ${fmt.dateShort(i.data_through)})` : ''}</option>`).join('');
+    $('f-end').innerHTML = [...i.months].reverse().filter((m) => !partial(m)).map((m) => `<option value="${m}">${fmt.month(m)}</option>`).join('');   // complete months only
     $('f-ch').innerHTML = Object.entries(GROUPS).map(([id, n]) => `<option value="${id}">${n}</option>`).join('');
     const p = new URLSearchParams(location.search), one = (id, v) => v != null && [...$(id).options].some((o) => o.value === v);
     if (one('f-end', p.get('end'))) S.end = p.get('end'); else if (one('f-end', carried())) S.end = carried();
@@ -179,7 +179,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.2`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.3`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }

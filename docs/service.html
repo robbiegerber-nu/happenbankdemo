@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.4"></script>
+<script src="assets/site.js?v=3.6"></script>
 <script src="assets/service.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -84,7 +84,7 @@
 <div class="filter-bar" role="region" aria-label="Filters"><div class="wrap">
   <button class="btn phone-f" id="phone-f" type="button" aria-expanded="false" aria-controls="ctls">Filters</button>
   <div class="ctls" id="ctls">
-    <label class="filter"><span class="flabel">Period</span><select id="f-days"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+    <label class="filter"><span class="flabel">Period</span><select id="f-days"><option value="7">1 week</option><option value="30">1 month</option><option value="90">3 months</option></select></label>
     <label class="filter"><span class="flabel">Ending</span><select id="f-end"></select></label>
     <label class="filter"><span class="flabel">Channel</span><select id="f-channel"></select></label>
     <label class="filter"><span class="flabel">Queue</span><select id="f-queue"></select></label>
@@ -130,10 +130,21 @@
   Site.renderChrome('service');
   const DAY = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10), ts = (s) => Date.parse(s + 'T00:00:00Z');
   const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const DEF = { days: '30', end: 'latest', ch: '1', metric: 'sl', q: [], dow: [], iv: null, day: null, sort: '', scale: '', avg: '' };
+  const DEF = { days: '7', end: 'latest', ch: '1', metric: 'sl', q: [], dow: [], iv: null, day: null, sort: '', scale: '', avg: '' };
   const S = { ...DEF }, files = {};
   let IDX, KPI, EV, HOL = new Map(), B = [], B0 = [], W, req = 0, events = true, tblDay = false, tblProf = false, cur = {};
   const carried = (m) => { try { if (m === null) sessionStorage.removeItem('happen-demo-month'); else if (m) sessionStorage.setItem('happen-demo-month', m); return sessionStorage.getItem('happen-demo-month'); } catch (e) { return null; } };
+
+  // complete periods: the Ending menu lists weeks or months to match the period; a chosen week is carried to the other daily dashboard
+  const wkCarry = (v) => { try { if (v === null) sessionStorage.removeItem('happen-demo-week'); else if (v) sessionStorage.setItem('happen-demo-week', v); return sessionStorage.getItem('happen-demo-week'); } catch (e) { return null; } };
+  const P = Site.period, endOptions = () => { $('f-end').innerHTML = P.options(S.days, IDX.data_through, IDX.months[0] + '-01').map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); };
+  function pickEnd(p, one) {
+    endOptions(); const T = IDX.data_through, fit = (v) => { v = P.norm(S.days, v, T); return one('f-end', v) ? v : null; }, pe = p.get('end'), cw = wkCarry(), cm = carried();
+    const pick = fit(pe) || (pe && /^\d{4}-\d\d(-\d\d)?$/.test(pe) && fit(P.convert(pe.length === 7 ? '30' : '7', S.days, pe, T))) || (P.isWeek(S.days) && fit(cw)) || (cm && fit(P.convert('30', S.days, cm, T)));
+    if (pick) S.end = pick;
+  }
+  function carry() { if (P.isWeek(S.days)) { wkCarry(S.end === 'latest' ? null : S.end); const m = P.convert('7', '30', S.end, IDX.data_through); carried(m === 'latest' ? null : m); } else { carried(S.end === 'latest' ? null : S.end); wkCarry(null); } }
+  function setDays(v) { const old = S.days; S.days = v; endOptions(); const e = P.convert(old, v, S.end, IDX.data_through); S.end = [...$('f-end').options].some((o) => o.value === e) ? e : 'latest'; carry(); }
   const json = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); });
   const chan = () => IDX.channels.find((c) => String(c.id) === S.ch), live = () => chan().live, queues = () => IDX.queues.filter((q) => String(q.channel) === S.ch), qName = (id) => IDX.queues.find((q) => q.id === id).name;
   const time = (i) => { const m = i * 15, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
@@ -142,11 +153,10 @@
 
   Promise.all([json('data/dashboards/kpis.json'), json('data/dashboards/service/index.json'), json('data/dashboards/events.json'), json('data/events.json').catch(() => ({}))]).then(([k, i, e, h]) => {
     KPI = Object.fromEntries(k.kpis.map((x) => [x.id, x])); IDX = i; EV = e.events; HOL = new Map((h.holidays || []).map((x) => [x.date, x]));
-    $('f-end').innerHTML = `<option value="latest">${fmt.date(i.data_through)} (latest)</option>` + i.months.slice(0, -1).reverse().map((m) => `<option value="${m}">${fmt.month(m)}</option>`).join('');
     $('f-channel').innerHTML = i.channels.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     const p = new URLSearchParams(location.search), one = (id, v) => [...$(id).options].some((o) => o.value === v);
     if (one('f-days', p.get('days'))) S.days = p.get('days');
-    if (one('f-end', p.get('end'))) S.end = p.get('end'); else if (one('f-end', carried())) S.end = carried();
+    pickEnd(p, one);
     if (one('f-channel', p.get('ch'))) S.ch = p.get('ch');
     if (['sl', 'asa', 'abandon', 'volume', 'staffing', 'forecast'].includes(p.get('metric'))) S.metric = p.get('metric');
     S.q = p.getAll('q').map(Number).filter((x) => queues().some((q) => q.id === x));
@@ -154,7 +164,7 @@
     if (p.get('iv') && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero'; if (p.get('avg') === 'week') S.avg = 'week';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.7`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.8`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The service data could not be loaded. ' + e.message; }
@@ -171,11 +181,7 @@
     })().catch((e) => { delete files[u]; throw e; }));
   }
   function windowOf() {
-    let e = ts(IDX.data_through);
-    if (S.end !== 'latest') { const [y, m] = S.end.split('-').map(Number); e = Date.UTC(y, m, 0); }
-    const s = e - (+S.days - 1) * DAY;
-    const first = ts(IDX.months[0] + '-01'), s0 = s - +S.days * DAY;   // compare only with a full earlier period
-    return { s: Math.max(s, first), e, s0, e0: s - DAY, cmp: s0 >= first };
+    return P.window(S.days, S.end, IDX.data_through, IDX.months[0] + '-01');   // complete week or months; compare only with a full earlier period
   }
   async function blocks(a, b) {
     const ms = IDX.months.filter((m) => m >= iso(a).slice(0, 7) && m <= iso(b).slice(0, 7));
@@ -218,19 +224,19 @@
   }
   const go = () => { hideTip(); const k = Site.focusKey(); update().then(() => Site.restoreFocus(k, '#tiles button')).catch(fail); };
   function controls() {
-    $('t-avg').checked = !!S.avg; $('f-days').value = S.days; $('f-end').value = S.end; $('f-channel').value = S.ch;
+    $('t-avg').checked = !!S.avg; $('f-days').value = S.days; endOptions(); $('f-end').value = S.end; $('f-channel').value = S.ch;
     $('f-queue').innerHTML = `<option value="">All</option>` + (S.q.length > 1 ? `<option value="*" selected>${S.q.length} selected</option>` : '') + queues().map((q) => `<option value="${q.id}"${S.q.length === 1 && S.q[0] === q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('');
     $('f-dow').innerHTML = `<option value="">All</option>` + (S.dow.length > 1 ? `<option value="*" selected>${S.dow.length} selected</option>` : '') + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...S.q.map((x) => ['q', x, 'Queue: ' + qName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
     $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${v}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length;
     $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
-    $('s-page').textContent = `${chan().name} · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? `compared with the ${S.days} days before` : 'no full earlier period to compare'}`;
+    $('s-page').textContent = `${chan().name} · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? `compared with ${P.prior(S.days)}` : 'no full earlier period to compare'}`;
   }
   function writeUrl() {
     const p = new URLSearchParams();
     for (const k of ['days', 'end', 'ch', 'metric']) if (S[k] !== DEF[k]) p.set(k, S[k]);
-    if (S.end === 'latest' && carried()) p.set('end', 'latest');
+    if (S.end === 'latest' && (carried() || wkCarry())) p.set('end', 'latest');
     S.q.forEach((x) => p.append('q', x)); S.dow.forEach((x) => p.append('dow', x));
     if (S.iv != null) p.set('iv', S.iv); if (S.day) p.set('day', S.day); if (S.sort) p.set('sort', S.sort); if (S.scale) p.set('scale', S.scale); if (S.avg) p.set('avg', S.avg);
     history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
@@ -249,7 +255,7 @@
       if (m === 'forecast') { const f = days.filter((x) => x.p.f > 0), ok = f.filter((x) => Math.abs(fmt.displayed(SV.value('forecast', x.p), 'signedpct')) <= 10); meta = `${ok.length} of ${f.length} days within ±10%`; st = S.day ? st : ''; }
       const t = document.createElement('div'); t.className = 'tile' + (S.metric === m ? ' sel' : '');
       t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${val}</div>${st}<div class="m">${esc(meta)}${lo ? `${meta ? ' · ' : ''}n = ${fmt.count(SV.n(m, now))}, below ${k.minN}` : ''}</div>
-        ${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} vs prior ${S.days} days`)}</span>` : ''}`;
+        ${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} ${P.vs(S.days)}`)}</span>` : ''}`;
       t.querySelector('.tile-top').append(Site.infoButton(k));
       const pick = () => { if (S.metric === m) return; S.metric = m; go(); };
       t.addEventListener('click', (e) => { if (!e.target.closest('.info-btn')) pick(); });
@@ -309,7 +315,7 @@
     const w = host.clientWidth || 800, narrow = w < 560, H = 280, M = { t: 44, r: narrow ? 10 : 92, b: 28, l: 56 }, iw = w - M.l - M.r, ih = H - M.t - M.b, fc = m === 'volume';
     const tg = k.target == null ? [] : [].concat(k.target), wb = k.target == null ? [] : [].concat(k.watch), ok = pts.filter((x) => !x.low), src = ok.length ? ok : pts, vals = [...pts.map((x) => x.v), ...tg, ...wb, ...(fc ? pts.map((x) => x.p.f) : []), ...[...avg.values()].map((q) => q.v)];
     const { a, b, edge } = Site.trendAxis(vals, k.format, S.scale === 'zero'), scale = Site.axisNote($('ax-day'), { edge, zero: S.scale === 'zero', show: (v) => tick(m, v), set: (z) => { S.scale = z ? 'zero' : ''; writeUrl(); renderDay(); } });
-    const x = (t) => M.l + (t - W.s + DAY / 2) / (W.e - W.s + DAY) * iw, y = (v) => M.t + (b - v) / (b - a) * ih, step = iw / +S.days;
+    const x = (t) => M.l + (t - W.s + DAY / 2) / (W.e - W.s + DAY) * iw, y = (v) => M.t + (b - v) / (b - a) * ih, step = iw / (Math.round((W.e - W.s) / DAY) + 1);
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${k.name} by day. ${scale} Use View as table for values.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (const t of ticks(a, b, 5, k.format)) { el('line', { x1: M.l, x2: M.l + iw, y1: y(t), y2: y(t) }, g); text(ax, M.l - 8, y(t) + 4, tick(m, t), '', 'end'); }
     for (const t of closed) {
@@ -320,7 +326,7 @@
     if (short.size) { const pt = el('pattern', { id: 'sh-day', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, el('defs', {}, s)); el('line', { class: 'sh-ln', x1: 0, y1: 0, x2: 0, y2: 6 }, pt); }
     for (const d of short.keys()) { const t = ts(d); if (t < W.s || t > W.e) continue; s.insertBefore(el('rect', { x: x(t) - step / 2, y: M.t, width: step, height: ih, fill: 'url(#sh-day)' }, s), g); }
     for (const d of openHol) { const t = ts(d); el('line', { class: 'hol', x1: x(t), x2: x(t), y1: M.t, y2: M.t + ih }, s); }
-    let lx = -99; for (let t = W.s; t <= W.e; t += DAY) { if (+S.days > 7 && new Date(t).getUTCDay() !== 0) continue; if (x(t) - lx < 56) continue; text(ax, x(t), H - 8, fmt.axisDay(iso(t)), '', 'middle'); lx = x(t); }
+    let lx = -99; for (let t = W.s; t <= W.e; t += DAY) { if (!P.isWeek(S.days) && new Date(t).getUTCDay() !== 0) continue; if (x(t) - lx < 56) continue; text(ax, x(t), H - 8, fmt.axisDay(iso(t)), '', 'middle'); lx = x(t); }
     const marks = [];
     if (events) { let n = 0; for (const e of EV) { const p = ts(e.start), q = ts(e.end); if (q < W.s || p > W.e) continue; n++; const ea = Math.max(M.l, x(p) - step / 2), eb = Math.min(M.l + iw, x(q) + step / 2); if (e.span === 'Period') el('rect', { class: 'evb', x: ea, y: M.t, width: eb - ea, height: ih }, s); else el('line', { class: 'evl', x1: x(p), x2: x(p), y1: M.t, y2: M.t + ih }, s); marks.push([e, n, e.span === 'Period' ? ea : x(p)]); } }
     if (tg.length) (k.better === 'range' ? [[k.watch[0], k.target[0]], [k.target[1], k.watch[1]]] : [[k.watch, k.target]]).forEach(([p, q]) => el('rect', { class: 'wb', x: M.l, width: iw, y: y(Math.max(p, q)), height: Math.abs(y(p) - y(q)) }, s));
@@ -455,21 +461,21 @@
     const map = G(['q'], (b, c, j) => c.q[j]), was = SV.group(B0, tester(['q'], true), (b, c, j) => c.q[j]), byDay = G(['q'], (b, c, j) => c.q[j] + '|' + b.day), L = live(), cmp = !S.day && W.cmp;
     const rows = queues().map((q) => { const p = map.get(q.id) || SV.empty(), days = [...byDay].filter(([k]) => k.startsWith(q.id + '|')).map(([, d]) => d).filter((d) => !low('sl', d)); return { q, p, w: was.get(q.id), days: days.length, miss: days.filter((d) => stat('sl', d) !== 'good').length }; }).sort((a, b) => b.p.o - a.p.o);
     cur.q = rows; $('t-q').textContent = `Queues, ${chan().name.toLowerCase()}`;
-    $('tbl-q').innerHTML = `<table><thead><tr><th scope="col">Queue</th><th scope="col">Threshold</th><th scope="col">Service level</th><th scope="col">Status</th>${cmp ? `<th scope="col">vs prior ${S.days} days</th>` : ''}<th scope="col">Days below target</th>${L ? '<th scope="col">ASA</th><th scope="col">Abandon rate</th><th scope="col">Staffing gap</th>' : ''}<th scope="col">Offered</th><th scope="col">vs forecast</th></tr></thead><tbody>${rows.map((r) => {
+    $('tbl-q').innerHTML = `<table><thead><tr><th scope="col">Queue</th><th scope="col">Threshold</th><th scope="col">Service level</th><th scope="col">Status</th>${cmp ? `<th scope="col">${P.vs(S.days)}</th>` : ''}<th scope="col">Days below target</th>${L ? '<th scope="col">ASA</th><th scope="col">Abandon rate</th><th scope="col">Staffing gap</th>' : ''}<th scope="col">Offered</th><th scope="col">vs forecast</th></tr></thead><tbody>${rows.map((r) => {
       const ch = cmp && r.w ? fmt.change(SV.value('sl', r.p), SV.value('sl', r.w), 'pct') : null, q = ch && !low('sl', r.p) ? changeQuality(kpi('sl'), SV.value('sl', r.p), SV.value('sl', r.w), ch) : 'neutral', on = S.q.includes(r.q.id), cell = (m) => `<td class="${low(m, r.p) ? 'low' : ''}">${V(m, SV.value(m, r.p), true)}${m !== 'forecast' && m !== 'staffing' && low(m, r.p) ? ' (too few)' : ''}</td>`;
       return `<tr class="${S.q.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="q|${r.q.id}" data-id="${r.q.id}" aria-pressed="${on}">${esc(r.q.name)}</button></td><td>${kpi('sl').target}% in ${secs(r.q.sec)}</td>${cell('sl')}<td>${badge('sl', r.p)}</td>${cmp ? `<td>${ch ? `<span class="chg ${q}">${Site.changeMark(q, ch.flat ? '– No change' : (ch.delta > 0 ? '▲ ' : '▼ ') + ch.text)}</span>` : '–'}</td>` : ''}<td>${r.days ? `${r.miss} of ${r.days}` : '–'}</td>${L ? cell('asa') + cell('abandon') + cell('staffing') : ''}<td>${fmt.count(r.p.o)}</td>${cell('forecast')}</tr>`; }).join('')}</tbody></table>`;
     $('n-q').textContent = `Days below target counts days with at least ${kpi('sl').minN} contacts to rate.`;
   }
 
   // ---------- Events ----------
-  for (const [id, key] of [['f-days', 'days'], ['f-end', 'end'], ['f-channel', 'ch']]) $(id).addEventListener('change', (e) => { S[key] = e.target.value; if (key === 'end') carried(S.end === 'latest' ? null : S.end); if (key === 'ch') { S.q = []; S.iv = null; } go(); });
+  for (const [id, key] of [['f-days', 'days'], ['f-end', 'end'], ['f-channel', 'ch']]) $(id).addEventListener('change', (e) => { if (key === 'days') setDays(e.target.value); else S[key] = e.target.value; if (key === 'end') carry(); if (key === 'ch') { S.q = []; S.iv = null; } go(); });
   $('f-queue').addEventListener('change', (e) => { if (e.target.value !== '*') { S.q = e.target.value ? [+e.target.value] : []; go(); } });
   $('f-dow').addEventListener('change', (e) => { if (e.target.value !== '*') { S.dow = e.target.value ? [+e.target.value] : []; go(); } });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'q' || k === 'dow') S[k] = S[k].filter((x) => x !== +b.dataset.v); else S[k] = null; go(); });
   $('tbl-q').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) toggle('q', +b.dataset.id, e.ctrlKey || e.metaKey); });
   $('tbl-worst').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const c = cur.worst[+b.dataset.i], same = S.iv === c.i && S.dow.length === 1 && S.dow[0] === c.dow; S.iv = same ? null : c.i; S.dow = same ? [] : [c.dow]; go(); } });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; writeUrl(); if (cur.cells) worst(cur.cells); });
-  $('f-reset').addEventListener('click', () => { Object.assign(S, DEF, { q: [], dow: [] }); carried(null); events = $('t-events').checked = true; go(); });
+  $('f-reset').addEventListener('click', () => { Object.assign(S, DEF, { q: [], dow: [] }); carried(null); wkCarry(null); events = $('t-events').checked = true; go(); });
   $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
   $('phone-f').addEventListener('click', (e) => { const o = $('ctls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); });
   $('t-events').addEventListener('change', (e) => { events = e.target.checked; renderDay(); });

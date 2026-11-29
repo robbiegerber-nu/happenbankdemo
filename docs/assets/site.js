@@ -407,5 +407,42 @@
     return 'sorted by ' + label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
   }
 
-  window.Site = { sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
+
+  // ---------- Complete periods (Style Guide): 1 week = Sunday to Saturday, or 1 or 3 calendar months ----------
+  // Only complete periods are offered. Period keys stay '7', '30', '90' so older links keep working.
+  const PDAY = 864e5, isoD = (t) => new Date(t).toISOString().slice(0, 10), tsD = (s) => Date.parse(s.slice(0, 10) + 'T00:00:00Z');
+  const addM = (m, k) => isoD(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
+  const lastSat = (through) => { const t = tsD(through), d = new Date(t).getUTCDay(); return d === 6 ? t : t - (d + 1) * PDAY; };
+  const lastFullMonth = (through) => (new Date(tsD(through) + PDAY).getUTCDate() === 1 ? through.slice(0, 7) : addM(through.slice(0, 7), -1));
+  const weekName = (sat) => { const a = isoD(sat - 6 * PDAY), b = isoD(sat); return a.slice(0, 7) === b.slice(0, 7) ? `${fmt.dateShort(a)}–${+b.slice(8)}, ${b.slice(0, 4)}` : a.slice(0, 4) === b.slice(0, 4) ? `${fmt.dateShort(a)} – ${fmt.dateShort(b)}, ${b.slice(0, 4)}` : `${fmt.date(a)} – ${fmt.date(b)}`; };
+  const monthsName = (a, b) => (a === b ? fmt.month(b) : a.slice(0, 4) === b.slice(0, 4) ? `${fmt.monthShort(a)} – ${fmt.month(b)}` : `${fmt.month(a)} – ${fmt.month(b)}`);
+  const period = {
+    lastSat, lastFullMonth, weekName,
+    isWeek: (k) => k === '7',
+    // a link may name the newest complete period by its date; the menus call it 'latest'
+    norm: (k, v, through) => (v && v === (k === '7' ? isoD(lastSat(through)) : lastFullMonth(through)) ? 'latest' : v),
+    prior: (k) => (k === '7' ? 'the week before' : k === '30' ? 'the month before' : 'the 3 months before'),
+    vs: (k) => (k === '7' ? 'vs prior week' : k === '30' ? 'vs prior month' : 'vs prior 3 months'),
+    // [[value, label]] newest first; the first is 'latest', the newest complete period. Weeks: the last 52.
+    options(k, through, first) {
+      const out = [], f = first.slice(0, 10);
+      if (k === '7') { for (let t = lastSat(through), i = 0; i < 52 && isoD(t - 6 * PDAY) >= f; i++, t -= 7 * PDAY) out.push([i ? isoD(t) : 'latest', weekName(t) + (i ? '' : ' (latest)')]); return out; }
+      const n = k === '30' ? 1 : 3;
+      for (let m = lastFullMonth(through); addM(m, 1 - n) >= f.slice(0, 7); m = addM(m, -1)) out.push([out.length ? m : 'latest', monthsName(addM(m, 1 - n), m) + (out.length ? '' : ' (latest)')]);
+      return out;
+    },
+    // { s, e } the chosen period; { s0, e0 } the same length just before it; cmp when that earlier period is in the data
+    window(k, end, through, first) {
+      const f = tsD(first);
+      if (k === '7') { const e = end === 'latest' ? lastSat(through) : tsD(end), s = e - 6 * PDAY; return { s, e, s0: s - 7 * PDAY, e0: s - PDAY, cmp: s - 7 * PDAY >= f }; }
+      const n = k === '30' ? 1 : 3, m = end === 'latest' ? lastFullMonth(through) : end.slice(0, 7), a = addM(m, 1 - n), s = tsD(a + '-01');
+      return { s, e: tsD(addM(m, 1) + '-01') - PDAY, s0: tsD(addM(a, -n) + '-01'), e0: s - PDAY, cmp: tsD(addM(a, -n) + '-01') >= f };
+    },
+    // keep the reader's place when the length changes: a month becomes its last week; a week becomes the month its Saturday is in
+    convert(from, to, end, through) {
+      if (!end || end === 'latest' || (from === '7') === (to === '7')) return end || 'latest';
+      if (to === '7') { const e = tsD(addM(end.slice(0, 7), 1) + '-01') - PDAY, d = new Date(e).getUTCDay(), sat = d === 6 ? e : e - (d + 1) * PDAY; return sat >= lastSat(through) ? 'latest' : isoD(sat); }
+      const m = end.slice(0, 7); return m >= lastFullMonth(through) ? 'latest' : m;
+    } };
+  window.Site = { period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
 })();
