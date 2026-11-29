@@ -65,7 +65,7 @@
   .cell { fill: var(--brand-blue); } .cell0 { fill: var(--surface-warm); } .cell-low { fill: none; stroke: var(--grid); }
   .cell-sel { fill: none; stroke: var(--text-primary); stroke-width: 2.5; } .cell-cur { fill: none; stroke: var(--off-ink); stroke-width: 2; }
   .dow { fill: var(--text-secondary); font-size: 12.5px; font-family: var(--font); cursor: pointer; } .dow.sel { font-weight: 700; fill: var(--brand-blue); }
-  .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; } .bar { fill: var(--brand-blue); } .bar.low { fill: var(--text-muted); fill-opacity: .35; } .tick0 { stroke: var(--text-primary); stroke-width: 2; } .bar.unpl { fill: url(#shr-hatch); stroke: var(--brand-blue); stroke-width: 1; } .hatch-bg { fill: var(--brand-blue); fill-opacity: .22; } .hatch-ln { stroke: var(--brand-blue); stroke-width: 3; } text.grp { fill: var(--text-primary); font-weight: 600; } text.muted { fill: var(--text-muted); }
+  .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; } .bar { fill: var(--brand-blue); } .bar.low { fill: var(--text-muted); fill-opacity: .35; } .tick0 { stroke: var(--text-primary); stroke-width: 2; } .bar.unpl { fill: url(#shr-hatch); stroke: var(--brand-blue); stroke-width: 1; } .hatch-bg { fill: var(--brand-blue); fill-opacity: .22; } .hatch-ln { stroke: var(--brand-blue); stroke-width: 3; } text.grp { fill: var(--text-primary); font-weight: 600; } text.hd { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; } .hd-rule { stroke: var(--border-strong, var(--text-muted)); stroke-opacity: .6; } text.muted { fill: var(--text-muted); }
   .sm-h { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-top: 10px; }
   .gap { fill: var(--off-wash); fill-opacity: .18; }
   @media (max-width: 767px) {
@@ -376,21 +376,26 @@
     $('t-shr').textContent = `Shrinkage by reason, ${G().name.toLowerCase()} agents${S.day ? ', ' + dayName() : ''}`;
     $('s-shr').textContent = `Share of scheduled minutes${was ? ` · the tick marks ${prior} · unplanned ${move === 0 ? 'didn’t change' : `${move > 0 ? 'rose' : 'fell'} ${Math.abs(move).toFixed(1)} pts`}` : S.day && W.cmp ? ' · no comparison for a single day' : ''}`;
     if (!(now.sched > 0)) { host.textContent = S.day ? noOne() : 'No data for these filters.'; $('n-shr').textContent = ''; return; }
-    const w = host.clientWidth || 800, narrow = w < 560, lw = narrow ? 138 : 190, vw = was ? (narrow ? 100 : 170) : (narrow ? 48 : 80), rh = 26, gh = 26, n = rows.length;
+    const w = host.clientWidth || 800, narrow = w < 560, lw = narrow ? 138 : 190, vw = was ? (narrow ? 114 : 160) : (narrow ? 56 : 80), rh = 26, gh = 26, hh = 36, n = rows.length;
     const top = Math.max(2, ...rows.flatMap((r) => [r.v, r.w || 0])), st = top > 12 ? 5 : top > 6 ? 2 : 1, max = Math.ceil(top * 1.02 / st) * st, x = (v) => lw + v / max * (w - lw - vw - 10);
-    const ch = groups.length * gh + n * rh + 6, H = ch + 22;
+    const ch = hh + groups.length * gh + n * rh + 6, H = ch + 22;
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': 'Shrinkage by reason, share of scheduled minutes. ' + groups.map((g) => `${g.n} ${g.v.toFixed(1)}%${was ? ', ' + chg(g.v, g.w) : ''}: ` + g.l.map((r) => `${r.n} ${r.v.toFixed(1)}%${was ? ' (' + chg(r.v, r.w) + ')' : ''}`).join(', ')).join('. ') }, host);
     const dfs = el('defs', {}, s), pat = el('pattern', { id: 'shr-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, dfs);
     el('rect', { width: 6, height: 6, class: 'hatch-bg' }, pat); el('line', { x1: 0, y1: 0, x2: 0, y2: 6, class: 'hatch-ln' }, pat);
-    const g0 = el('g', { class: 'g' }, s); let lx = -99; for (let v = 0; v <= max + 1e-9; v += st) { el('line', { x1: x(v), x2: x(v), y1: 2, y2: ch }, g0); if (x(v) - lx >= 30) { text(s, x(v), H - 6, (+v.toFixed(1)) + '%', 'lab', 'middle'); lx = x(v); } }
-    let y = 2; const vx = w - vw + 8, cx = vx + (narrow ? 42 : 54);
+    const g0 = el('g', { class: 'g' }, s); let lx = -99; for (let v = 0; v <= max + 1e-9; v += st) { el('line', { x1: x(v), x2: x(v), y1: hh, y2: ch }, g0); if (x(v) - lx >= 30) { text(s, x(v), H - 6, (+v.toFixed(1)) + '%', 'lab', 'middle'); lx = x(v); } }
+    // column headers on two lines: the period shown, and the change against the comparison period (dates in their short form)
+    let y = hh; const vx = w - vw + 8, rx = vx + 36, cx = rx + 12;
+    const mon = (m) => fmt.month(m).split(' ')[0], span = (a, b) => { a = iso(a); b = iso(b); if (S.days === '7') return a.slice(0, 7) === b.slice(0, 7) ? `${fmt.dateShort(a)}–${+b.slice(8)}` : `${fmt.dateShort(a)}–${fmt.dateShort(b)}`; if (S.days === '30') return fmt.month(a.slice(0, 7)); return `${mon(a.slice(0, 7))}–${mon(b.slice(0, 7))}${narrow ? '' : ' ' + b.slice(0, 4)}`; };
+    text(s, rx, 14, 'Share', 'lab hd', 'end'); text(s, rx, 29, S.day ? `${DOW[dowOf(S.day)].slice(0, 3)}, ${fmt.dateShort(S.day)}` : span(W.s, W.e), 'lab hd', 'end');
+    if (was) { text(s, cx, 14, 'Change vs', 'lab hd'); text(s, cx, 29, span(W.s0, W.e0), 'lab hd'); }
+    el('line', { class: 'hd-rule', x1: rx - (narrow ? 50 : 78), x2: was ? w : rx + 2, y1: hh - 3, y2: hh - 3 }, s);
     for (const g of groups) {
       text(s, 0, y + 17, `${g.n}: ${g.v.toFixed(1)}%`, 'lab grp'); if (was) text(s, cx, y + 17, chg(g.v, g.w), 'lab grp'); y += gh;
       for (const r of g.l) {
         text(s, lw - 10, y + 17, r.n, 'lab', 'end');
         el('rect', { class: 'bar' + (r.planned ? '' : ' unpl'), x: lw, y: y + 6, width: Math.max(1, x(r.v) - lw), height: rh - 12, rx: 2 }, s);
         if (r.w != null) el('line', { class: 'tick0', x1: x(r.w), x2: x(r.w), y1: y + 2, y2: y + rh - 2 }, s);
-        text(s, vx, y + 17, `${r.v.toFixed(1)}%`, 'lab'); if (was) text(s, cx, y + 17, chg(r.v, r.w), 'lab muted');
+        text(s, rx, y + 17, `${r.v.toFixed(1)}%`, 'lab', 'end'); if (was) text(s, cx, y + 17, chg(r.v, r.w), 'lab muted');
         y += rh;
       }
     }
