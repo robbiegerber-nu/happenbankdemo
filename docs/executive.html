@@ -91,6 +91,18 @@
   .bar-label { fill: var(--text-secondary); font-size: 12.5px; font-family: var(--font); }
   .bar-value { fill: var(--text-primary); font-size: 12.5px; font-weight: 600; font-family: var(--font); }
   .bar-value.low { fill: var(--text-muted); font-weight: 400; }
+  .dr-head { fill: var(--text-muted); font-size: 12px; font-weight: 600; font-family: var(--font); }
+  .dr-tick { fill: var(--text-muted); font-size: 11.5px; font-family: var(--font); }
+  .dr-grid { stroke: var(--grid); }
+  .dr-rule { stroke: var(--border); }
+  .dr-band { fill: var(--good-wash); fill-opacity: calc(var(--wash-op) * 1.6); }
+  .dr-gap { fill: var(--text-secondary); font-size: 12.5px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+  .dr-st { font-size: 12.5px; font-weight: 700; font-family: var(--font); }
+  .dr-st.good { fill: var(--good-ink); } .dr-st.watch { fill: var(--watch-ink); } .dr-st.off { fill: var(--off-ink); } .dr-st.none { fill: var(--text-muted); font-weight: 400; }
+  .dr-key { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-muted); margin-top: 6px; }
+  .dr-key i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .dr-key .k-band { width: 18px; height: 12px; background: color-mix(in srgb, var(--good-wash) calc(var(--wash-op) * 160%), transparent); border-radius: 2px; }
+  .dr-key .k-line { width: 0; height: 12px; border-left: 1.5px dashed var(--text-primary); opacity: .7; margin-left: 6px; }
   .spark .s-line { fill: none; stroke: var(--brand-blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .spark .s-target { stroke: var(--text-primary); stroke-opacity: .55; stroke-width: 1; stroke-dasharray: 3 3; }
   .spark .s-watch { fill: var(--watch-wash); fill-opacity: var(--wash-op); }
@@ -234,7 +246,7 @@
     defaults = { view: 'm', month: lastM, quarter: quarterFor(lastM), cmp: 'prior', kpi: null };
     Site.setDataThrough(DATA.data_through);
     document.getElementById('footer-generated').textContent =
-      `Data through ${fmt.date(DATA.data_through)} · exported ${fmt.date(DATA.generated_at)}, ${fmt.time(DATA.generated_at)} CT · Executive scorecard v1.6`;
+      `Data through ${fmt.date(DATA.data_through)} · exported ${fmt.date(DATA.generated_at)}, ${fmt.time(DATA.generated_at)} CT · Executive scorecard v1.7`;
   }
   const val = (k, m) => (total[k] && total[k][m] ? total[k][m].v : null);
   const nOf = (k, m) => (total[k] && total[k][m] ? total[k][m].n : null);
@@ -661,7 +673,16 @@
   }
   function eventDates(e) { return e.start === e.end ? fmt.date(e.start) : `${fmt.dateShort(e.start)} – ${fmt.date(e.end)}`; }
 
-  // Drivers for the selected period: sorted horizontal bars
+  // Drivers for the selected period: a labelled bar list with column headings, a value axis and the target named in a key.
+  // Bars start at zero (Style Guide). NPS can be negative, so its axis includes the lowest value.
+  // Gap to target: how far a value sits outside the target (or range), in the KPI's own unit; "Met" inside it.
+  function gapToTarget(kpi, v) {
+    if (kpi.target == null) return null;
+    const x = fmt.displayed(v, kpi.format), [lo, hi] = Array.isArray(kpi.target) ? kpi.target : kpi.better === 'lower' ? [-Infinity, kpi.target] : [kpi.target, Infinity];
+    if (x >= lo && x <= hi) return 'Met';
+    const c = fmt.change(v, x < lo ? lo : hi, kpi.format);
+    return c ? c.text.replace(/^[+−-]/, '') + (x < lo ? ' under' : ' over') : null;
+  }
   function renderDrivers(kpi, m) {
     const host = document.getElementById('drivers');
     const d = drivers[kpi.id];
@@ -669,33 +690,62 @@
     const rows = Object.entries(d.members).map(([name, ms]) => ({ name, ...(ms[m] || {}) })).filter((r) => r.v != null);
     const highIsBad = kpi.better === 'lower';
     rows.sort((a, b) => (highIsBad ? b.v - a.v : a.v - b.v));
+    const unitN = kpi.id === 'csat' || kpi.id === 'nps' ? 'surveys' : kpi.section === 'workforce' ? 'agent-days' : 'contacts';
+    const hasT = kpi.target != null, range = hasT && Array.isArray(kpi.target);
+    const rangeText = range ? `${fmt.value(kpi.target[0], kpi.format)}–${fmt.value(kpi.target[1], kpi.format)}` : '';
     host.innerHTML = `<h3>${esc(kpi.short)} by ${esc(d.dim.toLowerCase())}, ${pName(m)}</h3>
-      <div class="sub">${highIsBad ? 'Highest' : 'Lowest'} first. Greyed rows have fewer than ${kpi.minN} ${kpi.id === 'csat' || kpi.id === 'nps' ? 'surveys' : kpi.section === 'workforce' ? 'agent-days' : 'contacts'} and are not rated.</div>
-      <div class="chart" id="driver-chart"></div>`;
+      <div class="sub">${highIsBad ? 'Highest' : 'Lowest'} first.${hasT ? (range ? ` The shaded band is the target range (${rangeText}).` : ` The dashed line is the target (${esc(kpi.targetLabel)}).`) : ' This KPI has no target.'} Grey bars have fewer than ${kpi.minN} ${unitN} and are not rated. Hover over or tap a row for its ${unitN}.</div>
+      <div class="chart" id="driver-chart"></div>
+      <div class="dr-key">${hasT ? (range ? `<span><i class="k-band"></i>Target range ${rangeText}</span>` : `<span><i class="k-line"></i>Target ${esc(kpi.targetLabel)}</span>`) : ''}<span>Bars start at zero</span></div>`;
     const ch = host.querySelector('#driver-chart');
-    const W = ch.clientWidth || 800, phone = W < 560, rowH = 30, labelW = phone ? 130 : 260, valW = phone ? 92 : 140;
-    const H = rows.length * rowH + 8;
-    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `${kpi.short} by ${d.dim}, ${pName(m)}` }, ch);
-    // Bars start at zero (Style Guide). NPS can be negative, so its axis includes the lowest value.
+    const W = ch.clientWidth || 800, phone = W < 560, rowH = phone ? 48 : 32, headH = 42;
+    // columns: name | bars | value | gap to target | status. Phones: name, value and status on one line, a full-width bar under it, gap in the tooltip
+    const longest = Math.max(d.dim.length, ...rows.map((r) => Math.min(r.name.length, 34)));
+    const labelW = phone ? 0 : Math.min(250, Math.max(80, longest * 7 + 18)), valW = phone ? 0 : 72, gapW = hasT && !phone ? 118 : 0, stW = hasT && !phone ? 104 : 0;
+    const iw = phone ? W - 14 : Math.max(80, W - labelW - valW - gapW - stW - 16), x0 = phone ? 2 : labelW;
+    const H = headH + rows.length * rowH + 6;
     const allV = rows.map((r) => r.v).concat(targetLines(kpi));
-    const min = Math.min(0, ...allV), max = Math.max(0, ...allV) * 1.04 || 1;
-    const x0 = labelW, iw = W - labelW - valW - 8;
-    const x = (v) => x0 + ((v - min) / (max - min)) * iw;
+    const [a0, b0] = Site.zeroAxis(allV, kpi.format);
+    const tk = Site.ticks(a0, b0, Math.max(2, Math.min(5, Math.floor(iw / 64))), kpi.format), step = tk.length > 1 ? tk[1] - tk[0] : (b0 - a0) || 1;
+    if (tk[tk.length - 1] < b0 - 1e-9) tk.push(+(tk[tk.length - 1] + step).toFixed(8));
+    if (tk[0] > a0 + 1e-9) tk.unshift(+(tk[0] - step).toFixed(8));
+    const lo = tk[0], hi = tk[tk.length - 1];
+    const x = (v) => x0 + ((v - lo) / (hi - lo)) * iw;
+    const say = rows.map((r) => { const low = r.n < kpi.minN, g = gapToTarget(kpi, r.v); return `${r.name}: ${fmt.value(r.v, kpi.format)}${low ? ', too few to rate' : hasT ? `, ${STATUS_WORD[statusOf(kpi, r.v)].toLowerCase()}${g && g !== 'Met' ? ', ' + g + ' target' : ''}` : ''}`; }).join('; ');
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `${kpi.short} by ${d.dim.toLowerCase()}, ${pName(m)}. ${say}.` }, ch);
+    // column headings; the value axis sits under the bar heading
+    const head = (t, xx, anchor) => { const e = svgEl('text', { class: 'dr-head', x: xx, y: 12, 'text-anchor': anchor || 'start' }, svg); e.textContent = t; };
+    const cx = x0 + iw + 16;
+    if (phone) { head(d.dim, 0); head(hasT ? 'Value · Status' : 'Value', W, 'end'); }
+    else { head(d.dim, labelW - 10, 'end'); head(kpi.short, x0); head('Value', cx + valW - 12, 'end'); }
+    if (gapW) head('Gap to target', cx + valW + 6);
+    if (stW) head('Status', W - stW);
+    const top = headH - 4, bot = H - 2;
+    if (range) svgEl('rect', { class: 'dr-band', x: x(kpi.target[0]), y: top, width: Math.max(1, x(kpi.target[1]) - x(kpi.target[0])), height: bot - top }, svg);
+    for (const t of tk) {
+      svgEl('line', { class: 'dr-grid', x1: x(t), x2: x(t), y1: top, y2: bot }, svg);
+      const e = svgEl('text', { class: 'dr-tick', x: x(t), y: headH - 10, 'text-anchor': t === lo ? 'start' : t === hi ? 'end' : 'middle' }, svg); e.textContent = tickLabel(kpi, t);
+    }
+    svgEl('line', { class: 'dr-rule', x1: 0, x2: W, y1: top, y2: top }, svg);
+    if (hasT && !range) svgEl('line', { class: 'm-target', x1: x(kpi.target), x2: x(kpi.target), y1: top, y2: bot }, svg);
     rows.forEach((r, i) => {
-      const yy = 4 + i * rowH, low = r.n < kpi.minN, st = low ? 'none' : statusOf(kpi, r.v);
-      const lab = svgEl('text', { class: 'bar-label', x: labelW - 10, y: yy + 18, 'text-anchor': 'end' }, svg);
-      lab.textContent = shorten(r.name, phone ? 18 : 36);
-      svgEl('rect', { class: 'm-bar' + (low ? ' low' : ''), x: Math.min(x(0), x(r.v)), y: yy + 7, width: Math.max(1, Math.abs(x(r.v) - x(0))), height: rowH - 14, rx: 3 }, svg);
-      // values sit in a fixed column at the right, with the status shown as an icon and word for rated rows
-      const vt = svgEl('text', { class: 'bar-value' + (low ? ' low' : ''), x: W - valW, y: yy + 19 }, svg);
-      vt.textContent = fmt.value(r.v, kpi.format) + (low ? '  n<' + kpi.minN : kpi.target != null ? '  ' + { good: '✓', watch: '! watch', off: '✕ off' }[st] : '');
+      const yy = headH + i * rowH, low = r.n < kpi.minN, st = low ? 'none' : statusOf(kpi, r.v), g = low ? '–' : gapToTarget(kpi, r.v);
+      const ty = phone ? yy + 17 : yy + 20, sx = phone ? W : W - stW, sAnchor = phone ? 'end' : 'start';
+      const lab = svgEl('text', { class: 'bar-label', x: phone ? 0 : labelW - 10, y: ty, 'text-anchor': phone ? 'start' : 'end' }, svg);
+      lab.textContent = shorten(r.name, phone ? 24 : 34);
+      svgEl('rect', { class: 'm-bar' + (low ? ' low' : ''), x: Math.min(x(0), x(r.v)), y: phone ? yy + 25 : yy + 8, width: Math.max(1, Math.abs(x(r.v) - x(0))), height: phone ? 14 : rowH - 16, rx: 3 }, svg);
+      const vt = svgEl('text', { class: 'bar-value' + (low ? ' low' : ''), x: phone ? (hasT ? W - 76 : W) : cx + valW - 12, y: ty, 'text-anchor': 'end' }, svg);
+      vt.textContent = fmt.value(r.v, kpi.format);
+      if (gapW) { const gt = svgEl('text', { class: 'dr-gap', x: cx + valW + 6, y: yy + 20 }, svg); gt.textContent = g; }
+      if (hasT) {
+        const sw = low ? 'Too few' : phone ? { good: '✓ On', watch: '! Watch', off: '✕ Off' }[st] : { good: '✓ On target', watch: '! Watch', off: '✕ Off target' }[st];
+        const t2 = svgEl('text', { class: 'dr-st ' + st, x: sx, y: ty, 'text-anchor': sAnchor }, svg); t2.textContent = sw;
+      }
       const hz = svgEl('rect', { x: 0, y: yy, width: W, height: rowH, fill: 'transparent' }, svg);
       hz.addEventListener('mousemove', (ev) => showTip(`<b>${esc(r.name)}</b><br>${esc(kpi.short)}: <b>${fmt.value(r.v, kpi.format, true)}</b>` +
-        (kpi.target != null ? `<br><span class="status ${st}">${low ? 'Too few to rate' : STATUS_WORD[st]}</span>` : '') + `<br>n = ${fmt.count(r.n)}`, ev.clientX, ev.clientY));
+        (hasT ? `<br><span class="status ${st}">${low ? 'Too few to rate' : STATUS_WORD[st]}</span>${!low && g && g !== 'Met' ? ` ${g} target` : ''}` : '') + `<br>${fmt.count(r.n)} ${unitN}`, ev.clientX, ev.clientY));
       hz.addEventListener('mouseleave', hideTip);
     });
-    for (const t of targetLines(kpi)) svgEl('line', { class: 'm-target', x1: x(t), x2: x(t), y1: 0, y2: H }, svg);
-    if (kpi.target != null) host.querySelector('.sub').textContent += ` Dashed line${targetLines(kpi).length > 1 ? 's mark the target range' : ' marks the target'}.`;
   }
   const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
