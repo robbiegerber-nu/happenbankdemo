@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.6"></script>
+<script src="assets/site.js?v=3.7"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -179,7 +179,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.3`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.4`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -230,7 +230,7 @@
     const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...(S.ten ? [['ten', S.ten, 'Tenure: ' + (S.ten === 'new' ? 'under 90 days' : '90 days or more')]] : []), ...(S.agent ? [['agent', S.agent, 'Agent: ' + AG.get(S.agent).name]] : [])];
     $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['per', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
-    $('s-page').textContent = `${GROUPS[S.ch]} agents · ${nameM(W.ms)} · ${cur.people.length} agents · ${W.prev ? `compared with ${nameM(W.prev)}` : 'no full earlier period to compare'}`;
+    $('s-page').textContent = `${GROUPS[S.ch]} agents · ${nameM(W.ms)} · ${cur.people.length} agents · ${W.prev ? Site.period.compare(W.prev.length === 1 ? '30' : '90', Date.parse(W.prev[0] + '-01T00:00:00Z'), Date.parse(lastDay(W.prev[W.prev.length - 1]) + 'T00:00:00Z')) : 'no full earlier period to compare'}`;
   }
   function writeUrl() {
     const p = new URLSearchParams(); for (const k of ['per', 'end', 'ch', 'site', 'ten', 'metric']) if (S[k] !== DEF[k] || (k === 'end' && carried())) p.set(k, S[k]);

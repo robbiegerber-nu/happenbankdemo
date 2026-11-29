@@ -421,7 +421,13 @@
     isWeek: (k) => k === '7',
     // a link may name the newest complete period by its date; the menus call it 'latest'
     norm: (k, v, through) => (v && v === (k === '7' ? isoD(lastSat(through)) : lastFullMonth(through)) ? 'latest' : v),
-    prior: (k) => (k === '7' ? 'the week before' : k === '30' ? 'the month before' : 'the 3 months before'),
+    prior: (k) => (k === '7' ? 'the previous week' : k === '30' ? 'the previous month' : 'the previous 3 months'),
+    // "compared to the previous month, Sep 2026 (Sep 1–30)": names the earlier period and its dates
+    compare(k, s0, e0) {
+      if (k === '7') return `compared to the previous week, ${weekName(e0)}`;
+      const a = isoD(s0), b = isoD(e0), days = a.slice(0, 7) === b.slice(0, 7) ? `${fmt.dateShort(a)}–${+b.slice(8)}` : `${fmt.dateShort(a)} – ${fmt.dateShort(b)}`;
+      return `compared to the previous ${k === '30' ? 'month' : '3 months'}, ${monthsName(a.slice(0, 7), b.slice(0, 7))} (${days})`;
+    },
     vs: (k) => (k === '7' ? 'vs prior week' : k === '30' ? 'vs prior month' : 'vs prior 3 months'),
     // [[value, label]] newest first; the first is 'latest', the newest complete period. Weeks: the last 52.
     options(k, through, first) {
