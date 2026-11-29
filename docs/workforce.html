@@ -65,7 +65,7 @@
   .cell { fill: var(--brand-blue); } .cell0 { fill: var(--surface-warm); } .cell-low { fill: none; stroke: var(--grid); }
   .cell-sel { fill: none; stroke: var(--text-primary); stroke-width: 2.5; } .cell-cur { fill: none; stroke: var(--off-ink); stroke-width: 2; }
   .dow { fill: var(--text-secondary); font-size: 12.5px; font-family: var(--font); cursor: pointer; } .dow.sel { font-weight: 700; fill: var(--brand-blue); }
-  .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; } .bar { fill: var(--brand-blue); } .bar.low { fill: var(--text-muted); fill-opacity: .35; } .tick0 { stroke: var(--text-primary); stroke-width: 2; }
+  .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; } .bar { fill: var(--brand-blue); } .bar.low { fill: var(--text-muted); fill-opacity: .35; } .tick0 { stroke: var(--text-primary); stroke-width: 2; } .bar.unpl { fill: url(#shr-hatch); stroke: var(--brand-blue); stroke-width: 1; } .hatch-bg { fill: var(--brand-blue); fill-opacity: .22; } .hatch-ln { stroke: var(--brand-blue); stroke-width: 3; } text.grp { fill: var(--text-primary); font-weight: 600; } text.muted { fill: var(--text-muted); }
   .sm-h { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-top: 10px; }
   .gap { fill: var(--off-wash); fill-opacity: .18; }
   @media (max-width: 767px) {
@@ -120,7 +120,7 @@
     </section>
     <section class="card" aria-labelledby="t-shr">
       <div class="head"><div><h2 id="t-shr"></h2><div class="sub" id="s-shr"></div></div><div class="tools"><button class="btn" id="csv-shr" type="button">Download CSV</button></div></div>
-      <div class="chart" id="c-shr"></div><p class="note" id="n-shr"></p>
+      <div class="chart" id="c-shr"></div><div class="legend" id="lg-shr"></div><p class="note" id="n-shr"></p>
     </section>
     <section class="card" aria-labelledby="t-team">
       <div class="head"><div><h2 id="t-team"></h2><div class="sub">Click a name to filter; Ctrl + click adds. Minutes are per agent-day worked.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
@@ -364,15 +364,38 @@
 
   // ---------- Shrinkage ----------
   function renderShrink() {
-    const now = sum(daily(W.s, W.e, () => 1), WF.DAY), was = W.cmp && !S.day ? sum(daily(W.s0, W.e0, () => 1), WF.DAY) : null, host = $('c-shr'); host.innerHTML = '';
-    const rows = WF.REASONS.map(([k, n, planned]) => ({ k, n, planned, m: now[k] || 0, v: now.sched > 0 ? (now[k] || 0) / now.sched * 100 : 0, w: was && was.sched > 0 ? (was[k] || 0) / was.sched * 100 : null })).sort((a, b) => b.v - a.v); cur.shr = rows;
-    $('t-shr').textContent = `Shrinkage by reason, ${G().name.toLowerCase()} agents${S.day ? ', ' + dayName() : ''}`; $('s-shr').textContent = `Share of scheduled minutes${was ? `; the tick marks ${P.prior(S.days)}` : S.day && W.cmp ? ' · no comparison for a single day' : ''}`;
+    // Grouped: unplanned (what a manager can act on) first, then planned, each with a subtotal; largest first within a group.
+    // A 0-based axis, the previous period as a tick, and each change in points.
+    const now = sum(daily(W.s, W.e, () => 1), WF.DAY), was = W.cmp && !S.day ? sum(daily(W.s0, W.e0, () => 1), WF.DAY) : null, host = $('c-shr'); host.innerHTML = ''; $('lg-shr').innerHTML = '';
+    const pc = (t, k) => (t && t.sched > 0 ? (t[k] || 0) / t.sched * 100 : null);
+    const rows = WF.REASONS.map(([k, n, planned]) => ({ k, n, planned, m: now[k] || 0, v: pc(now, k) || 0, w: was ? pc(was, k) : null }));
+    const groups = [['Unplanned', rows.filter((r) => !r.planned)], ['Planned', rows.filter((r) => r.planned)]].map(([n, l]) => { l.sort((a, b) => b.v - a.v); return { n, l, v: l.reduce((a, r) => a + r.v, 0), w: was ? l.reduce((a, r) => a + r.w, 0) : null }; });
+    cur.shr = groups.flatMap((g) => g.l);
+    const r1 = (v) => Math.round(v * 10) / 10, gap = (v, w) => r1(v - w), chg = (v, w) => { const d = gap(v, w); return d === 0 ? 'no change' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts`; };
+    const prior = W.cmp ? P.compare(S.days, W.s0, W.e0).replace(/^compared to /, '') : '', un = groups[0], move = was ? gap(un.v, un.w) : 0;
+    $('t-shr').textContent = `Shrinkage by reason, ${G().name.toLowerCase()} agents${S.day ? ', ' + dayName() : ''}`;
+    $('s-shr').textContent = `Share of scheduled minutes${was ? ` · the tick marks ${prior} · unplanned ${move === 0 ? 'didn’t change' : `${move > 0 ? 'rose' : 'fell'} ${Math.abs(move).toFixed(1)} pts`}` : S.day && W.cmp ? ' · no comparison for a single day' : ''}`;
     if (!(now.sched > 0)) { host.textContent = S.day ? noOne() : 'No data for these filters.'; $('n-shr').textContent = ''; return; }
-    const w = host.clientWidth || 800, narrow = w < 560, lw = narrow ? 130 : 230, vw = narrow ? 64 : 150, rh = 30, H = rows.length * rh + 4, max = Math.max(...rows.flatMap((r) => [r.v, r.w || 0])) * 1.04 || 1, x = (v) => lw + v / max * (w - lw - vw);
-    const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': 'Shrinkage by reason: ' + rows.map((r) => `${r.n} ${r.v.toFixed(1)}%`).join(', ') }, host);
-    rows.forEach((r, i) => { const y = 2 + i * rh; text(s, lw - 10, y + 19, r.n, 'lab', 'end'); el('rect', { class: 'bar', x: lw, y: y + 7, width: Math.max(1, x(r.v) - lw), height: rh - 14, rx: 2 }, s); if (r.w != null) el('line', { class: 'tick0', x1: x(r.w), x2: x(r.w), y1: y + 4, y2: y + rh - 4 }, s); text(s, w - vw + 8, y + 19, `${r.v.toFixed(1)}%${narrow ? '' : r.planned ? ' · planned' : ' · unplanned'}`, 'lab'); });
-    const pl = rows.filter((r) => r.planned).reduce((a, r) => a + r.v, 0), un = rows.filter((r) => !r.planned).reduce((a, r) => a + r.v, 0);
-    $('n-shr').textContent = `Planned ${pl.toFixed(1)}% · unplanned ${un.toFixed(1)}% · total ${(pl + un).toFixed(1)}%. PTO is not in scheduled minutes: ${fmt.count(now.npto || 0)} agent-days of PTO, beside ${fmt.count((now.n || 0) + (now.nabs || 0))} scheduled.`;
+    const w = host.clientWidth || 800, narrow = w < 560, lw = narrow ? 138 : 190, vw = was ? (narrow ? 100 : 170) : (narrow ? 48 : 80), rh = 26, gh = 26, n = rows.length;
+    const top = Math.max(2, ...rows.flatMap((r) => [r.v, r.w || 0])), st = top > 12 ? 5 : top > 6 ? 2 : 1, max = Math.ceil(top * 1.02 / st) * st, x = (v) => lw + v / max * (w - lw - vw - 10);
+    const ch = groups.length * gh + n * rh + 6, H = ch + 22;
+    const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': 'Shrinkage by reason, share of scheduled minutes. ' + groups.map((g) => `${g.n} ${g.v.toFixed(1)}%${was ? ', ' + chg(g.v, g.w) : ''}: ` + g.l.map((r) => `${r.n} ${r.v.toFixed(1)}%${was ? ' (' + chg(r.v, r.w) + ')' : ''}`).join(', ')).join('. ') }, host);
+    const dfs = el('defs', {}, s), pat = el('pattern', { id: 'shr-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, dfs);
+    el('rect', { width: 6, height: 6, class: 'hatch-bg' }, pat); el('line', { x1: 0, y1: 0, x2: 0, y2: 6, class: 'hatch-ln' }, pat);
+    const g0 = el('g', { class: 'g' }, s); let lx = -99; for (let v = 0; v <= max + 1e-9; v += st) { el('line', { x1: x(v), x2: x(v), y1: 2, y2: ch }, g0); if (x(v) - lx >= 30) { text(s, x(v), H - 6, (+v.toFixed(1)) + '%', 'lab', 'middle'); lx = x(v); } }
+    let y = 2; const vx = w - vw + 8, cx = vx + (narrow ? 42 : 54);
+    for (const g of groups) {
+      text(s, 0, y + 17, `${g.n}: ${g.v.toFixed(1)}%`, 'lab grp'); if (was) text(s, cx, y + 17, chg(g.v, g.w), 'lab grp'); y += gh;
+      for (const r of g.l) {
+        text(s, lw - 10, y + 17, r.n, 'lab', 'end');
+        el('rect', { class: 'bar' + (r.planned ? '' : ' unpl'), x: lw, y: y + 6, width: Math.max(1, x(r.v) - lw), height: rh - 12, rx: 2 }, s);
+        if (r.w != null) el('line', { class: 'tick0', x1: x(r.w), x2: x(r.w), y1: y + 2, y2: y + rh - 2 }, s);
+        text(s, vx, y + 17, `${r.v.toFixed(1)}%`, 'lab'); if (was) text(s, cx, y + 17, chg(r.v, r.w), 'lab muted');
+        y += rh;
+      }
+    }
+    $('lg-shr').innerHTML = leg([['<rect class="bar" x="1" y="2" width="18" height="10" rx="2"/>', 'Planned'], ['<rect class="bar unpl" x="1" y="2" width="18" height="10" rx="2"/>', 'Unplanned'], ...(was ? [['<line class="tick0" x1="10" x2="10" y1="0" y2="14"/>', `Previous ${S.days === '7' ? 'week' : S.days === '30' ? 'month' : '3 months'}`]] : [])]);
+    $('n-shr').textContent = `Planned ${groups[1].v.toFixed(1)}% · unplanned ${un.v.toFixed(1)}% · total ${(groups[0].v + groups[1].v).toFixed(1)}%.${was ? ' Changes are in percentage points of scheduled minutes.' : ''} PTO is not in scheduled minutes: ${fmt.count(now.npto || 0)} agent-days of PTO, beside ${fmt.count((now.n || 0) + (now.nabs || 0))} scheduled.`;
   }
 
   // ---------- Teams ----------
