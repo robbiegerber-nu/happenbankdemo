@@ -156,7 +156,7 @@
   const G = () => GROUPS[S.ch], teams = () => IDX.teams.filter((t) => String(t.ch) === S.ch), tName = (id) => IDX.teams.find((t) => t.id === id).name;
   const whole = () => !S.site && !S.team.length;                    // the requirement exists only for a whole group
   const canReq = () => !!G().ch && whole();
-  const METRICS = () => ['adherence', 'conformance', 'shrinkage', 'occupancy', ...(canReq() ? ['staffing', 'forecast'] : [])];
+  const METRICS = () => ['adherence', 'shrinkage', 'occupancy', ...(canReq() ? ['staffing', 'forecast'] : [])];
 
   Promise.all([file('data/dashboards/kpis.json'), file('data/dashboards/workforce/index.json.gz'), file('data/dashboards/service/index.json'), file('data/dashboards/events.json')]).then(([k, i, s, e]) => {
     KPI = Object.fromEntries([...k.kpis, ...k.extra].map((x) => [x.id, x])); IDX = i; SVC = s; EV = e.events;
@@ -167,7 +167,7 @@
     pickEnd(p, one);
     if (one('f-ch', p.get('ch'))) S.ch = p.get('ch');
     if (teams().some((t) => t.site === p.get('site'))) S.site = p.get('site');
-    if (['adherence', 'conformance', 'shrinkage', 'occupancy', 'staffing', 'forecast'].includes(p.get('metric'))) S.metric = p.get('metric');
+    if (['adherence', 'shrinkage', 'occupancy', 'staffing', 'forecast'].includes(p.get('metric'))) S.metric = p.get('metric');
     S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero'; S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x)); S.dow = p.getAll('dow').map(Number).filter((x) => DOW[x]);
     if (p.get('iv') != null && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day');
@@ -243,6 +243,9 @@
   const badge = (m, p) => (kpi(m).target == null ? '' : `<span class="status ${stat(m, p)}">${low(m, p) ? 'Too few' : STATUS_WORD[stat(m, p)]}</span>`);
 
   // ---------- Tiles ----------
+  // Conformance (logged-in ÷ scheduled time) is shown under adherence, not as its own tile: it explains a low adherence (right hours, wrong times, or missing hours)
+  const hoursLine = (p) => { const v = val('conformance', p); return v == null || low('conformance', p) ? '' : `<div class="m hrs">Hours worked: ${V('conformance', v)} of scheduled</div>`; };
+  const withHours = (k) => ({ ...k, definition: `${k.definition} "Hours worked" under it is conformance: logged-in time as a share of scheduled time, at any hour. About 100% with low adherence means people worked their hours but at the wrong times; well below 100% means hours were missed; well above means unplanned extra time.` });
   function renderTiles() {
     // time-of-day filters apply to staffing only: adherence, shrinkage and occupancy are recorded per day
     const now = total(W.s, W.e, A), was = W.cmp && !S.day ? total(W.s0, W.e0, B0) : null, host = $('tiles'); host.innerHTML = '';
@@ -251,8 +254,8 @@
       let meta = k.target == null ? 'No target' : 'Target ' + k.targetLabel, st = badge(m, now);
       if (m === 'forecast') { const d = [...intervals(A, (x) => x.d, ['iv']).values()].filter((p) => p.f > 0), ok = d.filter((p) => Math.abs(fmt.displayed(val('forecast', p), 'signedpct')) <= 10); meta = `${ok.length} of ${d.length} days within ±10%`; st = ''; }
       const t = document.createElement('div'); t.className = 'tile' + (S.metric === m ? ' sel' : '');
-      t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${V(m, v)}</div>${st}<div class="m">${esc(meta)}${lo ? ` · n = ${fmt.count(WF.n(m, now))}, below ${k.minN}` : ''}</div>${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} ${P.vs(S.days)}`)}</span>` : ''}`;
-      t.querySelector('.tile-top').append(Site.infoButton(k)); t.addEventListener('click', (e) => { if (!e.target.closest('.info-btn') && S.metric !== m) { S.metric = m; go(); } }); host.append(t);
+      t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${V(m, v)}</div>${st}<div class="m">${esc(meta)}${lo ? ` · n = ${fmt.count(WF.n(m, now))}, below ${k.minN}` : ''}</div>${m === 'adherence' ? hoursLine(now) : ''}${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} ${P.vs(S.days)}`)}</span>` : ''}`;
+      t.querySelector('.tile-top').append(Site.infoButton(m === 'adherence' ? withHours(k) : k)); t.addEventListener('click', (e) => { if (!e.target.closest('.info-btn') && S.metric !== m) { S.metric = m; go(); } }); host.append(t);
     }
     $('n-tiles').textContent = [S.iv != null ? `The time filter applies to staffing and forecast. Adherence, conformance, shrinkage and occupancy are recorded per day.` : '', !canReq() ? (G().ch ? 'Staffing and forecast are set for the whole group, so they are hidden while a site or team is selected.' : 'Email staffing is not compared with a requirement, because those contacts can wait up to 24 hours.') : ''].filter(Boolean).join(' ');
   }
