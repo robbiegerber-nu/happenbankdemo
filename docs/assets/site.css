@@ -71,6 +71,8 @@ body {
 a { color: var(--brand-blue); }
 a:hover { color: var(--brand-blue-hover); }
 :focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; border-radius: 4px; }
+/* Chart marks keep focus after a click redraws the chart; only keyboard focus gets an outline, so a mouse click leaves no box behind */
+svg :focus:not(:focus-visible) { outline: none; }
 h1, h2, h3 { color: var(--text-primary); line-height: 1.2; margin: 0; }
 h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
