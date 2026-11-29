@@ -25,6 +25,7 @@
   .phone-f { display: none; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .chips:empty { display: none; }
+  .chip.daypick { border: 2px solid var(--text-primary); color: var(--text-primary); font-weight: 600; min-height: 40px; }
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
@@ -78,6 +79,7 @@
     .card { padding: 14px; }
     .tile .v { font-size: 22px; }
     .name, .chip { min-height: 44px; }
+    .chip.daypick { order: 5; flex: 1 1 100%; }
   }
 </style>
 </head>
@@ -93,6 +95,7 @@
     <label class="filter"><span class="flabel">Day</span><select id="f-dow"></select></label>
     <button class="link-btn" id="f-reset" type="button">Reset</button>
   </div>
+  <button class="chip daypick" id="f-daypick" type="button" hidden></button>
   <span class="spacer"></span><button class="btn" id="copy-link" type="button">Copy link</button>
 </div></div>
 <main class="wrap" id="main">
@@ -110,7 +113,7 @@
     </section>
     <section class="card" aria-labelledby="t-prof">
       <div class="head"><div><h2 id="t-prof"></h2><div class="sub" id="s-prof"></div></div><div class="tools"><button class="btn" id="csv-prof" type="button" hidden>Download CSV</button><button class="btn" id="tb-prof" type="button">View as table</button></div></div>
-      <div id="prof-box"><div class="chart" id="c-prof"></div><div class="legend" id="lg-prof"></div><h3>Staff not available, by reason</h3><p class="note">Same time axis and the same vertical scale for every reason. Scheduled breaks and lunches are outlined; filled is what happened.</p><div id="c-off"></div></div>
+      <div id="prof-box"><div class="chart" id="c-prof"></div><div class="legend" id="lg-prof"></div><h3 id="h-off">Staff not available, by reason</h3><p class="note">Same time axis and the same vertical scale for every reason. Scheduled breaks and lunches are outlined; filled is what happened.</p><div id="c-off"></div></div>
       <div class="tbl" id="tbl-prof" tabindex="0" role="region" aria-label="Values by time of day" hidden></div>
     </section>
     <section class="card" id="sec-slots" aria-labelledby="t-slots">
@@ -227,6 +230,7 @@
     $('f-team').innerHTML = `<option value="">All</option>` + many(S.team) + teams().filter((t) => !S.site || t.site === S.site).map((t) => `<option value="${t.id}"${S.team.length === 1 && S.team[0] === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     $('f-dow').innerHTML = `<option value="">All</option>` + many(S.dow) + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
+    const dp = $('f-daypick'); dp.hidden = !S.day; if (S.day) { dp.textContent = `Day picked: ${dayName()} ×`; dp.setAttribute('aria-label', `Day picked: ${dayName()}. The whole page shows this day. Remove`); }
     $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${G().name} agents (${G().serves}) · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? P.compare(S.days, W.s0, W.e0) : 'no full earlier period to compare'}`;
@@ -242,6 +246,10 @@
   const V = (m, v, full) => fmt.value(v, kpi(m).format, full), low = (m, p) => WF.n(m, p) < kpi(m).minN, val = (m, p) => WF.value(m, p), stat = (m, p) => (low(m, p) ? 'none' : statusOf(kpi(m), val(m, p)));
   const badge = (m, p) => (kpi(m).target == null ? '' : `<span class="status ${stat(m, p)}">${low(m, p) ? 'Too few' : STATUS_WORD[stat(m, p)]}</span>`);
 
+  // the picked day, in full ("Thursday, Oct 8, 2026"), named on every pane it filters
+  const dayName = () => (S.day ? `${DOW[dowOf(S.day)]}, ${fmt.date(S.day)}` : '');
+  const dayOff = () => !!S.day && !A.iv.some((x) => x.d === S.day && x.c.open[x.j] > 0);   // a picked day with no one scheduled (reachable by a link)
+  const noOne = () => `No one was scheduled on ${dayName()}.`;
   // ---------- Tiles ----------
   // Conformance (logged-in ÷ scheduled time) is shown under adherence, not as its own tile: it explains a low adherence (right hours, wrong times, or missing hours)
   const hoursLine = (p) => { const v = val('conformance', p); return v == null || low('conformance', p) ? '' : `<div class="m hrs">Hours worked: ${V('conformance', v)} of scheduled</div>`; };
@@ -257,7 +265,7 @@
       t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${V(m, v)}</div>${st}<div class="m">${esc(meta)}${lo ? ` · n = ${fmt.count(WF.n(m, now))}, below ${k.minN}` : ''}</div>${m === 'adherence' ? hoursLine(now) : ''}${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} ${P.vs(S.days)}`)}</span>` : ''}`;
       t.querySelector('.tile-top').append(Site.infoButton(m === 'adherence' ? withHours(k) : k)); t.addEventListener('click', (e) => { if (!e.target.closest('.info-btn') && S.metric !== m) { S.metric = m; go(); } }); host.append(t);
     }
-    $('n-tiles').textContent = [S.iv != null ? `The time filter applies to staffing and forecast. Adherence, conformance, shrinkage and occupancy are recorded per day.` : '', !canReq() ? (G().ch ? 'Staffing and forecast are set for the whole group, so they are hidden while a site or team is selected.' : 'Email staffing is not compared with a requirement, because those contacts can wait up to 24 hours.') : ''].filter(Boolean).join(' ');
+    $('n-tiles').textContent = [S.day ? `Showing ${dayName()} only${W.cmp ? `, so there's no comparison with ${P.prior(S.days)}` : ''}.` : '', S.iv != null ? `The time filter applies to staffing and forecast. Adherence, conformance, shrinkage and occupancy are recorded per day.` : '', !canReq() ? (G().ch ? 'Staffing and forecast are set for the whole group, so they are hidden while a site or team is selected.' : 'Email staffing is not compared with a requirement, because those contacts can wait up to 24 hours.') : ''].filter(Boolean).join(' ');
   }
   // ---------- Chart helpers ----------
   function el(tag, at, parent) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.append(e); return e; }
@@ -283,7 +291,7 @@
   function renderDay() {
     const m = S.metric, k = kpi(m), host = $('c-day'), iv = m === 'staffing' || m === 'forecast', map = iv ? intervals(A, (x) => x.d, ['day']) : daily(W.s, W.e, (r) => r.d, ['day']);
     const pts = [...map].map(([d, p]) => ({ d, t: ts(d), p, v: val(m, p), low: low(m, p) })).filter((x) => x.v != null).sort((a, b) => a.t - b.t); cur.day = pts;
-    $('t-day').textContent = `${k.name} by day, ${G().name.toLowerCase()} agents`; $('s-day').textContent = `${k.short}, daily, ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))}${k.target == null ? ' · no target' : ' · target ' + k.targetLabel}${isBars(k) ? ' · bars show how far above or below target each day was · no bar on days with no one scheduled' : ' · the line breaks on days with no one scheduled'}`;
+    $('t-day').textContent = `${k.name} by day, ${G().name.toLowerCase()} agents`; $('s-day').textContent = `${k.short}, daily, ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))}${k.target == null ? ' · no target' : ' · target ' + k.targetLabel}${isBars(k) ? ' · bars show how far above or below target each day was · no bar on days with no one scheduled' : ' · the line breaks on days with no one scheduled'}${S.day ? ` · the rest of the page shows ${dayName()}${dayOff() ? ', when no one was scheduled' : ' (boxed)'}` : ''}`;
     $('ax-day').hidden = true; host.hidden = $('lg-day').hidden = tblDay; $('tbl-day').hidden = $('csv-day').hidden = !tblDay; $('tb-day').textContent = tblDay ? 'View as chart' : 'View as table'; $('tb-day').setAttribute('aria-pressed', tblDay);
     const nm = (x) => `${DOW[dowOf(x.d)]}, ${fmt.date(x.d)}`;
     if (tblDay) { $('tbl-day').innerHTML = `<table><thead><tr><th scope="col">Day</th><th scope="col">${esc(k.name)}</th>${k.target == null ? '' : '<th scope="col">Status</th>'}</tr></thead><tbody>${pts.slice().reverse().map((x) => `<tr><td>${nm(x)}</td><td class="${x.low ? 'low' : ''}">${V(m, x.v, true)}</td>${k.target == null ? '' : `<td>${badge(m, x.p)}</td>`}</tr>`).join('')}</tbody></table>`; return; }
@@ -320,11 +328,11 @@
   function openDays(skip = []) { const s = new Set(); for (const x of A.iv) if (okDay(x.d, skip)) s.add(x.d); return s.size || 1; }
   function renderProfile() {
     const nd = openDays(), fte = (v) => (v || 0) / 15 / nd, pts = [...intervals(A, (x) => x.i, ['iv'])].map(([i, p]) => ({ i, p })).filter((x) => x.p.open > 0 || x.p.avail > 0).sort((a, b) => a.i - b.i), R = canReq(); cur.prof = pts; cur.nd = nd;
-    $('t-prof').textContent = `Average day: ${R ? 'required, scheduled and available staff' : 'scheduled and available staff'}, ${G().name.toLowerCase()} agents`;
-    $('s-prof').textContent = `Staff (FTE) per 15 minutes, averaged over ${nd} ${nd === 1 ? 'day' : 'days'}${!S.dow.length && !S.day && S.ch !== '3' ? '. Saturdays have shorter hours; pick a day to separate them' : ''}`;
+    $('t-prof').textContent = `${S.day ? dayName() + ':' : 'Average day:'} ${R ? 'required, scheduled and available staff' : 'scheduled and available staff'}, ${G().name.toLowerCase()} agents`;
+    $('s-prof').textContent = S.day ? `Staff (FTE) per 15 minutes on ${dayName()}` : `Staff (FTE) per 15 minutes, averaged over ${nd} ${nd === 1 ? 'day' : 'days'}${!S.dow.length && !S.day && S.ch !== '3' ? '. Saturdays have shorter hours; pick a day to separate them' : ''}`;
     $('prof-box').hidden = tblProf; $('tbl-prof').hidden = $('csv-prof').hidden = !tblProf; $('tb-prof').textContent = tblProf ? 'View as chart' : 'View as table'; $('tb-prof').setAttribute('aria-pressed', tblProf);
     if (tblProf) { $('tbl-prof').innerHTML = `<table><thead><tr><th scope="col">Time</th>${R ? '<th scope="col">Required</th>' : ''}<th scope="col">Scheduled</th><th scope="col">Available</th>${OFF.map((o) => `<th scope="col">${o[0]}</th>`).join('')}</tr></thead><tbody>${pts.map((x) => `<tr><td>${slot(x.i)}</td>${R ? `<td>${fte(x.p.req).toFixed(1)}</td>` : ''}<td>${fte(x.p.open).toFixed(1)}</td><td>${fte(x.p.avail).toFixed(1)}</td>${OFF.map((o) => `<td>${fte(o[1](x.p)).toFixed(1)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; return; }
-    const host = $('c-prof'), off = $('c-off'); host.innerHTML = ''; off.innerHTML = ''; $('lg-prof').innerHTML = ''; if (!pts.length) { host.textContent = 'No data for these filters.'; return; }
+    const host = $('c-prof'), off = $('c-off'); host.innerHTML = ''; off.innerHTML = ''; $('lg-prof').innerHTML = ''; $('h-off').textContent = `Staff not available, by reason${S.day ? ', ' + dayName() : ''}`; if (!pts.length) { host.textContent = S.day ? noOne() : 'No data for these filters.'; return; }
     const w = host.clientWidth || 800, M = { l: 56, r: 12 }, iw = w - M.l - M.r, i0 = pts[0].i, n = pts[pts.length - 1].i - i0 + 1, x = (i) => M.l + (i - i0 + .5) / n * iw, bw = iw / n;
     const base = (box, H, top, b, label, role) => { const t = 8, ih = H - t - 24, y = (v) => t + (b - v) / b * ih, s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role, 'aria-label': label }, box), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s); for (const q of ticks(0, b, top)) { el('line', { x1: M.l, x2: M.l + iw, y1: y(q), y2: y(q) }, g); text(ax, M.l - 8, y(q) + 4, String(q), '', 'end'); } let lx = -99; for (let i = Math.ceil(i0 / 4) * 4; i < i0 + n; i += 4) { if (x(i) - lx < 46) continue; text(ax, x(i), H - 6, `${Math.floor(i / 4) % 12 || 12} ${i < 48 ? 'am' : 'pm'}`, '', 'middle'); lx = x(i); } return { s, y, t, ih }; };
     const b = Math.max(...pts.flatMap((q) => [fte(q.p.req), fte(q.p.open), fte(q.p.avail)])) * 1.06 || 1, { s, y, t, ih } = base(host, 250, 5, b, 'Staff by time of day. Use View as table for values.', 'group');
@@ -348,18 +356,18 @@
     const short = (r) => Math.min(-r.gap, Math.max(0, r.req - r.open)); cur.slotsBy = Site.sortList($('f-sort'), S.sort, { d: ['Gap, shortest of staff first', (r) => -r.gap], sch: ['Short on schedule, most first', short], lost: ['Lost on the day, most first', (r) => -r.gap - short(r)] }, rows);
     // where the shortfall comes from: already short on the schedule, or lost on the day
     const planned = rows.reduce((s, r) => s + Math.min(-r.gap, Math.max(0, r.req - r.open)), 0), all = rows.reduce((s, r) => s - r.gap, 0);
-    $('t-slots').textContent = 'Time slots that run short of staff'; $('s-slots').textContent = `Average FTE per week slot · ${cur.slotsBy} · gap is available minus required`;
+    $('t-slots').textContent = `Time slots that run short of staff${S.day ? ', ' + dayName() : ''}`; $('s-slots').textContent = `${S.day ? 'FTE per 15-minute slot on that day' : 'Average FTE per week slot'} · ${cur.slotsBy} · gap is available minus required`;
     const f = (v) => v.toFixed(1), sg = (v) => (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(1);
-    $('tbl-slots').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Day and time</th><th scope="col">Required</th><th scope="col">Scheduled</th><th scope="col">Available</th><th scope="col">Gap</th><th scope="col">Short on schedule</th><th scope="col">Lost on the day</th><th scope="col">Off queue by schedule</th><th scope="col">Unplanned</th><th scope="col">Absent</th></tr></thead><tbody>${rows.slice(0, 10).map((r, i) => { const sh = Math.min(-r.gap, Math.max(0, r.req - r.open)); return `<tr><td><button type="button" class="name" data-k="slot|${r.dow}|${r.i}" data-i="${i}">${DOW[r.dow]}, ${slot(r.i)}</button></td><td>${f(r.req)}</td><td>${f(r.open)}</td><td>${f(r.av)}</td><td><b>${sg(r.gap)}</b></td><td>${f(sh)}</td><td>${f(-r.gap - sh)}</td><td>${f(r.off)}</td><td>${f(r.aux)}</td><td>${f(r.abs)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No slot averages fewer available staff than required.</p>';
-    $('n-slots').textContent = rows.length ? `Off queue by schedule is breaks, lunches, coaching, meetings and training planned for that slot. ${rows.length} weekly slots average fewer available staff than required. Across them, ${(planned / all * 100).toFixed(1)}% of the shortfall was already there on the schedule; the rest was lost on the day to absence, unplanned time, or late starts and breaks.` : '';
+    $('tbl-slots').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Day and time</th><th scope="col">Required</th><th scope="col">Scheduled</th><th scope="col">Available</th><th scope="col">Gap</th><th scope="col">Short on schedule</th><th scope="col">Lost on the day</th><th scope="col">Off queue by schedule</th><th scope="col">Unplanned</th><th scope="col">Absent</th></tr></thead><tbody>${rows.slice(0, 10).map((r, i) => { const sh = Math.min(-r.gap, Math.max(0, r.req - r.open)); return `<tr><td><button type="button" class="name" data-k="slot|${r.dow}|${r.i}" data-i="${i}">${DOW[r.dow]}, ${slot(r.i)}</button></td><td>${f(r.req)}</td><td>${f(r.open)}</td><td>${f(r.av)}</td><td><b>${sg(r.gap)}</b></td><td>${f(sh)}</td><td>${f(-r.gap - sh)}</td><td>${f(r.off)}</td><td>${f(r.aux)}</td><td>${f(r.abs)}</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${dayOff() ? noOne() : S.day ? `No slot on ${dayName()} had fewer available staff than required.` : 'No slot averages fewer available staff than required.'}</p>`;
+    $('n-slots').textContent = rows.length ? `Off queue by schedule is breaks, lunches, coaching, meetings and training planned for that slot. ${S.day ? `${rows.length} ${rows.length === 1 ? 'slot' : 'slots'} on ${dayName()} had fewer available staff than required.` : `${rows.length} weekly slots average fewer available staff than required.`} Across them, ${(planned / all * 100).toFixed(1)}% of the shortfall was already there on the schedule; the rest was lost on the day to absence, unplanned time, or late starts and breaks.` : '';
   }
 
   // ---------- Shrinkage ----------
   function renderShrink() {
     const now = sum(daily(W.s, W.e, () => 1), WF.DAY), was = W.cmp && !S.day ? sum(daily(W.s0, W.e0, () => 1), WF.DAY) : null, host = $('c-shr'); host.innerHTML = '';
     const rows = WF.REASONS.map(([k, n, planned]) => ({ k, n, planned, m: now[k] || 0, v: now.sched > 0 ? (now[k] || 0) / now.sched * 100 : 0, w: was && was.sched > 0 ? (was[k] || 0) / was.sched * 100 : null })).sort((a, b) => b.v - a.v); cur.shr = rows;
-    $('t-shr').textContent = `Shrinkage by reason, ${G().name.toLowerCase()} agents`; $('s-shr').textContent = `Share of scheduled minutes${was ? `; the tick marks ${P.prior(S.days)}` : ''}`;
-    if (!(now.sched > 0)) { host.textContent = 'No data for these filters.'; $('n-shr').textContent = ''; return; }
+    $('t-shr').textContent = `Shrinkage by reason, ${G().name.toLowerCase()} agents${S.day ? ', ' + dayName() : ''}`; $('s-shr').textContent = `Share of scheduled minutes${was ? `; the tick marks ${P.prior(S.days)}` : S.day && W.cmp ? ' · no comparison for a single day' : ''}`;
+    if (!(now.sched > 0)) { host.textContent = S.day ? noOne() : 'No data for these filters.'; $('n-shr').textContent = ''; return; }
     const w = host.clientWidth || 800, narrow = w < 560, lw = narrow ? 130 : 230, vw = narrow ? 64 : 150, rh = 30, H = rows.length * rh + 4, max = Math.max(...rows.flatMap((r) => [r.v, r.w || 0])) * 1.04 || 1, x = (v) => lw + v / max * (w - lw - vw);
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': 'Shrinkage by reason: ' + rows.map((r) => `${r.n} ${r.v.toFixed(1)}%`).join(', ') }, host);
     rows.forEach((r, i) => { const y = 2 + i * rh; text(s, lw - 10, y + 19, r.n, 'lab', 'end'); el('rect', { class: 'bar', x: lw, y: y + 7, width: Math.max(1, x(r.v) - lw), height: rh - 14, rx: 2 }, s); if (r.w != null) el('line', { class: 'tick0', x1: x(r.w), x2: x(r.w), y1: y + 4, y2: y + rh - 4 }, s); text(s, w - vw + 8, y + 19, `${r.v.toFixed(1)}%${narrow ? '' : r.planned ? ' · planned' : ' · unplanned'}`, 'lab'); });
@@ -370,14 +378,16 @@
   // ---------- Teams ----------
   function renderTeams() {
     const map = daily(W.s, W.e, (r) => r.t, ['team']), rows = teams().filter((t) => !S.site || t.site === S.site).map((t) => ({ t, p: map.get(t.id) || {} })).filter((r) => (r.p.n || 0) + (r.p.nabs || 0) > 0).sort((a, b) => (val('adherence', a.p) ?? 999) - (val('adherence', b.p) ?? 999)); cur.team = rows;
-    $('t-team').textContent = `Teams, ${G().name.toLowerCase()} agents`;
+    $('t-team').textContent = `Teams, ${G().name.toLowerCase()} agents${S.day ? ', ' + dayName() : ''}`;
     const c = (m, p) => `<td class="${low(m, p) ? 'low' : ''}">${V(m, val(m, p), true)}${low(m, p) ? ' (too few)' : ''}</td>`, per = (v, p) => (p.n > 0 ? (v / p.n).toFixed(1) + ' min' : '–');
+    if (!rows.length) { $('tbl-team').innerHTML = `<p class="note" style="padding:12px">${dayOff() ? noOne() : 'No data for these filters.'}</p>`; return; }
     $('tbl-team').innerHTML = `<table><thead><tr><th scope="col">Team</th><th scope="col">Site</th><th scope="col">Adherence</th><th scope="col">Status</th><th scope="col">Conformance</th><th scope="col">Shrinkage</th><th scope="col">Occupancy</th><th scope="col">Absence</th><th scope="col">Unplanned</th><th scope="col">Long breaks</th><th scope="col">Late start</th><th scope="col">Early finish</th><th scope="col">Agent-days</th></tr></thead><tbody>${rows.map(({ t, p }) => { const on = S.team.includes(t.id); return `<tr class="${S.team.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="team|${t.id}" data-id="${t.id}" aria-pressed="${on}">${esc(t.name)}</button>${t.sup ? `<div class="muted">Supervisor: ${esc(t.sup)}</div>` : ''}</td><td>${esc(t.site)}</td>${c('adherence', p)}<td>${badge('adherence', p)}</td>${c('conformance', p)}${c('shrinkage', p)}${c('occupancy', p)}<td>${p.sched > 0 ? (p.abs / p.sched * 100).toFixed(1) + '%' : '–'}</td><td>${per(p.aux, p)}</td><td>${per(p.ext, p)}</td><td>${per(p.late, p)}</td><td>${per(p.early, p)}</td><td>${fmt.count(p.n || 0)}</td></tr>`; }).join('')}</tbody></table>`;
   }
 
   // ---------- Events ----------
   for (const [id, key] of [['f-days', 'days'], ['f-end', 'end'], ['f-ch', 'ch'], ['f-site', 'site']]) $(id).addEventListener('change', (e) => { if (key === 'days') setDays(e.target.value); else S[key] = e.target.value; if (key === 'end') carry(); if (key === 'ch') { S.site = ''; S.team = []; S.iv = null; } if (key === 'site') S.team = []; go(); });
   for (const [id, key] of [['f-team', 'team'], ['f-dow', 'dow']]) $(id).addEventListener('change', (e) => { if (e.target.value !== '*') { S[key] = e.target.value ? [+e.target.value] : []; go(); } });
+  $('f-daypick').addEventListener('click', () => { S.day = null; go(); });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'team' || k === 'dow') S[k] = S[k].filter((x) => x !== +b.dataset.v); else S[k] = k === 'site' ? '' : null; go(); });
   $('tbl-team').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) toggle('team', +b.dataset.id, e.ctrlKey || e.metaKey); });
   $('tbl-slots').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const r = cur.slots[+b.dataset.i]; S.dow = [r.dow]; S.iv = r.i; go(); } });
