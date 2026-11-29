@@ -26,7 +26,9 @@
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .chips:empty { display: none; }
   .dayhint { font-size: 13px; color: var(--text-secondary); }
-  .chip.daypick { border: 2px solid var(--text-primary); color: var(--text-primary); font-weight: 600; min-height: 40px; }
+  /* the picked-day chip stands out: brand-blue border and text on a pale blue tint (not a status color) */
+  .chip.daypick { border: 2px solid var(--brand-blue); color: var(--brand-blue-hover); background: color-mix(in srgb, var(--brand-blue) 12%, var(--surface)); font-weight: 600; min-height: 40px; }
+  .chip.daypick:hover { background: color-mix(in srgb, var(--brand-blue) 20%, var(--surface)); }
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
