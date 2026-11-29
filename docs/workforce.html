@@ -56,7 +56,7 @@
   .l1 { fill: none; stroke: var(--brand-blue); stroke-width: 2; stroke-linejoin: round; } .l2 { fill: none; stroke: var(--text-primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
   .pt { fill: var(--brand-blue); stroke: var(--surface); stroke-width: 1.5; } .pt.low { fill: var(--surface); stroke: var(--text-muted); } .pt.day { stroke: var(--text-primary); stroke-width: 2; }
   .tg { stroke: var(--text-primary); stroke-opacity: .7; stroke-width: 1.5; stroke-dasharray: 5 4; } .tg0 { stroke: var(--text-primary); stroke-width: 1.5; }
-  .vb.good { fill: var(--brand-blue); } .vb.watch { fill: var(--watch-ink); } .vb.off { fill: var(--off-ink); } .vb.none, .vb.low { fill: var(--surface); stroke: var(--text-muted); } .vb.day { stroke: var(--text-primary); stroke-width: 2; } .wb { fill: var(--watch-wash); fill-opacity: var(--wash-op); }
+  .vb.good { fill: var(--brand-blue); } .vb.watch { fill: var(--watch-ink); } .vb.off { fill: var(--off-ink); } .vb.none, .vb.low { fill: var(--surface); stroke: var(--text-muted); } .vb.day { stroke: var(--text-primary); stroke-width: 2; } .selbox { fill: none; stroke: var(--text-primary); stroke-width: 2; pointer-events: none; } .wb { fill: var(--watch-wash); fill-opacity: var(--wash-op); }
   .evb { fill: var(--event); fill-opacity: .12; } .evl { stroke: var(--event); stroke-opacity: .6; }
   .ev circle { fill: var(--surface); stroke: var(--event); } .ev text { fill: var(--text-muted); font-size: 10px; font-weight: 700; text-anchor: middle; font-family: var(--font); }
   .lab { fill: var(--text-secondary); font-size: 12px; font-family: var(--font); }
@@ -302,6 +302,8 @@
     pts.forEach((q) => { const on = S.day === q.d;
       if (bars) { const y0 = y(0), y1 = y(dv(q.v)); el('rect', { class: 'vb ' + (q.low ? 'low' : stat(m, q.p)) + (on ? ' day' : ''), x: x(q.t) - bw / 2, y: Math.min(y0, y1) - (Math.abs(y1 - y0) < 1.5 && y1 <= y0 ? 1.5 - Math.abs(y1 - y0) : 0), width: bw, height: Math.max(Math.abs(y1 - y0), 1.5) }, s); }
       else el('circle', { class: 'pt' + (q.low ? ' low' : '') + (on ? ' day' : ''), cx: x(q.t), cy: y(q.v), r: on ? 6 : step > 14 ? 4 : 2.5 }, s);
+      // the picked day (the page is filtered to it): a box around its whole column, gone when the day is cleared
+      if (on) { const bx = Math.max(step - 4, bw + 6, 8); el('rect', { class: 'selbox', x: x(q.t) - bx / 2, y: M.t - 2, width: bx, height: ih + 4, rx: 2 }, s); }
       const h = el('rect', { class: 'hit', x: x(q.t) - step / 2, y: M.t, width: Math.max(step, 4), height: ih, tabindex: q === pts[pts.length - 1] ? 0 : -1, 'data-k': 'day|' + q.d, role: 'button', 'aria-pressed': on, 'aria-label': `${nm(q)}: ${V(m, q.v, true)}${bars ? ', ' + gapText(m, q.v) : ''}${k.target == null || q.low ? '' : ', ' + STATUS_WORD[stat(m, q.p)]}. Filter to this day` }, s);
       tip(h, () => `<b>${nm(q)}</b><br>${esc(k.name)}: <b>${V(m, q.v, true)}</b> ${badge(m, q.p)}${bars ? `<br>${gapText(m, q.v)}` : ''}${iv ? '' : `<br>${fmt.count(WF.n(m, q.p))} agent-days`}${q.low ? `, below ${k.minN}` : ''}${EV.filter((e) => e.start <= q.d && e.end >= q.d).map((e) => `<br><span class="muted">Event: ${esc(e.name)}</span>`).join('')}<br><span class="muted">Click to filter to this day</span>`, () => { S.day = S.day === q.d ? null : q.d; go(); }); });
     arrows(s);
