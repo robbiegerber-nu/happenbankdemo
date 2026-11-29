@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.10">
-<script src="assets/site.js?v=3.7"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.11">
+<script src="assets/site.js?v=3.8"></script>
 <script src="assets/workforce.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -25,10 +25,6 @@
   .phone-f { display: none; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .chips:empty { display: none; }
-  .dayhint { font-size: 13px; color: var(--text-secondary); }
-  /* the picked-day chip stands out: brand-blue border and text on a pale blue tint (not a status color) */
-  .chip.daypick { border: 2px solid var(--brand-blue); color: var(--brand-blue-hover); background: color-mix(in srgb, var(--brand-blue) 12%, var(--surface)); font-weight: 600; min-height: 40px; }
-  .chip.daypick:hover { background: color-mix(in srgb, var(--brand-blue) 20%, var(--surface)); }
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
@@ -60,7 +56,7 @@
   .l1 { fill: none; stroke: var(--brand-blue); stroke-width: 2; stroke-linejoin: round; } .l2 { fill: none; stroke: var(--text-primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
   .pt { fill: var(--brand-blue); stroke: var(--surface); stroke-width: 1.5; } .pt.low { fill: var(--surface); stroke: var(--text-muted); } .pt.day { stroke: var(--text-primary); stroke-width: 2; }
   .tg { stroke: var(--text-primary); stroke-opacity: .7; stroke-width: 1.5; stroke-dasharray: 5 4; } .tg0 { stroke: var(--text-primary); stroke-width: 1.5; }
-  .vb.good { fill: var(--brand-blue); } .vb.watch { fill: var(--watch-ink); } .vb.off { fill: var(--off-ink); } .vb.none, .vb.low { fill: var(--surface); stroke: var(--text-muted); } .vb.day { stroke: var(--text-primary); stroke-width: 2; } .selbox { fill: none; stroke: var(--text-primary); stroke-width: 2; pointer-events: none; } .wb { fill: var(--watch-wash); fill-opacity: var(--wash-op); }
+  .vb.good { fill: var(--brand-blue); } .vb.watch { fill: var(--watch-ink); } .vb.off { fill: var(--off-ink); } .vb.none, .vb.low { fill: var(--surface); stroke: var(--text-muted); } .vb.day { stroke: var(--text-primary); stroke-width: 2; } .wb { fill: var(--watch-wash); fill-opacity: var(--wash-op); }
   .evb { fill: var(--event); fill-opacity: .12; } .evl { stroke: var(--event); stroke-opacity: .6; }
   .ev circle { fill: var(--surface); stroke: var(--event); } .ev text { fill: var(--text-muted); font-size: 10px; font-weight: 700; text-anchor: middle; font-family: var(--font); }
   .lab { fill: var(--text-secondary); font-size: 12px; font-family: var(--font); }
@@ -82,7 +78,6 @@
     .card { padding: 14px; }
     .tile .v { font-size: 22px; }
     .name, .chip { min-height: 44px; }
-    .chip.daypick { order: 5; flex: 1 1 100%; } .dayhint { order: 6; flex: 1 1 100%; font-size: 12px; margin-top: -4px; }
   }
 </style>
 </head>
@@ -98,7 +93,7 @@
     <label class="filter"><span class="flabel">Day</span><select id="f-dow"></select></label>
     <button class="link-btn" id="f-reset" type="button">Reset</button>
   </div>
-  <button class="chip daypick" id="f-daypick" type="button" hidden></button><span class="dayhint" id="f-dayhint" hidden></span>
+  
   <span class="spacer"></span><button class="btn" id="copy-link" type="button">Copy link</button>
 </div></div>
 <main class="wrap" id="main">
@@ -233,9 +228,8 @@
     $('f-team').innerHTML = `<option value="">All</option>` + many(S.team) + teams().filter((t) => !S.site || t.site === S.site).map((t) => `<option value="${t.id}"${S.team.length === 1 && S.team[0] === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     $('f-dow').innerHTML = `<option value="">All</option>` + many(S.dow) + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
-    const dp = $('f-daypick'); dp.hidden = !S.day; if (S.day) { dp.textContent = `Day picked: ${dayName()} ×`; dp.setAttribute('aria-label', `Day picked: ${dayName()}. The whole page shows this day. Remove to see all of ${periodName()} again`); }
-    const dh = $('f-dayhint'); dh.hidden = !S.day; dh.textContent = S.day ? `Click × to see all of ${periodName()} again` : '';
-    $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
+    Site.pickChip(S.day ? { label: `Day picked: ${dayName()}`, hint: `Click × to see all of ${periodName()} again`, clear: () => { S.day = null; go(); } } : null);
+    $('chips').innerHTML = c.filter(([k]) => k !== 'day').map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${G().name} agents (${G().serves}) · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? P.compare(S.days, W.s0, W.e0) : 'no full earlier period to compare'}`;
   }
@@ -393,7 +387,6 @@
   // ---------- Events ----------
   for (const [id, key] of [['f-days', 'days'], ['f-end', 'end'], ['f-ch', 'ch'], ['f-site', 'site']]) $(id).addEventListener('change', (e) => { if (key === 'days') setDays(e.target.value); else S[key] = e.target.value; if (key === 'end') carry(); if (key === 'ch') { S.site = ''; S.team = []; S.iv = null; } if (key === 'site') S.team = []; go(); });
   for (const [id, key] of [['f-team', 'team'], ['f-dow', 'dow']]) $(id).addEventListener('change', (e) => { if (e.target.value !== '*') { S[key] = e.target.value ? [+e.target.value] : []; go(); } });
-  $('f-daypick').addEventListener('click', () => { S.day = null; go(); });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'team' || k === 'dow') S[k] = S[k].filter((x) => x !== +b.dataset.v); else S[k] = k === 'site' ? '' : null; go(); });
   $('tbl-team').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) toggle('team', +b.dataset.id, e.ctrlKey || e.metaKey); });
   $('tbl-slots').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const r = cur.slots[+b.dataset.i]; S.dow = [r.dow]; S.iv = r.i; go(); } });

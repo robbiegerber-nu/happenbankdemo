@@ -450,5 +450,21 @@
       if (to === '7') { const e = tsD(addM(end.slice(0, 7), 1) + '-01') - PDAY, d = new Date(e).getUTCDay(), sat = d === 6 ? e : e - (d + 1) * PDAY; return sat >= lastSat(through) ? 'latest' : isoD(sat); }
       const m = end.slice(0, 7); return m >= lastFullMonth(through) ? 'latest' : m;
     } };
-  window.Site = { period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
+  // ---------- Picked date (Style Guide: picking a date on a chart) ----------
+  // A day or month clicked on a chart filters the whole page. It gets one blue chip in the sticky filter bar, with a
+  // line saying where × goes back to, so it stays in view while scrolling. pick = { label, hint, clear } or null.
+  const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayName = (d) => `${WEEKDAY[new Date(d + 'T00:00:00Z').getUTCDay()]}, ${fmt.date(d)}`;   // "Thursday, Oct 8, 2026"
+  function pickChip(pick) {
+    const bar = document.querySelector('.filter-bar .wrap'); if (!bar) return;
+    let b = bar.querySelector('.chip.pick'), h = bar.querySelector('.pickhint');
+    if (!b) {
+      b = el('button', { class: 'chip pick', type: 'button' }); h = el('span', { class: 'pickhint' });
+      const sp = bar.querySelector('.spacer'); bar.insertBefore(b, sp); bar.insertBefore(h, sp);
+      b.addEventListener('click', () => { if (b.clear) b.clear(); });
+    }
+    b.hidden = h.hidden = !pick; if (!pick) return;
+    b.textContent = pick.label + ' ×'; b.setAttribute('aria-label', `${pick.label}. The whole page shows it. Remove: ${pick.hint.replace(/^Click × to /, '')}`); h.textContent = pick.hint; b.clear = pick.clear;
+  }
+  window.Site = { pickChip, dayName, period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
 })();

@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.10">
-<script src="assets/site.js?v=3.7"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.11">
+<script src="assets/site.js?v=3.8"></script>
 <script src="assets/service.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -100,6 +100,7 @@
   <p class="note" id="loading">Loading service data…</p>
   <div id="content" hidden>
     <div class="tiles" id="tiles"></div>
+    <p class="note" id="n-tiles"></p>
     <div class="sr-only" id="live" aria-live="polite"></div>
     <section class="card" aria-labelledby="t-day">
       <div class="head"><div><h2 id="t-day"></h2><div class="sub" id="s-day"></div></div><div class="tools"><label class="toggle"><input type="checkbox" id="t-avg"> Weekly average</label><label class="toggle"><input type="checkbox" id="t-events" checked> Show events</label><button class="btn" id="csv-day" type="button" hidden>Download CSV</button><button class="btn" id="tb-day" type="button">View as table</button></div></div>
@@ -130,6 +131,10 @@
   Site.renderChrome('service');
   const DAY = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10), ts = (s) => Date.parse(s + 'T00:00:00Z');
   const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // the picked day, in full ("Thursday, Oct 8, 2026"), named on every pane it filters (Style Guide: picking a date on a chart)
+  const pickedName = () => (S.day ? Site.dayName(S.day) : ''), withDay = (t) => (S.day ? `${t}, ${pickedName()}` : t);
+  const periodName = () => ($('f-end').selectedOptions[0]?.textContent || '').replace(/\s*\(latest\)\s*$/, '');
+  const noData = () => (S.day ? `No contacts on ${pickedName()}.` : 'No data for these filters.');
   const DEF = { days: '7', end: 'latest', ch: '1', metric: 'sl', q: [], dow: [], iv: null, day: null, sort: '', scale: '', avg: '' };
   const S = { ...DEF }, files = {};
   let IDX, KPI, EV, HOL = new Map(), B = [], B0 = [], W, req = 0, events = true, tblDay = false, tblProf = false, cur = {};
@@ -228,7 +233,8 @@
     $('f-queue').innerHTML = `<option value="">All</option>` + (S.q.length > 1 ? `<option value="*" selected>${S.q.length} selected</option>` : '') + queues().map((q) => `<option value="${q.id}"${S.q.length === 1 && S.q[0] === q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('');
     $('f-dow').innerHTML = `<option value="">All</option>` + (S.dow.length > 1 ? `<option value="*" selected>${S.dow.length} selected</option>` : '') + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...S.q.map((x) => ['q', x, 'Queue: ' + qName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
-    $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${v}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
+    Site.pickChip(S.day ? { label: `Day picked: ${pickedName()}`, hint: `Click × to see all of ${periodName()} again`, clear: () => { S.day = null; go(); } } : null);
+    $('chips').innerHTML = c.filter(([k]) => k !== 'day').map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${v}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length;
     $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${chan().name} · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? P.compare(S.days, W.s0, W.e0) : 'no full earlier period to compare'}`;
@@ -248,7 +254,7 @@
   function renderTiles() {
     const now = SV.total(G([], () => 1)), was = SV.total(G([], () => 1, B0)), host = $('tiles');
     const days = [...G([], (k) => k.day)].map(([d, p]) => ({ d, p })), comparable = !S.day && B0.length > 0;
-    host.innerHTML = '';
+    host.innerHTML = ''; $('n-tiles').textContent = S.day ? `Showing ${pickedName()} only${B0.length ? `, so there's no comparison with ${P.prior(S.days)}` : ''}.` : '';
     for (const m of metrics()) {
       const k = kpi(m), v = SV.value(m, now), lo = low(m, now), ch = comparable && was.rows ? fmt.change(v, SV.value(m, was), k.format) : null, q = ch ? changeQuality(k, v, SV.value(m, was), ch) : 'neutral';
       let val = V(m, v), st = badge(m, now), meta = k.target == null ? '' : 'Target ' + k.targetLabel;
@@ -305,7 +311,7 @@
     const note = (d) => { const h = hol(d), r = short.get(d); return !span.has(d) ? `Closed${h ? ': ' + h.title : ''}` : [h ? h.title + ', open' : '', r ? `Short hours, ${hours(r)}` : ''].filter(Boolean).join(' · '); };
     const avgLine = (d) => { const w = avg.get(d); return w ? `Weekly average, ${fmt.dateShort(iso(w.a))} – ${fmt.dateShort(iso(w.b))}${w.part ? ' (part of the week)' : ''}: <b>${V(m, w.v, true)}</b>${m === 'volume' ? ' a day' : ''}` : ''; };
     $('t-day').textContent = `${k.name} by day, ${chan().name.toLowerCase()}`;
-    $('s-day').textContent = `${k.short}, daily, ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))}${k.target == null ? '' : ' · target ' + k.targetLabel}${closed.length ? ' · gray days are closed, so the line breaks there' : ''}${short.size ? ' · striped days have shorter hours' : ''}`;
+    $('s-day').textContent = `${k.short}, daily, ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))}${k.target == null ? '' : ' · target ' + k.targetLabel}${closed.length ? ' · gray days are closed, so the line breaks there' : ''}${short.size ? ' · striped days have shorter hours' : ''}${S.day ? ` · the rest of the page shows ${pickedName()}${pts.some((q) => q.d === S.day) ? ' (boxed)' : ''}` : ''}`;
     $('ax-day').hidden = true; host.hidden = $('lg-day').hidden = tblDay; $('tbl-day').hidden = $('csv-day').hidden = !tblDay; $('tb-day').textContent = tblDay ? 'View as chart' : 'View as table'; $('tb-day').setAttribute('aria-pressed', tblDay);
     const dayName = (t) => `${DOW[new Date(t).getUTCDay()].slice(0, 3)}, ${fmt.date(iso(t))}`;
     const avgCell = (d) => (S.avg ? `<td>${avg.has(d) ? V(m, avg.get(d).v, true) : '–'}</td>` : '');
@@ -339,6 +345,7 @@
     const live1 = (q) => `${DOW[new Date(q.t).getUTCDay()]}, ${fmt.date(q.d)}: ${V(m, q.v, true)}${k.target == null || q.low ? '' : ', ' + STATUS_WORD[stat(m, q.p)]}${avg.has(q.d) ? ', weekly average ' + V(m, avg.get(q.d).v, true) : ''}${note(q.d) ? '. ' + note(q.d) : ''}`;
     pts.forEach((q) => {
       el('circle', { class: 'pt' + (q.low ? ' low' : '') + (S.day === q.d ? ' day' : '') + (avg.size && S.day !== q.d ? ' dim' : ''), cx: x(q.t), cy: y(q.v), r: S.day === q.d ? 6 : step > 14 ? 4 : 2.5 }, s);
+      if (S.day === q.d) { const bx = Math.max(step - 4, 14); el('rect', { class: 'selbox', x: x(q.t) - bx / 2, y: M.t - 2, width: bx, height: ih + 4, rx: 2 }, s); }
       const h = el('rect', { class: 'hit', x: x(q.t) - step / 2, y: M.t, width: Math.max(step, 4), height: ih, tabindex: q === pts[pts.length - 1] ? 0 : -1, 'data-k': 'day|' + q.d, role: 'button', 'aria-pressed': S.day === q.d, 'aria-label': live1(q) + '. Filter to this day' }, s);
       tip(h, () => `<b>${DOW[new Date(q.t).getUTCDay()]}, ${fmt.date(q.d)}</b><br>${esc(k.name)}: <b>${V(m, q.v, true)}</b> ${badge(m, q.p)}<br>${detail(m, q.p)}${avg.has(q.d) ? '<br>' + avgLine(q.d) : ''}${note(q.d) ? `<br><span class="muted">${esc(note(q.d))}${short.has(q.d) ? ` (usually ${hours(usual)})` : ''}</span>` : ''}${EV.filter((e) => e.start <= q.d && e.end >= q.d).map((e) => `<br><span class="muted">Event: ${esc(e.name)}</span>`).join('')}<br><span class="muted">Click to filter to this day</span>`, () => { S.day = S.day === q.d ? null : q.d; go(); });
     });
@@ -365,7 +372,7 @@
     for (const b of B) { if (S.day && b.day !== S.day) continue; dayset.set(b.dow, (dayset.get(b.dow) || 0) + 1); }
     const cells = [...map].map(([key, p]) => ({ dow: Math.floor(key / 100), i: key % 100, p, v: f(p, dayset.get(Math.floor(key / 100)) || 1), low: m === 'forecast' ? p.f <= 0 : low(m, p) })).filter((c) => c.v != null && isFinite(c.v) && (c.p.o > 0 || c.p.f > 0));
     cur.cells = cells;
-    $('t-heat').textContent = `${name} by day of week and 15 minutes, ${chan().name.toLowerCase()}`;
+    $('t-heat').textContent = withDay(`${name} by ${S.day ? '15 minutes' : 'day of week and 15 minutes'}, ${chan().name.toLowerCase()}`);
     $('s-heat').textContent = `${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · stronger color is ${m === 'volume' ? 'busier' : 'less favorable'} · click a cell to filter the page to that day and time, or a day name to filter to that day; the table below follows`;
     host.innerHTML = ''; $('lg-heat').innerHTML = ''; worst(cells);
     const ok = cells.filter((c) => !c.low); if (!cells.length) { host.textContent = 'No contacts for these filters.'; return; }
@@ -418,7 +425,7 @@
     const picked = (c) => S.iv === c.i && (!days || days.has(c.dow)), at = rows.findIndex(picked), shown = rows.slice(0, 10);
     if (at >= 10) shown.push(rows[at]);
     const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-    $('t-worst').textContent = 'Time slots with contacts past the threshold' + (days ? ', ' + dayNames : '');
+    $('t-worst').textContent = S.day ? withDay('Time slots with contacts past the threshold') : 'Time slots with contacts past the threshold' + (days ? ', ' + dayNames : '');
     $('s-worst').textContent = (days ? `${dayNames} only; the heatmap still shows every day · ` : '') + cur.worstBy.charAt(0).toUpperCase() + cur.worstBy.slice(1);
     $('tbl-worst').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Day and time</th><th scope="col">Past threshold</th><th scope="col">Share of all</th><th scope="col">Service level</th>${L ? '<th scope="col">ASA</th><th scope="col">Abandon rate</th><th scope="col">Staffing gap</th>' : ''}<th scope="col">vs forecast</th></tr></thead><tbody>${shown.map((c) => { const i = rows.indexOf(c), on = picked(c); return `<tr class="${on ? 'sel' : ''}"><td><button type="button" class="name" data-k="worst|${c.dow}|${c.i}" data-i="${i}" aria-pressed="${on}">${DOW[c.dow]}, ${slot(c.i)}${i >= 10 ? ` <span class="muted">(${ord(i + 1)})</span>` : ''}</button></td><td>${fmt.count(c.miss)}</td><td>${(c.miss / tot * 100).toFixed(1)}%</td>${['sl', ...(L ? ['asa', 'abandon', 'staffing'] : []), 'forecast'].map((m) => `<td class="${low(m, c.p) ? 'low' : ''}">${V(m, SV.value(m, c.p), true)}${low(m, c.p) ? ' (too few)' : ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">No contacts past the threshold${days ? ' on ' + dayNames : ''} for these filters.</p>`;
     const top = rows.slice(0, 10), pickNote = S.iv == null ? '' : at >= 0 ? ` The selected time, ${slot(S.iv)}${days ? '' : ' (every day)'}, is outlined${at >= 10 ? ` and ranks ${ord(at + 1)}, shown last` : ''}.` : ` ${slot(S.iv)} has no contacts past the threshold${days ? ' on ' + dayNames : ''}.`;
@@ -430,14 +437,14 @@
     const map = G(['iv'], (b, c, j) => c.i[j]), seen = new Set(), t = tester(['iv']);
     for (const b of B) for (let j = b.from; j < b.to; j++) if (t(b, b.cols, j)) { seen.add(b.day); break; }
     const nd = seen.size || 1, pts = [...map].map(([i, p]) => ({ i, o: p.o / nd, f: p.f / nd, h: p.h / nd, r: p.r / nd, p })).sort((a, b) => a.i - b.i); cur.prof = pts;
-    $('t-prof').textContent = `Average day: ${live() ? 'forecast and staffing' : 'forecast'}, ${chan().name.toLowerCase()}`;
-    $('s-prof').textContent = `Per 15 minutes, averaged over ${nd} open ${nd === 1 ? 'day' : 'days'}${!S.dow.length && live() && !S.day ? '. Saturdays have shorter hours; pick a day to separate them' : ''}`;
+    $('t-prof').textContent = `${S.day ? pickedName() + ':' : 'Average day:'} ${live() ? 'forecast and staffing' : 'forecast'}, ${chan().name.toLowerCase()}`;
+    $('s-prof').textContent = S.day ? `Per 15 minutes on ${pickedName()}` : `Per 15 minutes, averaged over ${nd} open ${nd === 1 ? 'day' : 'days'}${!S.dow.length && live() && !S.day ? '. Saturdays have shorter hours; pick a day to separate them' : ''}`;
     $('st-box').hidden = !live(); $('prof-charts').hidden = tblProf; $('tbl-prof').hidden = $('csv-prof').hidden = !tblProf; $('tb-prof').textContent = tblProf ? 'View as chart' : 'View as table'; $('tb-prof').setAttribute('aria-pressed', tblProf);
     if (tblProf) { $('tbl-prof').innerHTML = `<table><thead><tr><th scope="col">Time</th><th scope="col">Offered</th><th scope="col">Forecast</th>${live() ? '<th scope="col">Scheduled FTE</th><th scope="col">Required FTE</th><th scope="col">Gap</th>' : ''}</tr></thead><tbody>${pts.map((x) => `<tr><td>${slot(x.i)}</td><td>${x.o.toFixed(1)}</td><td>${x.f.toFixed(1)}</td>${live() ? `<td>${x.h.toFixed(1)}</td><td>${x.r.toFixed(1)}</td><td>${V('staffing', SV.value('staffing', x.p), true)}</td>` : ''}</tr>`).join('')}</tbody></table>`; return; }
     prof('c-fc', 'lg-fc', pts, 'o', 'f', 'Contacts offered', 'Forecast', false); if (live()) prof('c-st', 'lg-st', pts, 'h', 'r', 'Scheduled FTE', 'Required FTE', true);
   }
   function prof(id, lg, pts, k1, k2, n1, n2, gap) {
-    const host = $(id); host.innerHTML = ''; $(lg).innerHTML = ''; if (!pts.length) { host.textContent = 'No data for these filters.'; return; }
+    const host = $(id); host.innerHTML = ''; $(lg).innerHTML = ''; if (!pts.length) { host.textContent = noData(); return; }
     const w = host.clientWidth || 800, H = 190, M = { t: 8, r: 12, b: 26, l: 56 }, iw = w - M.l - M.r, ih = H - M.t - M.b, i0 = pts[0].i, i1 = pts[pts.length - 1].i, n = i1 - i0 + 1, b = Math.max(...pts.flatMap((p) => [p[k1], p[k2]])) * 1.08 || 1, x = (i) => M.l + (i - i0 + .5) / n * iw, y = (v) => M.t + (b - v) / b * ih;
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${n1} and ${n2} by time of day. Use View as table for values.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (const t of ticks(0, b, 4)) { el('line', { x1: M.l, x2: M.l + iw, y1: y(t), y2: y(t) }, g); text(ax, M.l - 8, y(t) + 4, String(t), '', 'end'); }
@@ -460,7 +467,7 @@
   function renderQueues() {
     const map = G(['q'], (b, c, j) => c.q[j]), was = SV.group(B0, tester(['q'], true), (b, c, j) => c.q[j]), byDay = G(['q'], (b, c, j) => c.q[j] + '|' + b.day), L = live(), cmp = !S.day && W.cmp;
     const rows = queues().map((q) => { const p = map.get(q.id) || SV.empty(), days = [...byDay].filter(([k]) => k.startsWith(q.id + '|')).map(([, d]) => d).filter((d) => !low('sl', d)); return { q, p, w: was.get(q.id), days: days.length, miss: days.filter((d) => stat('sl', d) !== 'good').length }; }).sort((a, b) => b.p.o - a.p.o);
-    cur.q = rows; $('t-q').textContent = `Queues, ${chan().name.toLowerCase()}`;
+    cur.q = rows; $('t-q').textContent = withDay(`Queues, ${chan().name.toLowerCase()}`);
     $('tbl-q').innerHTML = `<table><thead><tr><th scope="col">Queue</th><th scope="col">Threshold</th><th scope="col">Service level</th><th scope="col">Status</th>${cmp ? `<th scope="col">${P.vs(S.days)}</th>` : ''}<th scope="col">Days below target</th>${L ? '<th scope="col">ASA</th><th scope="col">Abandon rate</th><th scope="col">Staffing gap</th>' : ''}<th scope="col">Offered</th><th scope="col">vs forecast</th></tr></thead><tbody>${rows.map((r) => {
       const ch = cmp && r.w ? fmt.change(SV.value('sl', r.p), SV.value('sl', r.w), 'pct') : null, q = ch && !low('sl', r.p) ? changeQuality(kpi('sl'), SV.value('sl', r.p), SV.value('sl', r.w), ch) : 'neutral', on = S.q.includes(r.q.id), cell = (m) => `<td class="${low(m, r.p) ? 'low' : ''}">${V(m, SV.value(m, r.p), true)}${m !== 'forecast' && m !== 'staffing' && low(m, r.p) ? ' (too few)' : ''}</td>`;
       return `<tr class="${S.q.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="q|${r.q.id}" data-id="${r.q.id}" aria-pressed="${on}">${esc(r.q.name)}</button></td><td>${kpi('sl').target}% in ${secs(r.q.sec)}</td>${cell('sl')}<td>${badge('sl', r.p)}</td>${cmp ? `<td>${ch ? `<span class="chg ${q}">${Site.changeMark(q, ch.flat ? '– No change' : (ch.delta > 0 ? '▲ ' : '▼ ') + ch.text)}</span>` : '–'}</td>` : ''}<td>${r.days ? `${r.miss} of ${r.days}` : '–'}</td>${L ? cell('asa') + cell('abandon') + cell('staffing') : ''}<td>${fmt.count(r.p.o)}</td>${cell('forecast')}</tr>`; }).join('')}</tbody></table>`;

@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.10">
-<script src="assets/site.js?v=3.7"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.11">
+<script src="assets/site.js?v=3.8"></script>
 <script src="assets/selfservice.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -187,7 +187,8 @@
   const go = () => { hideTip(); const k = Site.focusKey(); update().then(() => Site.restoreFocus(k, '#tiles button')).catch(fail); }, cmpName = () => (S.cmp === 'year' ? 'same month last year' : 'prior month');
   function controls() {
     for (const k of ['m', 'cmp', 'p', 'c', 'by', 'sh', 'tk', 'op']) $('f-' + k).value = S[k];
-    $('chips').innerHTML = (S.m !== DEF.m ? `<button type="button" class="chip" data-q="m" aria-label="Remove Month: ${esc(fmt.month(S.m))}">Month: ${esc(fmt.month(S.m))} ×</button>` : '') + (S.p ? `<button type="button" class="chip" data-q="p" aria-label="Remove Persona: ${esc(pName(S.p))}">Persona: ${esc(pName(S.p))} ×</button>` : '');
+    Site.pickChip(S.m !== DEF.m ? { label: `Month picked: ${fmt.month(S.m)}`, hint: `Click × to go back to the latest month, ${fmt.month(DEF.m)}`, clear: () => { toLatest(); go(); } } : null);
+    $('chips').innerHTML = (S.p ? `<button type="button" class="chip" data-q="p" aria-label="Remove Persona: ${esc(pName(S.p))}">Persona: ${esc(pName(S.p))} ×</button>` : '');
     const n = (S.p ? 1 : 0) + ['m', 'cmp'].filter((k) => S[k] !== DEF[k]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${fmt.month(S.m)} · ${WAS ? `compared with ${fmt.month(WAS.m)}` : `no ${cmpName()} to compare`}`;
     const part = IDX.months[IDX.months.length - 1]; $('n-tiles').textContent = [part !== DEF.m ? `${fmt.month(part)} is left out until the month is complete (data through ${fmt.dateShort(IDX.data_through)}).` : '', S.p ? 'Only identified customers have a persona.' : ''].filter(Boolean).join(' ');
@@ -221,7 +222,8 @@
     const scale = Site.axisNote($('ax-tr'), { edge, zero: S.scale === 'zero', show: (v) => tick(m, v), set: (z) => { S.scale = z ? 'zero' : ''; writeUrl(); renderTrend(); } });
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${k.name} by month. ${scale} Use View as table for values.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (const t of ticks(a, b, 5, F(m))) { el('line', { x1: G.l, x2: G.l + iw, y1: y(t), y2: y(t) }, g); text(ax, G.l - 8, y(t) + 4, tick(m, t), '', 'end'); } TR.forEach((q, i) => { if (!narrow || (TR.indexOf(NOW) - i) % 2 === 0) text(ax, x(i), H - 8, fmt.axisMonth(q.m), q.m === S.m ? 'now' : '', 'middle'); });
-    el('rect', { class: 'mband', x: x(TR.findIndex((q) => q.m === S.m)) - step / 2, y: G.t, width: step, height: ih }, s); 
+    el('rect', { class: 'mband', x: x(TR.findIndex((q) => q.m === S.m)) - step / 2, y: G.t, width: step, height: ih }, s);
+    if (S.m !== DEF.m) { const bx = Math.max(step - 4, 14); el('rect', { class: 'selbox', x: x(TR.findIndex((q) => q.m === S.m)) - bx / 2, y: G.t - 2, width: bx, height: ih + 4, rx: 2 }, s); } /* a picked month: boxed, like a picked day */ 
     const t0 = ts(TR[0].m + '-01'), tE = ts(lastDay(TR[TR.length - 1].m)), xt = (t) => { const d = new Date(t), i = TR.findIndex((q) => q.m === d.toISOString().slice(0, 7)), len = +lastDay(d.toISOString().slice(0, 7)).slice(8); return G.l + (i + (d.getUTCDate() - .5) / len) * step; }, marks = []; if (events) { let n = 0; for (const e of EV) { const p = Math.max(ts(e.start), t0), q = Math.min(ts(e.end), tE); if (q < p) continue; n++; const ea = xt(p), eb = xt(q); if (e.span === 'Period' && eb - ea > 4) el('rect', { class: 'evb', x: ea, y: G.t, width: eb - ea, height: ih }, s); else el('line', { class: 'evl', x1: ea, x2: ea, y1: G.t, y2: G.t + ih }, s); marks.push([e, n, ea]); } }
     const path = (f) => Site.linePath(rows.filter((r) => f(r) != null).map((r) => ({ k: r.i, x: x(r.i), y: y(f(r)) }))); if (st) el('path', { class: 'l3', d: path((r) => r.b) }, s); el('path', { class: 'l1', d: path((r) => r.v) }, s);
     rows.forEach((r) => { const on = r.m === S.m; el('circle', { class: 'pt' + (on ? ' day' : ''), cx: x(r.i), cy: y(r.v), r: on ? 6 : 4 }, s); const h = el('rect', { class: 'hit', x: x(r.i) - step / 2, y: G.t, width: step, height: ih, tabindex: on ? 0 : -1, 'data-k': 'tr|' + r.m, role: 'button', 'aria-pressed': on, 'aria-label': `${fmt.month(r.m)}: ${V(m, r.v)}${tot ? ` a day, ${V(m, r.t)} in total` : ''}${st ? `, 7 days before ${V(m, r.b)}` : ''}. ${on ? (S.m === DEF.m ? 'Shown on the page' : 'Return to the latest month') : 'Show this month'}` }, s); tip(h, () => `<b>${fmt.month(r.m)}</b><br>${esc(k.name)}: <b>${V(m, r.v)}</b>${tot ? ` a day<br>Total: ${V(m, r.t)}` : ''}${st ? `<br>In the 7 days before: ${V(m, r.b)}` : ''}${EV.filter((e) => e.start.slice(0, 7) <= r.m && e.end.slice(0, 7) >= r.m).map((e) => `<br><span class="muted">Event: ${esc(e.name)}</span>`).join('')}`, () => pickMonth(r.m)); }); arrows(s);

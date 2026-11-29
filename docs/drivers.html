@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.10">
-<script src="assets/site.js?v=3.7"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.11">
+<script src="assets/site.js?v=3.8"></script>
 <script src="assets/drivers.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -84,7 +84,7 @@
   .hit { fill: transparent; cursor: pointer; } .hit:focus-visible { outline: 2px solid var(--brand-blue); }
   .row-f rect, .row-f line { opacity: .3; } .row-f .t { fill: var(--text-muted); font-weight: 400; }
   @media (max-width: 767px) {
-    .filter-bar .ctl, .more, #f-reset, #c-break, #c-minis, .card .tools, .crumbs, .chip:not([data-month]), .how { display: none !important; } .chip { min-height: 44px; }
+    .filter-bar .ctl, .more, #f-reset, #c-break, #c-minis, .card .tools, .crumbs, .chip:not([data-month]):not(.pick), .how { display: none !important; } .chip { min-height: 44px; }
     .phone-note { display: block; } .card { padding: 14px; }
   }
 </style>
@@ -283,7 +283,8 @@
     const path = PATHS.find((p) => p.includes(S.by)), done = path.filter((d) => S.f[d]);
     $('crumbs').innerHTML = `<button type="button" data-up="">All contacts</button>` + done.map((d) => `<span aria-hidden="true">›</span><button type="button" data-up="${d}">${esc(S.f[d].join(' or '))}</button>`).join('') + `<span aria-hidden="true">›</span><b aria-current="location">By ${S.by.toLowerCase()}</b>`;
     const ch = Object.entries(S.f).flatMap(([d, v]) => v.map((x) => [d, x]));
-    $('chips').innerHTML = (S.month !== latest() ? `<button type="button" class="chip" data-month aria-label="Remove Month: ${esc(fmt.month(S.month))}">Month: ${esc(fmt.month(S.month))} ×</button>` : '') + ch.map(([d, x]) => `<button type="button" class="chip" data-d="${d}" data-v="${esc(x)}" aria-label="Remove ${esc(d)} ${esc(x)}">${esc(d)}: ${esc(x)} ×</button>`).join('');
+    Site.pickChip(S.month !== latest() ? { label: `Month picked: ${fmt.month(S.month)}`, hint: `Click × to go back to the latest month, ${fmt.month(latest())}`, clear: () => { toLatest(); go(); } } : null);
+    $('chips').innerHTML = ch.map(([d, x]) => `<button type="button" class="chip" data-d="${d}" data-v="${esc(x)}" aria-label="Remove ${esc(d)} ${esc(x)}">${esc(d)}: ${esc(x)} ×</button>`).join('');
   }
   function writeUrl() {
     const p = new URLSearchParams(), last = IDX.months[IDX.months.length - 1];
@@ -339,6 +340,7 @@
     if (tg.length) (k.better === 'range' ? [[k.watch[0], k.target[0]], [k.target[1], k.watch[1]]] : [[k.watch, k.target]]).forEach(([p, q]) => el('rect', { class: 'd-watch', x: m.l, width: iw, y: y(Math.max(p, q)), height: Math.abs(y(p) - y(q)) }, s));
     for (const t of tg) { el('line', { class: 'd-target', x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t) }, s); if (!narrow) text(s, m.l + iw + 8, y(t) + 4, 'Target ' + tick(t), 't'); }
     el('rect', { class: 'd-sel', x: m.l + step * pts.findIndex((p) => p.m === cur.m), y: m.t, width: step, height: ih }, s);
+    if (cur.m !== latest()) { const i = pts.findIndex((p) => p.m === cur.m); if (i >= 0) el('rect', { class: 'selbox', x: m.l + step * i + 2, y: m.t - 2, width: Math.max(step - 4, 14), height: ih + 4, rx: 2 }, s); } /* a picked month: boxed, like a picked day */
     let d = '', pen = false; pts.forEach((p, i) => { if (p.v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(pv(p)).toFixed(1); pen = true; }); el('path', { class: 'd-line', d }, s);
     pts.forEach((p, i) => {
       if (p.v != null) el('circle', { class: p.n < k.minN ? 'd-low' : p.m === cur.c ? 'd-cmp' : 'd-pt', cx: x(i), cy: y(pv(p)), r: p.m === cur.m ? 6 : p.m === cur.c ? 5 : 4 }, s);

@@ -73,6 +73,12 @@ a:hover { color: var(--brand-blue-hover); }
 :focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; border-radius: 4px; }
 /* Chart marks keep focus after a click redraws the chart; only keyboard focus gets an outline, so a mouse click leaves no box behind */
 svg :focus:not(:focus-visible) { outline: none; }
+/* Picked date (a day or month clicked on a chart): a box around its column, and a blue chip in the sticky bar with a line saying where × goes back to */
+.selbox { fill: none; stroke: var(--text-primary); stroke-width: 2; pointer-events: none; }
+.filter-bar .chip.pick { border: 2px solid var(--brand-blue); border-radius: 999px; color: var(--brand-blue-hover); background: color-mix(in srgb, var(--brand-blue) 12%, var(--surface)); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; min-height: 40px; cursor: pointer; }
+.filter-bar .chip.pick:hover { background: color-mix(in srgb, var(--brand-blue) 20%, var(--surface)); }
+.filter-bar .pickhint { font-size: 13px; color: var(--text-secondary); }
+@media (max-width: 767px) { .filter-bar .chip.pick { order: 5; flex: 1 1 100%; min-height: 44px; } .filter-bar .pickhint { order: 6; flex: 1 1 100%; font-size: 12px; margin-top: -4px; } }
 h1, h2, h3 { color: var(--text-primary); line-height: 1.2; margin: 0; }
 h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
