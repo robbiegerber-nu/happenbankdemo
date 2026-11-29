@@ -68,6 +68,9 @@
     monthShort(m) { return MONTHS[+m.split('-')[1] - 1]; },
     date(iso) { const [y, mo, d] = iso.slice(0, 10).split('-'); return MONTHS[+mo - 1] + ' ' + (+d) + ', ' + y; },
     dateShort(iso) { const [, mo, d] = iso.slice(0, 10).split('-'); return MONTHS[+mo - 1] + ' ' + (+d); },
+    // Chart axis marks only (Style Guide): shortest numeric form, always with the year. Text elsewhere spells the month out.
+    axisDay(iso) { const [y, mo, d] = iso.slice(0, 10).split('-'); return `${+mo}/${+d}/${y.slice(2)}`; },
+    axisMonth(m) { const [y, mo] = m.split('-'); return `${+mo}/${y.slice(2)}`; },
     time(isoTs) { const [h, m] = isoTs.slice(11, 16).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; },
     count: withCommas, shortNum,
     // Display value for each KPI format. `full` = tables and tooltips.

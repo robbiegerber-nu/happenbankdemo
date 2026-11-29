@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -179,7 +179,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.1`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.2`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -292,7 +292,7 @@
       const { a: lo, b: hi, edge } = Site.trendAxis(pts.flatMap((q) => [q.v, q.e]), kpi(m).format, S.scale === 'zero', 3); zoomed = zoomed ?? edge;
       const x = (i) => M.l + (i + .5) / tr.length * (w - M.l - M.r), y = (v) => M.t + (hi - v) / (hi - lo) * (H - M.t - M.b), s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': `${kpi(m).name}: ${pts.map((q) => `${fmt.month(q.t.m)} ${V(m, q.v)}, group ${V(m, q.e)}`).join('; ')}` }, box), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
       for (const t of ticks(lo, hi, 3, kpi(m).format)) { el('line', { x1: M.l, x2: w - M.r, y1: y(t), y2: y(t) }, g); text(ax, M.l - 6, y(t) + 4, tick(m, t), '', 'end'); }
-      tr.forEach((t, i) => text(ax, x(i), H - 6, fmt.monthShort(t.m), '', 'middle'));
+      tr.forEach((t, i) => text(ax, x(i), H - 6, fmt.axisMonth(t.m), '', 'middle'));
       el('path', { class: 'l2', d: Site.linePath(pts.map((q) => ({ k: q.i, x: x(q.i), y: y(q.e) }))) }, s); el('path', { class: 'l1', d: Site.linePath(pts.map((q) => ({ k: q.i, x: x(q.i), y: y(q.v) }))) }, s);
       pts.forEach((q) => { el('circle', { class: 'pt' + (few(m, q.p) ? ' low' : ''), cx: x(q.i), cy: y(q.v), r: 4 }, s); tip(el('rect', { class: 'hit0', x: x(q.i) - 20, y: 0, width: 40, height: H - M.b }, s), () => `<b>${fmt.month(q.t.m)}</b><br>${esc(kpi(m).name)}: <b>${V(m, q.v)}</b><br>Group: ${V(m, q.e)}<br>${mark(m, sig(m, q.p))}<br><span class="muted">n = ${fmt.count(C.n(m, q.p))}</span>`); });
     } Site.axisNote($('ax-agent'), { edge: zoomed, many: true, zero: S.scale === 'zero', set: (z) => { S.scale = z ? 'zero' : ''; writeUrl(); renderAgent(); } }); }

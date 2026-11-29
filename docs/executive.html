@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <style>
   main.wrap { padding-top: 28px; }
   .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
@@ -234,7 +234,7 @@
     defaults = { view: 'm', month: lastM, quarter: quarterFor(lastM), cmp: 'prior', kpi: null };
     Site.setDataThrough(DATA.data_through);
     document.getElementById('footer-generated').textContent =
-      `Data through ${fmt.date(DATA.data_through)} · exported ${fmt.date(DATA.generated_at)}, ${fmt.time(DATA.generated_at)} CT · Executive scorecard v1.5`;
+      `Data through ${fmt.date(DATA.data_through)} · exported ${fmt.date(DATA.generated_at)}, ${fmt.time(DATA.generated_at)} CT · Executive scorecard v1.6`;
   }
   const val = (k, m) => (total[k] && total[k][m] ? total[k][m].v : null);
   const nOf = (k, m) => (total[k] && total[k][m] ? total[k][m].n : null);
@@ -538,13 +538,13 @@
       const tx = svgEl('text', { x: M.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, ax);
       tx.textContent = tickLabel(kpi, t);
     }
-    // x axis: every month on desktop when it fits, otherwise every 3rd; January shows the year
+    // x axis: every month on desktop when it fits, otherwise every 3rd; every mark shows the year (M/YY; quarters Q1 '26)
     // Labels are placed from the latest month backwards, skipping any closer than the minimum gap, so they never collide
-    const label = (m, i) => (isQ(m) ? pName(m).replace(' 20', " '") : m.endsWith('-01') || i === 0 ? pName(m).replace(' 20', " '") : fmt.monthShort(m));
+    const label = (m, i) => (isQ(m) ? pName(m).replace(' 20', " '") : fmt.axisMonth(m));
     const gap = phone ? 48 : 40;
     let lastX = Infinity;
     for (let i = ms.length - 1; i >= 0; i--) {
-      const lx = x(i), wide = label(ms[i], i).length > 3 ? 14 : 0;
+      const lx = x(i), wide = label(ms[i], i).length > 5 ? 14 : 0;
       if (lastX - lx < gap + wide) continue;
       const tx = svgEl('text', { x: lx, y: H - 8, 'text-anchor': 'middle' }, ax);
       tx.textContent = label(ms[i], i);

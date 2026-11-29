@@ -17,7 +17,7 @@
     const scale = Site.axisNote(note, { edge, zero, show: (v) => tick(f, v), set: (z) => { zero = z; shown.forEach((d) => d()); } });
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${title(c)}, ${c.period}. ${scale} Use View as table for values.` }, body), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (const t of Site.ticks(a, b, 5, f)) { el('line', { x1: G.l, x2: G.l + iw, y1: y(t), y2: y(t) }, g); text(ax, G.l - 8, y(t) + 4, tick(f, t), '', 'end'); }
-    const every = Math.ceil(P.length * 34 / iw); P.forEach((p, i) => { if ((P.length - 1 - i) % every === 0) text(ax, x(i), H - 8, fmt.monthShort(p.m) + (P.length <= 13 ? (p.m.endsWith('-01') || (i === 0 && w >= 560) ? ` ’${p.m.slice(2, 4)}` : '') : ` ’${p.m.slice(2, 4)}`), '', 'middle'); });
+    const every = Math.ceil(P.length * 40 / iw); P.forEach((p, i) => { if ((P.length - 1 - i) % every === 0) text(ax, x(i), H - 8, fmt.axisMonth(p.m), '', 'middle'); });
     const marks = []; if (events) { // by day within the month
       const at = (iso) => { const i = P.findIndex((p) => p.m === iso.slice(0, 7)); return G.l + (i + (+iso.slice(8) - .5) / Site.monthDays(iso.slice(0, 7))) * step; }, t0 = P[0].m + '-01', t1 = last(P[P.length - 1].m); let n = 0;
       for (const e of c.events) { const from = e.start < t0 ? t0 : e.start, to = e.end > t1 ? t1 : e.end; if (to < from) continue; n++; const ea = at(from), eb = at(to); if (e.span === 'Period' && eb - ea > 4) el('rect', { class: 'evb', x: ea, y: G.t, width: eb - ea, height: ih }, s); else el('line', { class: 'evl', x1: ea, x2: ea, y1: G.t, y2: G.t + ih }, s); marks.push([e, n, ea]); }

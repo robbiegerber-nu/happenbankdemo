@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <style>
   /* Colors, type, header and buttons come from assets/site.css. These aliases map this page's names onto the shared tokens. */
   :root {
@@ -810,13 +810,13 @@ function renderTrend() {
   const path = h.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(+r.score).toFixed(1)}`).join('');
   const si = h.findIndex(r => r.run_id === S.selected);
   // labels: keep the selected, last and first runs, then add others only where they don't collide (20+ runs on a phone)
-  const minGap = W < 520 ? 46 : 40, shown = new Set();
+  const minGap = 54, shown = new Set();   // room for "10/31/26" (Style Guide axis dates)
   [si, h.length - 1, 0, ...h.map((_, i) => i)].forEach(i => {
     if (i < 0 || shown.has(i)) return;
     if ([...shown].every(j => Math.abs(x(i) - x(j)) >= minGap)) shown.add(i);
   });
   // second label line: the date the run's data runs through (same meaning for every run)
-  const sub = r => r.data_to ? dayShort(r.data_to).replace(/^\w+, /, '') : shortDate(r.started_at);
+  const sub = r => Site.fmt.axisDay(r.data_to || r.started_at);
   const step = h.length > 1 ? x(1) - x(0) : 40;
   const fmtMD = d => dayShort(d).replace(/^\w+, /, '');
   const phaseSvg = !twoPhases ? '' : phases.map(ph => {
@@ -1278,7 +1278,7 @@ function drawVolume() {
   const span = i1 - i0, xt = [];
   for (let i = i0; i <= i1; i++) { const d = days[i];
     if (d.endsWith('-01') && (span < 400 || ['01', '04', '07', '10'].includes(d.slice(5, 7)))) xt.push(i); }
-  const lab = i => { const d = dayDate(days[i]); return d.getMonth() === 0 || i === xtShown[0] ? d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : d.toLocaleDateString('en-US', { month: 'short' }); };
+  const lab = i => Site.fmt.axisMonth(String(days[i]).slice(0, 7));
   const minGap = W < 520 ? 74 : 60, xtShown = [];
   xt.forEach(i => { if (!xtShown.length || x(i) - x(xtShown[xtShown.length - 1]) >= minGap) xtShown.push(i); });
   // band + line over open days (closed days are skipped)

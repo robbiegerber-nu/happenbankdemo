@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <script src="assets/personas.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -145,7 +145,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.2`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.3`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
@@ -226,7 +226,7 @@
     const boxes = rows.map(() => host.appendChild(document.createElement('div')));
     rows.forEach((r, i) => { const box = boxes[i], on = S[S.dim] === String(r.id); box.innerHTML = `<div class="sm-h">${esc(r.name)}${on ? ' (selected)' : ''}</div>`; const w = box.clientWidth || 300, H = 130, G = { l: 46, r: 8, t: 6, b: 22 }, x = (j) => G.l + (j + .5) / cur.tm.length * (w - G.l - G.r), y = (v) => G.t + (hi - v) / (hi - lo) * (H - G.t - G.b);
       const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${k.name}, ${r.name}. ${scale} Use View as table for values.` }, box), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
-      for (const t of ticks(lo, hi, 4, F(m))) { el('line', { x1: G.l, x2: w - G.r, y1: y(t), y2: y(t) }, g); text(ax, G.l - 6, y(t) + 4, tick(m, t), '', 'end'); } cur.tm.forEach((mm, j) => { if ((cur.tm.length - 1 - j) % 4 === 0) text(ax, x(j), H - 6, fmt.monthShort(mm) + (j === 0 ? ' ’' + mm.slice(2, 4) : ''), '', 'middle'); });
+      for (const t of ticks(lo, hi, 4, F(m))) { el('line', { x1: G.l, x2: w - G.r, y1: y(t), y2: y(t) }, g); text(ax, G.l - 6, y(t) + 4, tick(m, t), '', 'end'); } cur.tm.forEach((mm, j) => { if ((cur.tm.length - 1 - j) % 4 === 0) text(ax, x(j), H - 6, fmt.axisMonth(mm), '', 'middle'); });
       if (k.target != null) el('line', { class: 'tg', x1: G.l, x2: w - G.r, y1: y(k.target), y2: y(k.target) }, s);
       const path = (a) => a.map((v, j) => [v, j]).filter((q) => q[0] != null).map(([v, j]) => ({ k: j, x: x(j), y: y(v) })), draw = (a) => Site.linePath(path(a)), good = (j) => r.pts[j] && r.pts[j].v != null && !r.pts[j].low; el('path', { class: 'l3', d: draw(all) }, s); el('path', { class: 'l1', d: draw(r.pts.map((p) => (p.low ? null : p.v))) }, s);
       r.pts.forEach((p, j) => { if (p.v == null) return; if (p.low || (!good(j - 1) && !good(j + 1))) el('circle', { class: 'pt' + (p.low ? ' low' : ''), cx: x(j), cy: y(p.v), r: 3 }, s); const h = el('rect', { class: 'hit', x: x(j) - (w - G.l - G.r) / cur.tm.length / 2, y: G.t, width: (w - G.l - G.r) / cur.tm.length, height: H - G.t - G.b, tabindex: j === cur.tm.length - 1 ? 0 : -1, role: 'img', 'aria-label': `${r.name}, ${fmt.month(p.mm)}: ${V(m, p.v)}, all ${V(m, all[j])}${p.low ? ', too few' : ''}` }, s); tip(h, () => `<b>${esc(r.name)}</b><br>${fmt.month(p.mm)}: <b>${V(m, p.v)}</b><br>All shown: ${V(m, all[j])}<br><span class="muted">n = ${fmt.count(P.n(m, p.t))}${p.low ? ', too few' : ''}</span>`); }); arrows(s); });

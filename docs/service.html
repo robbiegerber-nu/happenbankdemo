@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <script src="assets/service.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -154,7 +154,7 @@
     if (p.get('iv') && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero'; if (p.get('avg') === 'week') S.avg = 'week';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.5`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.7`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The service data could not be loaded. ' + e.message; }
@@ -283,16 +283,16 @@
     const usual = often.size ? [...often].sort((p, q) => q[1] - p[1])[0][0].split(',').map(Number) : null, len = (r) => r[1] - r[0] + 1, hours = (r) => `${time(r[0])} – ${time(r[1] + 1)}`;
     const short = new Map(usual ? [...span].filter(([, r]) => len(r) < 0.8 * len(usual)) : []);
     const hol = (d) => HOL.get(d), openHol = [...span.keys()].filter((d) => hol(d));
-    // Weekly average: one flat value per Monday-to-Sunday week, from every selected contact that week (days outside the window count
+    // Weekly average: one flat value per Sunday-to-Saturday week (Style Guide), from every selected contact that week (days outside the window count
     // when loaded); for contacts, per open day. Drawn on open days only, so it breaks where the daily line does.
     const avg = new Map();
     if (S.avg) {
       const dm = SV.group([...B0, ...B], tester(['day']), (bl) => bl.day), first = W.cmp ? W.s0 : W.s;
       for (const d of span.keys()) {
-        const t = ts(d), mon = t - ((new Date(t).getUTCDay() + 6) % 7) * DAY, p = SV.empty(), open = [];
-        for (let u = mon; u < mon + 7 * DAY; u += DAY) { const q = dm.get(iso(u)); if (q && q.o) { open.push(u); for (const x of SV.KEYS) p[x] += q[x]; } }
+        const t = ts(d), sun = t - new Date(t).getUTCDay() * DAY, p = SV.empty(), open = [];
+        for (let u = sun; u < sun + 7 * DAY; u += DAY) { const q = dm.get(iso(u)); if (q && q.o) { open.push(u); for (const x of SV.KEYS) p[x] += q[x]; } }
         const v = m === 'volume' ? (open.length ? p.o / open.length : null) : SV.value(m, p);
-        if (v != null) avg.set(d, { t, v, a: open[0], b: open[open.length - 1], part: mon < first || mon + 6 * DAY > W.e });
+        if (v != null) avg.set(d, { t, v, a: open[0], b: open[open.length - 1], part: sun < first || sun + 6 * DAY > W.e });
       }
     }
     cur.avg = avg;
@@ -320,7 +320,7 @@
     if (short.size) { const pt = el('pattern', { id: 'sh-day', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, el('defs', {}, s)); el('line', { class: 'sh-ln', x1: 0, y1: 0, x2: 0, y2: 6 }, pt); }
     for (const d of short.keys()) { const t = ts(d); if (t < W.s || t > W.e) continue; s.insertBefore(el('rect', { x: x(t) - step / 2, y: M.t, width: step, height: ih, fill: 'url(#sh-day)' }, s), g); }
     for (const d of openHol) { const t = ts(d); el('line', { class: 'hol', x1: x(t), x2: x(t), y1: M.t, y2: M.t + ih }, s); }
-    let lx = -99; for (let t = W.s; t <= W.e; t += DAY) { if (+S.days > 7 && new Date(t).getUTCDay() !== 0) continue; if (x(t) - lx < (narrow ? 54 : 48)) continue; text(ax, x(t), H - 8, +S.days > 7 ? fmt.dateShort(iso(t)) : DOW[new Date(t).getUTCDay()].slice(0, 3) + ' ' + new Date(t).getUTCDate(), '', 'middle'); lx = x(t); }
+    let lx = -99; for (let t = W.s; t <= W.e; t += DAY) { if (+S.days > 7 && new Date(t).getUTCDay() !== 0) continue; if (x(t) - lx < 56) continue; text(ax, x(t), H - 8, fmt.axisDay(iso(t)), '', 'middle'); lx = x(t); }
     const marks = [];
     if (events) { let n = 0; for (const e of EV) { const p = ts(e.start), q = ts(e.end); if (q < W.s || p > W.e) continue; n++; const ea = Math.max(M.l, x(p) - step / 2), eb = Math.min(M.l + iw, x(q) + step / 2); if (e.span === 'Period') el('rect', { class: 'evb', x: ea, y: M.t, width: eb - ea, height: ih }, s); else el('line', { class: 'evl', x1: x(p), x2: x(p), y1: M.t, y2: M.t + ih }, s); marks.push([e, n, e.span === 'Period' ? ea : x(p)]); } }
     if (tg.length) (k.better === 'range' ? [[k.watch[0], k.target[0]], [k.target[1], k.watch[1]]] : [[k.watch, k.target]]).forEach(([p, q]) => el('rect', { class: 'wb', x: M.l, width: iw, y: y(Math.max(p, q)), height: Math.abs(y(p) - y(q)) }, s));

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <script src="assets/spc.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -178,7 +178,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.1`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.2`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -408,7 +408,7 @@
     const ax = el('g', { class: 'ax' }, s); let lastX = -99;
     const d = new Date(t0); for (let c = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (d.getUTCDate() > 1 ? 1 : 0), 1), first = true; c <= t1; c = addMonths(c, 1)) {
       const lx = x(c); if (lx - lastX < (small || narrow ? 52 : 46) || lx > m.l + iw - 8) continue;
-      const mm = iso(c).slice(0, 7); text(ax, lx, H - 8, first || mm.endsWith('-01') ? fmt.month(mm).replace(' 20', " '") : fmt.monthShort(mm), '', 'middle'); lastX = lx; first = false;
+      const mm = iso(c).slice(0, 7); text(ax, lx, H - 8, fmt.axisMonth(mm), '', 'middle'); lastX = lx; first = false;
     }
     const marks = [];
     if (events && !small) {

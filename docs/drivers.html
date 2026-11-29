@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.9">
-<script src="assets/site.js?v=3.3"></script>
+<script src="assets/site.js?v=3.4"></script>
 <script src="assets/drivers.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -165,7 +165,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.4`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.5`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -332,7 +332,7 @@
     const x = (i) => m.l + step * (i + .5), y = (v) => m.t + (b - v) / (b - a) * ih;
     const s = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': `${k.name}, monthly, ${fmt.month(pts[0].m)} to ${fmt.month(pts[pts.length - 1].m)}. ${scale} Use View as table for values.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (const t of ticks(a, b, 4, unit())) { el('line', { x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t) }, g); text(ax, m.l - 8, y(t) + 4, tick(t), '', 'end'); }
-    let last = Infinity; for (let i = pts.length - 1; i >= 0; i--) { const lab = i === 0 || pts[i].m.endsWith('-01') ? fmt.month(pts[i].m).replace(' 20', " '") : fmt.monthShort(pts[i].m); if (last - x(i) < 34 + (lab.length > 3 ? 16 : 0)) continue; text(ax, x(i), H - 6, lab, '', 'middle'); last = x(i); }
+    let last = Infinity; for (let i = pts.length - 1; i >= 0; i--) { const lab = fmt.axisMonth(pts[i].m); if (last - x(i) < 40) continue; text(ax, x(i), H - 6, lab, '', 'middle'); last = x(i); }
     const xd = (iso) => { const i = pts.findIndex((p) => p.m === iso.slice(0, 7)); const dd = +iso.slice(8), [yy, mo] = iso.split('-').map(Number); return i < 0 ? (iso < pts[0].m ? m.l : m.l + iw) : m.l + step * (i + (dd - 1) / new Date(Date.UTC(yy, mo, 0)).getUTCDate()); };
     const marks = [];
     if (events) { let num = 0, lx = -99, row = 0; for (const e of EV.filter((q) => q.end >= pts[0].m + '-01' && q.start <= pts[pts.length - 1].m + '-31')) { const ea = xd(e.start), eb = xd(e.end); num++; if (e.span === 'Period') el('rect', { class: 'd-evband', x: ea, y: m.t, width: Math.max(3, eb - ea), height: ih }, s); else el('line', { class: 'd-evline', x1: ea, x2: ea, y1: m.t, y2: m.t + ih }, s); row = ea - lx < 18 ? 1 - row : 0; lx = ea; marks.push([e, num, ea, m.t - 12 - row * 17]); } }
