@@ -77,7 +77,7 @@ if ([...new URLSearchParams(location.search).keys()].some((k) => /^(run|tab|rang
   const G = [
     ['Overview', 'Start here for the big picture.', 'two', [
       ['executive', 'Executive scorecard', 'Are we meeting our targets?', 'The whole contact center on one page. See each month’s results against target, what improved, and what needs attention.', 'Metrics include', ['Phone service level', 'Customer satisfaction', 'Net promoter score', 'First contact resolution', 'Occupancy', 'Contacts offered']],
-      ['chat', 'Ask the data', 'Can I ask in my own words?', 'Pick a prepared question and get a plain-English answer, with a link to check every number. Open questions need an access code.', 'Ask about', ['Service', 'Satisfaction', 'Staffing', 'Customers', 'Launches', 'Self-service']]]],
+      ['chat', 'Ask the data', 'Can I ask in my own words?', 'Ask in your own words, or pick a suggested question, and get a plain-English answer with a link to check every number.', 'Ask about', ['Service', 'Satisfaction', 'Staffing', 'Customers', 'Launches', 'Self-service']]]],
     ['Operations', 'Run the day: wait times, staffing and coaching.', 'three', [
       ['service', 'Service & access', 'When and where do customers wait?', 'Find the days, times and queues where customers wait longest, and whether staffing or demand was behind it.', 'Metrics include', ['Service level', 'Average speed of answer', 'Abandon rate', 'Contacts offered', 'Forecast error', 'Staffing vs required']],
       ['workforce', 'Workforce management', 'Do we have the right people at the right time?', 'Compare staff required, scheduled and available through the day, and see what takes people away from the queue.', 'Metrics include', ['Schedule adherence', 'Conformance', 'Shrinkage', 'Occupancy', 'Staffing vs required', 'Forecast error']],
@@ -142,7 +142,7 @@ if ([...new URLSearchParams(location.search).keys()].some((k) => /^(run|tab|rang
     <div class="body"><h3><a class="go" href="${f}.html">${esc(name)}</a></h3><p class="q">${esc(q)}</p><p class="d">${esc(d)}</p>
       <p class="inc" id="i-${f}">${label}</p><ul class="links" aria-labelledby="i-${f}">${links.map(metric(f)).join('')}</ul>
       <p class="open" aria-hidden="true">Open ${f === 'chat' ? name : 'dashboard'} →</p></div>
-    <div class="shot"><img src="${IMG}${f}.jpg?v=2.6" alt="" width="1120" height="664"${f === 'executive' || f === 'chat' ? '' : ' loading="lazy"'}></div></article>`;
+    <div class="shot"><img src="${IMG}${f}.jpg?v=2.7" alt="" width="1120" height="664"${f === 'executive' || f === 'chat' ? '' : ' loading="lazy"'}></div></article>`;
   document.getElementById('groups').innerHTML = G.map(([g, sub, cls, items]) => `<section class="group" aria-labelledby="g-${g}"><h2 id="g-${g}">${g}</h2><p>${esc(sub)}</p><div class="cards ${cls}">${items.map(card).join('')}</div></section>`).join('');
 
   // Explanation on hover, keyboard focus or tap. It stays while the pointer is on it; Esc closes it.

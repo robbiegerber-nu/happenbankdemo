@@ -21,6 +21,9 @@
     "KEEP_MINUTES": "30",
     "PASS_HOURS": "12",
     "KEEP_LOG_DAYS": "80",
+    // 1 = anyone can ask, after Cloudflare's bot check (TURNSTILE_SECRET); 0 = only with the access code
+    "OPEN": "1",
+    "TURNSTILE_HOST": "robbiegerber-nu.github.io",
     "COMMENT_CHARS": "1000",
     "VISITOR_REPORTS_PER_DAY": "10",
     "REPORTS_PER_DAY": "30",

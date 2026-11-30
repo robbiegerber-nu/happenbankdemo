@@ -1,10 +1,10 @@
 /* The dashboard chat's server (Cloudflare Worker).
-   - checks the access code and gives the browser a pass that lasts 12 hours
+   - gives the browser a pass that lasts 12 hours: to anyone who passes the bot check when OPEN is 1, otherwise only with the access code
    - holds the instructions, tools, model and limits, so it cannot be used as a general AI
    - keeps each conversation for 30 minutes, then deletes it; visitors send only their question and tool results
    - counts questions and spending, and stops at the limits
    - keeps a log of questions, answers and readers' reports for quality checks (log.js), with nothing that identifies a visitor
-   Nothing about questions or visitors goes to Cloudflare's own logs. Secrets: ANTHROPIC_API_KEY, ACCESS_CODE, SESSION_SECRET. */
+   Nothing about questions or visitors goes to Cloudflare's own logs. Secrets: ANTHROPIC_API_KEY, ACCESS_CODE, SESSION_SECRET, TURNSTILE_SECRET (the bot check). */
 import { DurableObject } from 'cloudflare:workers';
 import { askClaude, costOf, textOf, MAX_COST } from './claude.js';
 import { about, fileTicket, REASONS, record, tidy } from './log.js';
@@ -44,15 +44,29 @@ export default {
   async scheduled(event, env) { await tidy(env).catch((e) => console.error('tidy error', e && e.name)); }
 };
 
+// Cloudflare's bot check (Turnstile): the page sends the token it was given, and Cloudflare says whether it is genuine
+async function human(env, token, req) {
+  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  const f = new FormData(); f.append('secret', env.TURNSTILE_SECRET); f.append('response', token); const ip = req.headers.get('cf-connecting-ip'); if (ip) f.append('remoteip', ip);
+  try { const r = await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: f })).json(); return r.success === true && (!env.TURNSTILE_HOST || r.hostname === env.TURNSTILE_HOST); } catch (e) { console.error('bot check error', e && e.name); return null; }
+}
+const open = (env) => env.OPEN === '1';
 async function route(path, body, req, env) {
   const ledger = env.LEDGER.get(env.LEDGER.idFromName('main')), who = await visitor(env, req);
   if (path === '/login') {
     if (!(await ledger.attempt(who, num(env, 'LOGIN_TRIES_PER_HOUR')))) return no('tries', 'Too many tries. Please wait an hour.', 429);
+    // without a code: open to anyone who passes the bot check, if the chat is open. The code still works, so the owner can always get in
+    if (body.code == null) {
+      if (!open(env)) return no('closed', 'This chat needs an access code.', 401);
+      if (env.TURNSTILE_SECRET) { const ok = await human(env, body.check, req); if (ok === null) return no('check', 'The check that you are not a bot could not be completed. Please try again.', 502); if (!ok) return no('check', 'The check that you are not a bot did not pass. Please try again.', 403); }
+      else if (env.BOT_CHECK !== 'off') return no('setup', 'The chat is not set up yet.', 503);
+      return { status: 200, body: { pass: await makePass(env), hours: num(env, 'PASS_HOURS') } };
+    }
     const code = typeof body.code === 'string' ? body.code.trim().slice(0, 200) : '';
     if (!same(await mac(env.SESSION_SECRET, 'code|' + code), await mac(env.SESSION_SECRET, 'code|' + env.ACCESS_CODE))) return no('code', 'That access code is not right.', 401);
     return { status: 200, body: { pass: await makePass(env), hours: num(env, 'PASS_HOURS') } };
   }
-  const pass = await readPass(env, req.headers.get('authorization')); if (!pass) return no('pass', 'Please enter the access code again.', 401);
+  const pass = await readPass(env, req.headers.get('authorization')); if (!pass) return no('pass', open(env) ? 'Your session ended. Please ask again.' : 'Please enter the access code again.', 401);
   if (path === '/ask') {
     const q = typeof body.question === 'string' ? body.question.trim() : ''; if (!q) return no('question', 'Please type a question.');
     if (q.length > num(env, 'QUESTION_CHARS')) return no('long', `Please keep questions to ${env.QUESTION_CHARS} characters.`);

@@ -39,6 +39,7 @@
   .ask .btn { min-height: 48px; background: var(--brand-blue); color: var(--on-ink); border-color: var(--brand-blue); }
   .ask .note { font-size: 13px; color: var(--text-muted); margin: 8px 0 0; }
   .me { scroll-margin-top: 16px; } .log { padding-bottom: 8px; }
+  .bot { margin: 0 0 8px; } .bot:empty { display: none; }
   .gate { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; } .gate input { font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid var(--control); border-radius: 8px; background: var(--surface); color: var(--text-primary); flex: 1 1 200px; min-width: 0; } .gate .btn { min-height: 44px; }
   .err { color: var(--off-ink); font-size: 14px; margin: 8px 0 0; } .err:empty { display: none; } .ask .link-btn { font-size: 13px; padding: 0 4px; min-height: 24px; }
   @media (max-width: 767px) { .ask .link-btn { min-height: 44px; } }
@@ -67,12 +68,12 @@
   <h1>Ask the data</h1>
   <p class="sub">Ask about service, satisfaction, staffing, customers, launches or self-service. Every number comes from the dashboards' own calculations, with a link to check it.</p>
   <section class="card" aria-labelledby="t-try"><h2 id="t-try">Try one of these</h2><div class="chips" id="try"></div></section>
-  <section class="card" id="gate" aria-labelledby="t-gate" hidden><h2 id="t-gate">Ask your own question</h2><p class="sub">With an access code you can ask anything about the data. Your questions and the figures needed to answer them are sent to an AI service (Claude) through this site's server. Questions and answers are kept for up to 90 days to check their quality, without your name or internet address. If you report an answer, your comment and the questions and answers you choose become public; nothing is published otherwise. Please don't type personal information.</p>
+  <section class="card" id="gate" aria-labelledby="t-gate" hidden><h2 id="t-gate">Ask your own question</h2><p class="sub">The chat is open only with an access code just now. Your questions and the figures needed to answer them are sent to an AI service (Claude) through this site's server. Questions and answers are kept for up to 90 days to check their quality, without your name or internet address. If you report an answer, your comment and the questions and answers you choose become public; nothing is published otherwise. Please don't type personal information.</p>
     <form class="gate" id="gate-form"><label class="sr-only" for="code">Access code</label><input id="code" type="password" autocomplete="off" maxlength="200" aria-describedby="gate-err" placeholder="Access code"><button class="btn" type="submit">Continue</button></form><p class="err" id="gate-err" role="alert"></p></section>
   <div class="log" id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
   <div class="sr-only" id="say" role="status"></div>
-  <div class="ask"><form id="form"><label class="sr-only" for="q">Your question</label><input id="q" autocomplete="off" maxlength="300" aria-describedby="mode" placeholder="Ask a question"><button class="btn" type="submit">Ask</button></form>
-    <p class="note"><span id="mode">Sample mode: only the prepared questions can be answered. Nothing you type leaves this page.</span> <button type="button" class="link-btn" id="fresh" hidden>Start a new conversation</button></p></div>
+  <div class="ask"><div id="bot" class="bot"></div><form id="form"><label class="sr-only" for="q">Your question</label><input id="q" autocomplete="off" maxlength="300" aria-describedby="mode" placeholder="Ask a question"><button class="btn" type="submit">Ask</button></form>
+    <p class="note"><span id="mode"></span> <button type="button" class="link-btn" id="fresh" hidden>Start a new conversation</button></p></div>
 </main>
 <script>
 (function () {
@@ -113,20 +114,36 @@
     const q = d.previousElementSibling; if (q) q.scrollIntoView({ block: 'start' });
   }
   // ---------- The AI, through the server (only with an access code) ----------
-  // Without an access code the page stays in sample mode. On localhost, ?server=http://127.0.0.1:8787 connects to a server being tested.
+  // Anyone can ask, after Cloudflare's bot check. If the server is closed again, the access code still works. On localhost, ?server=http://127.0.0.1:8787 connects to a server being tested.
   const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname), test = LOCAL && new URLSearchParams(location.search).get('server');
   const LIVE = 'https://happen-demo-chat.contact-center-demo.workers.dev';
   const SERVER = test && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(test) ? test : LIVE;
   const store = (v) => { try { if (v === null) sessionStorage.removeItem('happen-demo-chat'); else if (v) sessionStorage.setItem('happen-demo-chat', v); return sessionStorage.getItem('happen-demo-chat'); } catch (e) { return v || null; } };
-  const PAGE_VERSION = '2026-11-25g', DATA = {};   // sent with each question, so a logged answer can be checked against the data it used
-  let pass = SERVER ? store() : null, conversation = null, busy = false;
+  const PAGE_VERSION = '2026-11-30a', DATA = {};   // sent with each question, so a logged answer can be checked against the data it used
+  // Cloudflare Turnstile: the public site key (not a secret). On localhost, Cloudflare's test key, which always passes
+  const BOT_KEY = LOCAL ? '1x00000000000000000000AA' : '0x4AAAAAAGaTpBfm1L9uMoCk';
+  let pass = SERVER ? store() : null, conversation = null, busy = false, closed = false;
   async function post(path, body) {
     let r; try { r = await fetch(SERVER + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(pass ? { authorization: 'Bearer ' + pass } : {}) }, body: JSON.stringify(body) }); } catch (e) { return { error: 'offline', message: 'The chat server can’t be reached just now. The prepared questions still work.' }; }
     const b = await r.json().catch(() => null); return r.ok && b ? b : { error: (b && b.error) || 'server', message: (b && b.message) || 'Something went wrong. Please try again.', ...(b && b.ref ? { ref: b.ref, ticket: b.ticket } : {}) };
   }
   function showMode() {
-    $('gate').hidden = !SERVER || !!pass; $('fresh').hidden = !conversation;
-    $('mode').textContent = !SERVER || !pass ? 'Sample mode: only the prepared questions can be answered. Nothing you type leaves this page.' : 'Your questions are sent to an AI service, and kept with the answers for up to 90 days for quality checks. Questions and answers are published only if you report one. Please don’t type personal information.';
+    $('gate').hidden = !closed || !!pass; $('fresh').hidden = !conversation;
+    $('mode').textContent = closed && !pass ? 'Only the suggested questions can be answered just now. Nothing you type leaves this page.' : 'Your questions are sent to an AI service, and kept with the answers for up to 90 days for quality checks. Questions and answers are published only if you report one. Please don’t type personal information.';
+  }
+  // a pass from the server, after the bot check. Most people see nothing; some are asked to tick a box above the question box
+  let checking = null;
+  function botToken() {
+    return new Promise((done) => {
+      const go = () => { try { $('bot').hidden = false; window.turnstile.render('#bot', { sitekey: BOT_KEY, size: 'flexible', appearance: 'interaction-only', callback: (t) => { $('bot').hidden = true; done(t); }, 'error-callback': () => done(null), 'expired-callback': () => done(null) }); } catch (e) { done(null); } };
+      if (window.turnstile) return go(); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = go; s.onerror = () => done(null); document.head.append(s);
+    });
+  }
+  async function getPass() {
+    if (pass) return { pass }; if (checking) return checking;
+    checking = (async () => { const token = await botToken(); if (window.turnstile) { try { window.turnstile.remove('#bot'); } catch (e) { /* already gone */ } } $('bot').hidden = true; if (!token) return { error: 'check', message: 'The check that you’re not a bot didn’t finish. Please try again.' };
+      const r = await post('/login', { check: token }); if (r.pass) { pass = r.pass; store(pass); } else if (r.error === 'closed') closed = true; return r; })();
+    const r = await checking; checking = null; showMode(); return r;
   }
   // the AI's text is shown as text: only **bold** and lists are turned into formatting
   function format(t) { const bold = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); return t.split(/\n{2,}/).map((p) => { const L = p.split('\n'), li = L.filter((x) => /^\s*[-•*] /.test(x)); return li.length && li.length === L.length ? `<ul>${li.map((x) => `<li>${bold(x.replace(/^\s*[-•*] /, ''))}</li>`).join('')}</ul>` : L.map((x) => (/^\s*[-•*] /.test(x) ? `<ul><li>${bold(x.replace(/^\s*[-•*] /, ''))}</li></ul>` : `<p>${bold(x)}</p>`)).join(''); }).join(''); }
@@ -156,7 +173,8 @@
   }
   let seenText = '', earlier = [], thread = [];   // thread = the logged questions of this conversation, oldest first
   async function askAI(text) {
-    busy = true; if (!conversation) thread = [];   /* a new conversation */ const d = bubble('it', '<p>Thinking…</p>'), used = []; let r = await post('/ask', { question: text, about: { notice: 1, page: PAGE_VERSION, ...DATA }, ...(conversation ? { conversation } : {}) }); seenText += ' ' + text;
+    busy = true; if (!pass) { const d0 = bubble('it', '<p>Checking you’re not a bot…</p>'), g = await getPass(); d0.remove(); if (!pass) { busy = false; bubble('it', `<span class="sr-only">Answer. </span><span class="tag">Not answered</span><p>${esc(g.message || 'Something went wrong. Please try again.')}</p>${closed ? '<p>These suggested questions still work:</p>' + chips([0, 4, 6]) : ''}`); if (closed) { showMode(); $('code').focus(); } return; } }
+    if (!conversation) thread = [];   /* a new conversation */ const d = bubble('it', '<p>Thinking…</p>'), used = []; let r = await post('/ask', { question: text, about: { notice: 1, page: PAGE_VERSION, ...DATA }, ...(conversation ? { conversation } : {}) }); seenText += ' ' + text;
     for (let i = 0; r.type === 'tools' && i < 10; i++) {
       d.innerHTML = '<p>Looking up the figures…</p>'; conversation = r.conversation; const results = [];
       for (const c of r.calls) { const out = await T(c.name, c.input); let content = JSON.stringify(out); if (content.length > 14000) content = JSON.stringify({ error: 'That result is too long. Ask for less at once.' }); results.push({ id: c.id, content, ...(out.error ? { error: true } : {}) }); seenText += ' ' + content; if (!out.error && out.source) { used.push(out); earlier.push(out); } }
@@ -164,8 +182,8 @@
     }
     busy = false;
     if (r.error) {
-      if (r.error === 'pass') { pass = null; store(null); conversation = null; } if (['gone', 'full'].includes(r.error)) conversation = null;
-      d.innerHTML = `<span class="sr-only">Answer. </span><span class="tag">Not answered</span><p>${esc(r.message)}</p>${['spend', 'day', 'visitor', 'offline'].includes(r.error) ? '<p>These prepared questions still work:</p>' + chips([0, 4, 6]) : ''}${reportLine(r, text)}`; showMode(); if (r.error === 'pass') { $('gate-err').textContent = r.message; $('code').focus(); } return;
+      if (r.error === 'pass') { pass = null; store(null); conversation = null; if (!closed) r.message = 'Your session ended. Please ask your question again.'; } if (['gone', 'full'].includes(r.error)) conversation = null;
+      d.innerHTML = `<span class="sr-only">Answer. </span><span class="tag">Not answered</span><p>${esc(r.message)}</p>${['spend', 'day', 'visitor', 'offline'].includes(r.error) ? '<p>These prepared questions still work:</p>' + chips([0, 4, 6]) : ''}${reportLine(r, text)}`; showMode(); if (r.error === 'pass' && closed) { $('gate-err').textContent = r.message; $('code').focus(); } return;
     }
     conversation = r.conversation || conversation; const odd = unchecked(r.text, seenText), nums = telling(r.text);
     // figures repeated from earlier in the conversation keep their source
@@ -175,7 +193,7 @@
   }
   $('gate-form').addEventListener('submit', async (e) => { e.preventDefault(); const code = $('code').value.trim(); if (!code) return; $('gate-err').textContent = ''; $('code').removeAttribute('aria-invalid'); const r = await post('/login', { code }); $('code').value = ''; if (r.error) { $('gate-err').textContent = r.message; if (r.error === 'code') $('code').setAttribute('aria-invalid', 'true'); $('code').focus(); return; } pass = r.pass; store(pass); showMode(); $('q').focus(); });
   $('fresh').addEventListener('click', () => { if (busy) return; conversation = null; seenText = ''; earlier = []; thread = []; $('log').innerHTML = ''; showMode(); $('q').focus(); say('New conversation started.'); });
-  function ask(text, prepared) { if (busy) return say('Still working on the last question.'); bubble('me', esc(text)); if (SERVER && pass && !prepared) return askAI(text); const p = match(text); if (p) return answer(p); bubble('it', `<span class="sr-only">Answer. </span><span class="tag">Sample mode</span><p>I can't answer that one yet, because only the prepared questions work without an access code. Here are some I can answer:</p>${chips([0, 4, 6])}`); }
+  function ask(text, prepared) { if (busy) return say('Still working on the last question.'); bubble('me', esc(text)); if (!prepared && (!closed || pass)) return askAI(text); const p = match(text); if (p) return answer(p); bubble('it', `<span class="sr-only">Answer. </span><span class="tag">Not answered</span><p>I can't answer that one just now, because only the suggested questions work without an access code. Here are some I can answer:</p>${chips([0, 4, 6])}`); }
   $('try').innerHTML = SHOW.map((i) => `<button type="button" class="chip" data-i="${i}">${esc(PREPARED[i].q)}</button>`).join('');
   $('log').addEventListener('click', (e) => { const b = e.target.closest('.rep > .rep-btn'); if (b) reportForm(b.parentElement); });
   $('main').addEventListener('click', (e) => { const c = e.target.closest('[data-i]'); if (c) ask(PREPARED[+c.dataset.i].q, true); });
