@@ -30,10 +30,11 @@
   .more .panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 340px; display: grid; gap: 8px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
   .more .panel .filter { justify-content: space-between; }
   .more .panel select { max-width: 200px; width: 200px; }
-  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 14px; }
-  .crumbs button { border: 0; background: none; color: var(--brand-blue); cursor: pointer; padding: 6px 2px; min-height: 36px; border-radius: 4px; }
-  .crumbs button:hover { text-decoration: underline; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 14px; color: var(--text-secondary); }
+  .crumbs[hidden] { display: none; }
   .crumbs b { color: var(--text-primary); }
+  .crumbs .back { margin-left: 6px; border: 1px solid var(--control); border-radius: 6px; background: var(--surface); color: var(--brand-blue); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 10px; min-height: 36px; }
+  .crumbs .back:hover { border-color: var(--brand-blue); }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   .chips:empty { display: none; }
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
@@ -164,7 +165,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.9`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.10`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -221,7 +222,7 @@
   // dashboards, and choosing another metric returns to base. Clicking it again undoes it; the chip or the latest month clears both.
   const toLatest = () => { S.month = base = latest(); carried(null); };
   const pickMonth = (m) => { if (m === latest()) { if (S.month === m) return; toLatest(); } else if (m !== S.month) S.month = m; else if (S.month !== base) S.month = base; else toLatest(); go(); };
-  const go = () => { hideTip(); const k = Site.focusKey(); update().then(() => Site.restoreFocus(k, '#crumbs button')).catch(fail); };
+  const go = () => { hideTip(); const k = Site.focusKey(); update().then(() => Site.restoreFocus(k, '#crumbs button, #tbl-break')).catch(fail); };
 
   // ---------- Text ----------
   const V = (v, full) => fmt.value(v, K().format, full), unit = () => K().format;
@@ -279,8 +280,10 @@
     $('f-by').innerHTML = PATHS.map((p, i) => { const o = p.filter((d) => okBy.includes(d)); return o.length ? `<optgroup label="${['Contact', 'Workforce', 'Customer'][i]}">${o.map((d) => `<option>${d}</option>`).join('')}</optgroup>` : ''; }).join('');
     $('f-by').value = S.by;
     $('f-dims').innerHTML = okBy.map((d) => `<label class="filter">${d}<select data-d="${d}"><option value="">All</option>${S.f[d] && S.f[d].length > 1 ? `<option value="*" selected>${S.f[d].length} selected</option>` : ''}${options(d).map((n) => `<option${S.f[d] && S.f[d].length === 1 && S.f[d][0] === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('');
-    const path = PATHS.find((p) => p.includes(S.by)), done = path.filter((d) => S.f[d]);
-    $('crumbs').innerHTML = `<button type="button" data-up="">All contacts</button>` + done.map((d) => `<span aria-hidden="true">›</span><button type="button" data-up="${d}">${esc(S.f[d].join(' or '))}</button>`).join('') + `<span aria-hidden="true">›</span><b aria-current="location">By ${S.by.toLowerCase()}</b>`;
+    // Drill-down trail: shown only after a drill-down (a pick on a level above the breakdown), with one button back up a level
+    const path = PATHS.find((p) => p.includes(S.by)), done = path.slice(0, path.indexOf(S.by)).filter((d) => S.f[d]), last = done[done.length - 1];
+    $('crumbs').hidden = !last;
+    $('crumbs').innerHTML = last ? `<span>Drilled down to:</span>` + done.map((d) => `<b>${esc(S.f[d].join(' or '))}</b><span aria-hidden="true">›</span>`).join('') + `<span>by ${S.by.toLowerCase()}</span><button type="button" class="back" data-back="${last}"><span aria-hidden="true">↑ </span>Back to all ${PL[last]}</button>` : '';
     const ch = Object.entries(S.f).flatMap(([d, v]) => v.map((x) => [d, x]));
     Site.pickChip(S.month !== latest() ? { label: `Month picked: ${fmt.month(S.month)}`, hint: `Click × to go back to the latest month, ${fmt.month(latest())}`, clear: () => { toLatest(); go(); } } : null);
     for (const d of DIMS) Site.pickChip(S.f[d] ? { label: Site.pickLabel(d, PL[d], S.f[d]), hint: `Click × to see all ${PL[d]} again`, clear: () => { delete S.f[d]; go(); } } : null, 'f-' + d);
@@ -447,12 +450,11 @@
   $('f-by').addEventListener('change', (e) => { S.by = e.target.value; go(); });
   $('f-dims').addEventListener('change', (e) => { const d = e.target.dataset.d, v = e.target.value; if (v === '*') return; if (v) S.f[d] = [v]; else delete S.f[d]; go(); });
   $('chips').addEventListener('click', (e) => { if (e.target.closest('[data-month]')) { toLatest(); go(); return; } const b = e.target.closest('[data-v]'); if (!b) return; const l = S.f[b.dataset.d].filter((x) => x !== b.dataset.v); if (l.length) S.f[b.dataset.d] = l; else delete S.f[b.dataset.d]; go(); });
-  $('crumbs').addEventListener('click', (e) => {   // going up clears the levels below and breaks down by the next one
-    const b = e.target.closest('[data-up]'); if (!b) return;
-    const path = PATHS.find((p) => p.includes(S.by)), i = path.indexOf(b.dataset.up);
-    path.slice(i + 1).forEach((d) => delete S.f[d]);
-    if (i < 0) { S.by = path.find((d) => d !== 'Channel' || !(P().ch && P().ch.length < 2)); if (S.by === undefined) S.by = path[0]; } else S.by = path[i + 1] || path[i];
-    go();
+  $('crumbs').addEventListener('click', (e) => {   // Back goes up one level: clears that pick and the ones below, and breaks down by that level again
+    const b = e.target.closest('[data-back]'); if (!b) return;
+    const d = b.dataset.back, path = PATHS.find((p) => p.includes(d));
+    path.slice(path.indexOf(d)).forEach((x) => delete S.f[x]);
+    S.by = d; go();
   });
   $('tbl-break').addEventListener('click', (e) => { const n = Site.rowButton(e, '[data-i]'), dr = e.target.closest('[data-drill]'); if (n) toggle(S.by, cur.rows[+n.dataset.i].key, e.ctrlKey || e.metaKey); if (dr) drill(S.by, cur.rows[+dr.dataset.drill].key); });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; writeUrl(); renderBreak(); });
