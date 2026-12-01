@@ -17,6 +17,7 @@
   .note { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
   .card { margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .head.stack > .tools { flex-basis: 100%; }   /* the All agents filters keep their own row, so they don't jump when the subtitle or menus change */
   .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; min-height: 44px; }
   .toggle input { width: 16px; height: 16px; accent-color: var(--brand-blue); }
@@ -143,7 +144,8 @@
       <div class="tbl pickrows" id="tbl-team"></div>
     </section>
     <section class="card" aria-labelledby="t-all">
-      <div class="head"><div><h2 id="t-all"></h2><div class="sub" id="s-all">By name. Click an agent to see their trend and detail.</div></div><div class="tools"><label class="filter"><span>Show</span> <select id="f-show"><option value="">All agents</option><option value="worse">With a clear gap</option><option value="better">With a strength</option><option value="ramp">Ramping up</option></select></label><label class="filter" id="l-on"><span>on</span> <select id="f-on"><option value="">any measure</option></select></label><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
+      <div class="head stack"><div><h2 id="t-all"></h2></div><div class="tools"><label class="filter"><span>Show</span> <select id="f-show"><option value="">All agents</option><option value="worse">With a clear gap</option><option value="better">With a strength</option><option value="ramp">Ramping up</option></select></label><label class="filter" id="l-on"><span>on</span> <select id="f-on"><option value="">any measure</option></select></label><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
+      <div class="sub" id="s-all" style="margin-bottom:8px">By name. Click an agent to see their trend and detail.</div>
       <div class="tbl pickrows" id="tbl-all"></div>
     </section>
   </div>
@@ -181,7 +183,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.17`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.18`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -412,7 +414,7 @@
   function renderAll() {
     // Show / on: filter by a clear gap or strength without ranking anyone; the list stays by name
     if ($('f-on').options.length === 1) $('f-on').insertAdjacentHTML('beforeend', METRICS.map((m) => `<option value="${m}">${esc(kpi(m).short)}</option>`).join(''));
-    $('f-show').value = S.show; $('f-on').value = S.on; const byM = S.show === 'worse' || S.show === 'better'; $('l-on').hidden = !byM;
+    $('f-show').value = S.show; $('f-on').value = S.on; const byM = S.show === 'worse' || S.show === 'better'; $('f-on').disabled = !byM; $('f-on').title = byM ? '' : 'Choose a clear gap or a strength to pick a measure'; if (!byM) $('f-on').value = '';
     const ms = S.on && byM ? [S.on] : METRICS, has = (x) => (S.show === 'ramp' ? x.ramp : S.show === 'worse' ? !x.ramp && ms.some((m) => x.s[m] === 'worse') : S.show === 'better' ? ms.some((m) => x.s[m] === 'better') : true);
     const q = $('f-find').value.trim().toLowerCase(), rows = cur.people.filter((x) => (!q || x.a.name.toLowerCase().includes(q)) && has(x)); cur.allRows = rows;
     const what = S.show === 'ramp' ? 'ramping up' : byM ? `with a ${S.show === 'worse' ? 'clear gap' : 'strength'}${S.on ? ' on ' + kpi(S.on).short : ''}` : '';
