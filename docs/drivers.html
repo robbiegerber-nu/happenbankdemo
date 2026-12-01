@@ -165,7 +165,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.10`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.11`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -238,6 +238,7 @@
   const good = (d) => (K().better === 'none' || K().better === 'range' || !d ? 'neutral' : (d > 0) === (K().better === 'higher') ? 'better' : 'worse');
   const slice = () => Object.entries(S.f).map(([, v]) => v.join(' or ')).join(' · ');
   const cmpName = () => fmt.month(cur.c);
+  const waterWhere = () => Object.entries(S.f).filter(([d]) => d !== S.by).map(([, v]) => v.join(' or ')).join(' · ');   // the walk shows every member of S.by, so only the other picks scope it
   function eventsIn(m) { return EV.filter((e) => e.start <= m + '-31' && e.end >= m + '-01'); }
 
   function renderHead() {
@@ -359,8 +360,9 @@
 
   function renderWater() {
     const d = cur.by, k = K(), host = $('water'); host.innerHTML = ''; $('lg-water').innerHTML = ''; $('l-water').textContent = '';
-    $('t-water').textContent = d && d.change != null && !fmt.change(d.R1, d.R0, unit()).flat ? waterTitle(d) : `Change in ${k.name.charAt(0).toLowerCase() + k.name.slice(1)} by ${S.by.toLowerCase()}`;
-    $('s-water').textContent = `${k.short}, ${cmpName()} to ${fmt.month(cur.m)}, by ${S.by.toLowerCase()}`;
+    // the walk names its metric everywhere: title, subtitle, axis and key
+    $('t-water').textContent = d && d.change != null && !fmt.change(d.R1, d.R0, unit()).flat ? waterTitle(d) : `${k.name}${waterWhere() ? ' for ' + waterWhere() : ''}, ${fmt.month(cur.c)} to ${fmt.month(cur.m)}, by ${S.by.toLowerCase()}`;
+    $('s-water').textContent = d && d.change != null ? `How ${lc(k.name)}${waterWhere() ? ' for ' + waterWhere() : ''} got from ${V(d.R0)} in ${fmt.month(cur.c)} to ${V(d.R1)} in ${fmt.month(cur.m)}: each ${S.by.toLowerCase()}'s part of the change, largest first` : `${k.short}, ${cmpName()} to ${fmt.month(cur.m)}, by ${S.by.toLowerCase()}`;
     if (!d || d.change == null) { host.textContent = 'There is no earlier month with data to compare.'; return; }
     const big = d.rows.filter((r) => !lowRow(r)).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), small = d.rows.filter(lowRow), top = big.slice(0, 8), rest = big.slice(8);
     const steps = top.map((r) => ({ name: r.key, v: r.total, r }));
@@ -369,12 +371,12 @@
     const W = host.clientWidth || 800, narrow = W < 560, rowH = 30, n = steps.length + 2, H = n * rowH + 46, lw = narrow ? 120 : 250, vw = narrow ? 84 : 130, iw = W - lw - vw;
     let acc = d.R0, lo = Math.min(d.R0, d.R1), hi = Math.max(d.R0, d.R1); for (const q of steps) { q.a = acc; acc += q.v; q.b = acc; lo = Math.min(lo, acc); hi = Math.max(hi, acc); }
     const pad = (hi - lo || 1) * .06; lo -= pad; hi += pad; const x = (v) => lw + (v - lo) / (hi - lo) * iw;
-    const s = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': `From ${V(d.R0)} to ${V(d.R1)}. The breakdown table below lists each part.` }, host);
+    const s = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': `${k.name} from ${V(d.R0)} to ${V(d.R1)}. The breakdown table below lists each part.` }, host);
     const label = (name, i) => text(s, lw - 10, 4 + i * rowH + 19, name.length > (narrow ? 17 : 36) ? name.slice(0, narrow ? 16 : 35) + '…' : name, 't', 'end');
     // the axis is the change since the comparison month, so it has a true zero; the two results are points, with their values at the right
     const axY = 4 + n * rowH, g0 = el('g', { class: 'g' }, s), ax0 = el('g', { class: 'ax' }, s);
     for (const t of ticks(lo - d.R0, hi - d.R0, narrow ? 3 : 6, unit())) { const zero = Math.abs(t) < 1e-9; el('line', { x1: x(d.R0 + t), x2: x(d.R0 + t), y1: 4, y2: axY, ...(zero ? { style: 'stroke:var(--text-muted);stroke-width:1.5' } : {}) }, g0); text(ax0, x(d.R0 + t), axY + 16, zero ? '0' : C(t), '', 'middle'); }
-    text(ax0, lw + iw / 2, axY + 34, narrow ? 'Change' : `Change since ${fmt.month(cur.c)}`, '', 'middle');
+    text(ax0, lw + iw / 2, axY + 34, narrow ? 'Change' : `Change in ${lc(k.name)} since ${fmt.month(cur.c)}`, '', 'middle');
     const end = (name, v, i) => { label(name, i); el('circle', { class: 'w-end', cx: x(v), cy: 4 + i * rowH + 15, r: 6 }, s); text(s, W - vw + 10, 4 + i * rowH + 19, V(v), 't s'); };
     end(fmt.month(cur.c), d.R0, 0);
     steps.forEach((q, j) => {
@@ -388,14 +390,16 @@
       tipOn(h, () => q.r ? rowTip(q.r) : `<b>${esc(q.name)}</b><br>Contribution: <b>${C(q.v)}</b>`, q.r ? (e) => toggle(S.by, q.name, e.ctrlKey || e.metaKey) : null);
     });
     end(fmt.month(cur.m), d.R1, n - 1); el('line', { class: 'w-link', x1: x(d.R1), x2: x(d.R1), y1: 4 + (n - 1) * rowH - 8, y2: 4 + (n - 1) * rowH + 9 }, s);
-    $('lg-water').innerHTML = `<span><svg width="20" height="14" aria-hidden="true"><rect class="w-up" y="2" width="20" height="10"/></svg>Raised the result (+)</span><span><svg width="20" height="14" aria-hidden="true"><rect class="w-down" y="2" width="20" height="10"/></svg>Lowered the result (−)</span><span><svg width="20" height="14" aria-hidden="true"><circle class="w-end" cx="10" cy="7" r="6"/></svg>Result for the month</span>`;
+    $('lg-water').innerHTML = `<span><svg width="20" height="14" aria-hidden="true"><rect class="w-up" y="2" width="20" height="10"/></svg>Raised ${esc(lc(k.name))} (+)</span><span><svg width="20" height="14" aria-hidden="true"><rect class="w-down" y="2" width="20" height="10"/></svg>Lowered ${esc(lc(k.name))} (−)</span><span><svg width="20" height="14" aria-hidden="true"><circle class="w-end" cx="10" cy="7" r="6"/></svg>${esc(k.name)} for the month</span>`;
     if (k.format === 'count' && Site.monthDays(cur.m) !== Site.monthDays(cur.c)) $('l-water').textContent = `${fmt.month(cur.m)} has ${Site.monthDays(cur.m)} days and ${fmt.month(cur.c)} has ${Site.monthDays(cur.c)}, so part of this change is the length of the month.`;
     if (S.f[S.by]) $('l-water').textContent = `Showing every ${S.by.toLowerCase()} so the selection can be compared; the headline above is filtered.`;
   }
+  function lc(s) { return /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; }   // "Chat service level" → "chat service level"; "IVR containment" stays
   function waterTitle(d) {
     const big = d.rows.filter((r) => !lowRow(r)).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), same = big.filter((r) => Math.sign(r.total) === Math.sign(d.change)), against = big.filter((r) => Math.sign(r.total) === -Math.sign(d.change));
-    if (!same.length) return `Change in ${K().name.charAt(0).toLowerCase() + K().name.slice(1)} by ${S.by.toLowerCase()}`;
-    return `${same[0].key} contributed ${C(same[0].total)} to a net change of ${C(d.change)} in ${fmt.month(cur.m)}${against.length && Math.abs(against[0].total) >= Math.abs(d.change) * .2 ? `, offset by ${against[0].key} (${C(against[0].total)})` : ''}`;
+    const k = K(), span = `${k.name}${waterWhere() ? ' for ' + waterWhere() : ''}, ${fmt.month(cur.c)} to ${fmt.month(cur.m)}`;
+    if (!same.length) return `${span}, by ${S.by.toLowerCase()}`;
+    return `${span}: ${same[0].key} contributed ${C(same[0].total)} of the ${C(d.change)} change${against.length && Math.abs(against[0].total) >= Math.abs(d.change) * .2 ? `, offset by ${against[0].key} (${C(against[0].total)})` : ''}`;
   }
   function rowTip(r) {
     const k = K();
