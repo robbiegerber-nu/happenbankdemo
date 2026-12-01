@@ -139,7 +139,7 @@
       <div class="tbl pickrows" id="tbl-str"></div>
     </section>
     <section class="card" aria-labelledby="t-team">
-      <div class="head"><div><h2 id="t-team"></h2><div class="sub">By name. The second line is the difference from what the same contacts took the group. Click a team to filter the whole page; Ctrl + click adds.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
+      <div class="head"><div><h2 id="t-team"></h2><div class="sub">By name. The second line is the difference from the group average for the team's mix of contacts. Click a team to filter the whole page; Ctrl + click adds.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
       <div class="tbl pickrows" id="tbl-team"></div>
     </section>
     <section class="card" aria-labelledby="t-all">
@@ -181,7 +181,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.14`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.15`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -276,7 +276,7 @@
   const shape = (cls, x, y, r) => (cls === 'worse' ? `M${x},${y - r * 1.3}L${x + r * 1.3},${y}L${x},${y + r * 1.3}L${x - r * 1.3},${y}Z` : cls === 'better' ? `M${x},${y - r * 1.2}L${x + r * 1.2},${y + r}L${x - r * 1.2},${y + r}Z` : `M${x - r},${y}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`);
   function pick(id) { S.agent = S.agent === id ? null : id; hideTip(); update(); if (S.agent) { $('t-agent').focus({ preventScroll: true }); $('sec-agent').scrollIntoView({ block: 'start' }); } }
   const note = (x) => (x.left ? 'no longer employed' : x.ramp ? `ramping up, day ${days(x.a)}` : '');
-  const describe = (m, x) => { const p = x.part(m), k = kpi(m); return `<b>${esc(x.a.name)}</b><br>${esc(tName(x.a.t))}${note(x) ? ' · ' + note(x) : ''}<br>${esc(k.name)}: <b>${V(m, C.value(m, p))}</b><br>Group, ${m === 'adherence' || m === 'quality' ? 'same period' : 'same contacts'}: ${V(m, C.expected(m, p))}<br>Gap: ${GT(m, p)} · ${mark(m, x.s[m])}<br><span class="muted">n = ${fmt.count(C.n(m, p))}${few(m, p) ? ', below ' + k.minN : ''}</span><br><span class="muted">Click for detail</span>`; };
+  const describe = (m, x) => { const p = x.part(m), k = kpi(m); return `<b>${esc(x.a.name)}</b><br>${esc(tName(x.a.t))}${note(x) ? ' · ' + note(x) : ''}<br>${esc(k.name)}: <b>${V(m, C.value(m, p))}</b><br>${m === 'adherence' || m === 'quality' ? 'Group average' : 'Group average for their mix'}: ${V(m, C.expected(m, p))}<br>Gap: ${GT(m, p)} · ${mark(m, x.s[m])}<br><span class="muted">n = ${fmt.count(C.n(m, p))}${few(m, p) ? ', below ' + k.minN : ''}</span><br><span class="muted">Click for detail</span>`; };
   function dot(svg, m, x, px, py, s, cls) {
     el('path', { class: 'dot ' + (x.ramp ? 'ramp' : s) + (S.agent === x.a.id ? ' on' : ''), d: shape(x.ramp ? '' : s, px, py, 4.5) }, svg);
     return el('circle', { class: 'hit', cx: px, cy: py, r: 8, tabindex: -1, 'data-k': `${cls}|${x.a.id}`, role: 'button', 'aria-pressed': S.agent === x.a.id }, svg);
@@ -310,11 +310,11 @@
       el('path', { class: 'l2', d: Site.linePath(pts.map((q) => ({ k: q.i, x: x(q.i), y: y(q.e) }))) }, s); el('path', { class: 'l1', d: Site.linePath(pts.map((q) => ({ k: q.i, x: x(q.i), y: y(q.v) }))) }, s);
       pts.forEach((q) => { el('circle', { class: 'pt' + (few(m, q.p) ? ' low' : ''), cx: x(q.i), cy: y(q.v), r: 4 }, s); tip(el('rect', { class: 'hit0', x: x(q.i) - 20, y: 0, width: 40, height: H - M.b }, s), () => `<b>${fmt.month(q.t.m)}</b><br>${esc(kpi(m).name)}: <b>${V(m, q.v)}</b><br>Group: ${V(m, q.e)}<br>${mark(m, sig(m, q.p))}<br><span class="muted">n = ${fmt.count(C.n(m, q.p))}</span>`); });
     } Site.axisNote($('ax-agent'), { edge: zoomed, many: true, zero: S.scale === 'zero', set: (z) => { S.scale = z ? 'zero' : ''; writeUrl(); renderAgent(); } }); }
-    $('lg-agent').innerHTML = leg([['<line class="l1" x2="20" y1="7" y2="7"/>', 'Agent'], ['<line class="l2" x2="20" y1="7" y2="7"/>', 'Group, for the same contacts (adherence and quality: whole group)'], ['<circle class="pt low" cx="10" cy="7" r="4"/>', 'Low volume']]);
+    $('lg-agent').innerHTML = leg([['<line class="l1" x2="20" y1="7" y2="7"/>', 'Agent'], ['<line class="l2" x2="20" y1="7" y2="7"/>', 'Group average for their mix (adherence and quality: group average)'], ['<circle class="pt low" cx="10" cy="7" r="4"/>', 'Low volume']]);
     const p = tot(W.ms, isA), g = cur.group, row = (n, v, e, fx, u) => { const a1 = fmt.displayed(v, u), b1 = fmt.displayed(e, u); return `<tr><td>${n}</td><td>${fx(v)}</td><td>${fx(e)}</td><td><b>${u === 'duration' ? G2('aht', a1 - b1) : G2('quality', a1 - b1)}</b></td></tr>`; }, head = (a1, b1) => `<thead><tr><th scope="col">${a1}</th><th scope="col">Agent</th><th scope="col">${b1}</th><th scope="col">Difference</th></tr></thead>`;
     const none = '<p class="note" style="padding:12px">No data for this period.</p>';
     $('tbl-time').innerHTML = p.n > 0 ? `<table>${head('Minutes a day worked', 'Group')}<tbody>${TIME.map(([k, n]) => row(n, p[k] / p.n, g[k] / g.n, (v) => v.toFixed(1), 'rate')).join('')}${row('Coaching received', p.coa / p.n, g.coa / g.n, (v) => v.toFixed(1), 'rate')}</tbody></table>` : none;
-    $('tbl-parts').innerHTML = p.ans > 0 ? `<table>${head('Per contact', 'Same contacts')}<tbody>${[...PARTS, ['h', 'eh', 'Handle time']].map(([k, e, n]) => row(n, p[k] / p.ans, p[e] / p.ans, (v) => fmt.value(v, 'duration'), 'duration')).join('')}</tbody></table>` : none;
+    $('tbl-parts').innerHTML = p.ans > 0 ? `<table>${head('Per contact', 'Group, for their mix')}<tbody>${[...PARTS, ['h', 'eh', 'Handle time']].map(([k, e, n]) => row(n, p[k] / p.ans, p[e] / p.ans, (v) => fmt.value(v, 'duration'), 'duration')).join('')}</tbody></table>` : none;
     const r = req; $('tbl-reasons').innerHTML = ''; $('n-reasons').textContent = 'Loading contact reasons…';
     try {
       const [ix, ...mo] = await Promise.all([file('data/dashboards/drivers/index.json'), ...W.ms.map((m) => file(`data/dashboards/drivers/agents/${m}.json.gz`))]); if (r !== req) return;
@@ -323,7 +323,7 @@
       const by = new Map(); for (const [k, v] of mine) { const q = peer.get(k), t = by.get(v.r) || (by.set(v.r, { n: 0, h: 0, s: 0, eh: 0, es: 0 }), by.get(v.r)); t.n += v.n; t.h += v.h; t.s += v.s; t.eh += v.n * q.h / q.n; t.es += v.n * q.s / q.n; }
       const rs = [...by].map(([id, t]) => ({ name: nm[id], ...t, dh: (t.h - t.eh) / t.n, ds: (t.s - t.es) / t.n * 100 })).filter((t) => t.n >= 20).sort((u, v) => Math.abs(v.h - v.eh) - Math.abs(u.h - u.eh)).slice(0, 8);
       $('n-reasons').textContent = rs.length ? `${nameM(W.ms)}. The 8 reasons that moved total handle time most; at least 20 contacts each. Resolution is shown from 50 contacts. Single reasons are small samples: read them as topics to discuss.` : 'No contact reason has 20 or more contacts in this period.';
-      $('tbl-reasons').innerHTML = rs.length ? `<table><thead><tr><th scope="col">Contact reason</th><th scope="col">Contacts</th><th scope="col">AHT</th><th scope="col">Same contacts</th><th scope="col">Difference</th><th scope="col">FCR</th><th scope="col">Same contacts</th><th scope="col">Difference</th></tr></thead><tbody>${rs.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt.count(t.n)}</td><td>${fmt.value(t.h / t.n, 'duration')}</td><td>${fmt.value(t.eh / t.n, 'duration')}</td><td><b>${G2('aht', Math.round(t.h / t.n) - Math.round(t.eh / t.n))}</b></td>${t.n >= 50 ? `<td>${V('fcr', t.s / t.n * 100)}</td><td>${V('fcr', t.es / t.n * 100)}</td><td><b>${G2('fcr', fmt.displayed(t.s / t.n * 100, 'pct') - fmt.displayed(t.es / t.n * 100, 'pct'))}</b></td>` : '<td class="low" colspan="3">low volume</td>'}</tr>`).join('')}</tbody></table>` : '';
+      $('tbl-reasons').innerHTML = rs.length ? `<table><thead><tr><th scope="col">Contact reason</th><th scope="col">Contacts</th><th scope="col">AHT</th><th scope="col">Group average</th><th scope="col">Difference</th><th scope="col">FCR</th><th scope="col">Group average</th><th scope="col">Difference</th></tr></thead><tbody>${rs.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt.count(t.n)}</td><td>${fmt.value(t.h / t.n, 'duration')}</td><td>${fmt.value(t.eh / t.n, 'duration')}</td><td><b>${G2('aht', Math.round(t.h / t.n) - Math.round(t.eh / t.n))}</b></td>${t.n >= 50 ? `<td>${V('fcr', t.s / t.n * 100)}</td><td>${V('fcr', t.es / t.n * 100)}</td><td><b>${G2('fcr', fmt.displayed(t.s / t.n * 100, 'pct') - fmt.displayed(t.es / t.n * 100, 'pct'))}</b></td>` : '<td class="low" colspan="3">low volume</td>'}</tr>`).join('')}</tbody></table>` : '';
     } catch (e) { if (r === req) $('n-reasons').textContent = 'Contact reasons could not be loaded. ' + e.message; }
   }
   const TIME = [['late', 'Late start'], ['early', 'Early finish'], ['ext', 'Long breaks'], ['aux', 'Unplanned unavailable']], PARTS = [['tk', 'etk', 'Talk'], ['hd', 'ehd', 'Hold'], ['wr', 'ewr', 'Wrap-up']];
@@ -346,20 +346,20 @@
     $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a clear gap' : 'a consistent gap'} on at least one measure · by name · click an agent to see their detail`;
     $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Where to look first</th><th scope="col">Coaching</th>${inc ? '<th scope="col">In the 3 months before?</th>' : ''}</tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${((w) => `<b>${esc(w[0])}</b><div class="look">${esc(w[1])}</div>`)(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td>${inc ? `<td>${SEEN(x, m, c)}</td>` : ''}</tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
     const rp = cur.people.filter((x) => x.ramp && !x.left).length;
-    $('n-focus').textContent = `Group is what the same queues and reasons took the group${'; for adherence and quality, the whole group'}. Coaching is the coaching time taken in the period.${rp ? ` ${rp} ${rp === 1 ? 'agent is' : 'agents are'} ramping up and not listed.` : ''}`;
+    $('n-focus').textContent = `Group is the group average for each agent's mix of contacts; for adherence and quality, the plain group average. Coaching is the coaching time taken in the period.${rp ? ` ${rp} ${rp === 1 ? 'agent is' : 'agents are'} ramping up and not listed.` : ''}`;
   }
   // ---------- Spread by team ----------
   function renderStrip() {
     const m = S.metric, k = kpi(m), host = $('c-strip'), pts = cur.people.map((x) => ({ x, d: gap(m, x.part(m)) })).filter((q) => q.d != null), tm = teams().filter((t) => pts.some((q) => q.x.a.t === t.id));
     const avg = m === 'adherence' || m === 'quality';
-    $('t-strip').textContent = `${k.name}: each agent against the group, by team`; $('s-strip').textContent = `Each dot is an agent, ${m === 'quality' ? nameM(W.q) : nameM(W.ms)} · 0 is ${avg ? 'the group average' : 'what the group took on the same kinds of contacts'} · click a dot to see that agent's detail`;
+    $('t-strip').textContent = `${k.name}: each agent against the group, by team`; $('s-strip').textContent = `Each dot is an agent, ${m === 'quality' ? nameM(W.q) : nameM(W.ms)} · 0 is ${avg ? 'the group average' : "the group's average for the same mix of contacts each agent handled, so a harder mix doesn't count against anyone"} · click a dot to see that agent's detail`;
     tblSwap('strip', ['c-strip', 'lg-strip']);
     if (tbl.strip) { $('tbl-strip').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">${esc(k.short)}</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Reading</th><th scope="col">n</th></tr></thead><tbody>${pts.map(({ x }) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'st')}</td><td>${esc(tName(x.a.t))}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td>${GT(m, p)}</td><td>${x.ramp ? 'ramping up' : mark(m, x.s[m])}</td><td>${fmt.count(C.n(m, p))}</td></tr>`; }).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; $('lg-strip').innerHTML = ''; if (!pts.length) { host.textContent = 'No data for these filters.'; return; }
     const w = host.clientWidth || 800, narrow = w < 560, rh = narrow ? 64 : 50, L = narrow ? 12 : 220, R = 20, T = 22, H = T + tm.length * rh + 46, src = pts.filter((q) => q.x.s[m] !== 'few'), mx = Math.max(...(src.length ? src : pts).map((q) => Math.abs(q.d))) * 1.08 || 1, x = (v) => L + (Math.max(-mx, Math.min(mx, v)) + mx) / (2 * mx) * (w - L - R);
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${k.name} gaps by team. Use View as table for values; arrow keys move between agents.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (const t of ticks(-mx, mx, narrow ? 4 : 8, kpi(m).format)) { el('line', { x1: x(t), x2: x(t), y1: T, y2: H - 46 }, g); text(ax, x(t), H - 28, gtick(m, t), '', 'middle'); }
-    el('line', { class: 'zero', x1: x(0), x2: x(0), y1: T - 4, y2: H - 46 }, s); text(s, x(0), T - 8, avg ? 'Group average' : 'Group, same contacts', 'zlab', 'middle');
+    el('line', { class: 'zero', x1: x(0), x2: x(0), y1: T - 4, y2: H - 46 }, s); text(s, x(0), T - 8, avg ? 'Group average' : 'Group average for their mix', 'zlab', 'middle');
     const [lo, hi] = m === 'aht' ? ['Shorter', 'Longer'] : m === 'transfer' ? ['Fewer transfers', 'More transfers'] : ['Lower', 'Higher'], than = narrow ? '' : ' than the group';
     text(s, L, H - 6, `← ${lo}${than}`, 'dirlab', 'start'); text(s, w - R, H - 6, `${hi}${than} →`, 'dirlab', 'end');
     const hits = []; tm.forEach((t, r) => {
@@ -377,7 +377,7 @@
   // ---------- Handle time against resolution ----------
   function renderScatter() {
     const host = $('c-scat'), pts = cur.people.filter((x) => !few('aht', x.p) && !few('fcr', x.p)).map((x) => ({ x, dx: gap('aht', x.p), dy: gap('fcr', x.p) }));
-    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each dot is an agent, ${nameM(W.ms)} · 0 on each axis is what the group took on the same kinds of contacts · diamonds have a clear gap on either measure · click a dot to see that agent's detail`;
+    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each dot is an agent, ${nameM(W.ms)} · 0 on each axis is the group's average for each agent's mix of contacts · diamonds have a clear gap on either measure · click a dot to see that agent's detail`;
     tblSwap('scat', ['c-scat']);
     if (tbl.scat) { $('tbl-scat').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">AHT gap</th><th scope="col">FCR gap</th><th scope="col">Contacts</th></tr></thead><tbody>${pts.map((q) => `<tr><td>${agentBtn(q.x, 'sc')}</td><td>${esc(tName(q.x.a.t))}</td><td>${GT('aht', q.x.p)}</td><td>${GT('fcr', q.x.p)}</td><td>${fmt.count(q.x.p.ans)}</td></tr>`).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; if (!pts.length) { host.textContent = 'No agent has enough contacts for these filters.'; return; }
@@ -386,7 +386,7 @@
     for (const t of ticks(-mx, mx, w < 560 ? 4 : 8)) { el('line', { x1: x(t), x2: x(t), y1: M.t, y2: H - M.b }, g); text(ax, x(t), H - M.b + 16, gtick('aht', t), '', 'middle'); }
     for (const t of ticks(-my, my, 5)) { el('line', { x1: M.l, x2: w - M.r, y1: y(t), y2: y(t) }, g); text(ax, M.l - 8, y(t) + 4, gtick('fcr', t), '', 'end'); }
     el('line', { class: 'zero', x1: x(0), x2: x(0), y1: M.t, y2: H - M.b }, s); el('line', { class: 'zero', x1: M.l, x2: w - M.r, y1: y(0), y2: y(0) }, s);
-    text(s, x(0) + 6, H - M.b - 8, 'Group, same contacts', 'zlab'); text(s, w - M.r - 4, y(0) - 6, 'Group, same contacts', 'zlab', 'end');
+    text(s, x(0) + 6, H - M.b - 8, 'Group average for their mix', 'zlab'); text(s, w - M.r - 4, y(0) - 6, 'Group average for their mix', 'zlab', 'end');
     text(ax, (M.l + w - M.r) / 2, H - 6, 'Handle time gap (seconds)', '', 'middle'); text(ax, M.l + 6, M.t + 12, 'Resolution gap (points)');
     if (w >= 560) { text(ax, w - M.r - 4, M.t + 12, 'Longer, resolves more', '', 'end'); text(ax, w - M.r - 4, H - M.b - 8, 'Longer, resolves less', '', 'end'); text(ax, M.l + 6, H - M.b - 8, 'Shorter, resolves less'); }
     const pq = pts.find((q) => q.x.a.id === S.agent); $('s-scat').textContent += pickedLine(!!pq, cur.people.some((x) => x.a.id === S.agent) ? '(too few contacts to place)' : 'for these filters');
