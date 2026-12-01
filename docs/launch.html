@@ -106,7 +106,7 @@
     </section>
     <section class="card wide-only" aria-labelledby="t-all">
       <div class="head"><div><h2 id="t-all">All launches</h2><div class="sub" id="s-all"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-sort"></select></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-all"></div><p class="note">Bold changes are beyond chance (3 standard errors). A change can come from another launch in the same weeks; open the launch to see overlaps.</p>
+      <div class="tbl" id="tbl-all"></div><p class="note">Bold changes are beyond chance: too big to be everyday ups and downs. A change can come from another launch in the same weeks; open the launch to see overlaps.</p>
     </section>
   </div>
 </main>
@@ -130,7 +130,7 @@
     $('f-l').innerHTML = [...LA].reverse().map((x) => `<option value="${x.id}">${esc(x.name)} (${fmt.date(x.date)})</option>`).join('');
     const p = new URLSearchParams(location.search); if (LA.some((x) => String(x.id) === p.get('l'))) S.l = +p.get('l'); if (L.METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.4`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.5`;
     update();
   }).catch((e) => { $('loading').hidden = false; $('loading').textContent = 'The launch data could not be loaded. ' + e.message; });
 

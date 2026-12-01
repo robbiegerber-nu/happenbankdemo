@@ -167,7 +167,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.7`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.8`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -267,7 +267,7 @@
     const b = k.better === 'none' ? null : true, max = Math.max(...rows.filter((r) => !r.low).map((r) => Math.abs(r.pull)), 1e-9);
     const bar = (r) => { const w = Math.max(1, Math.abs(r.pull) / max * 34), worse = b && dir * r.pull < 0; return `<svg width="76" height="14" aria-hidden="true"><line x1="38" x2="38" y2="14" class="sep2"/><rect class="${worse ? 'bw' : 'bb'}" x="${r.pull < 0 ? 38 - w : 38}" y="3" width="${w}" height="8"/></svg>`; };
     $('tbl-grp').innerHTML = rows.length ? `<table><thead><tr><th scope="col">${D.name}</th><th scope="col">${esc(k.short)}</th><th scope="col">vs all ${V(m, av)}</th><th scope="col">Reading</th><th scope="col">Pull on overall</th><th scope="col">vs ${cmpName()}</th><th scope="col">n</th></tr></thead><tbody>${rows.map((r) => { const diff = dir * (r.v - av); return `<tr><td>${r.id === 0 || r.id === '' ? esc(r.name) : `<button type="button" class="name" data-k="grp|${esc(r.id)}" data-v="${esc(r.id)}">${esc(r.name)}</button>`}</td><td class="${r.low ? 'low' : ''}">${V(m, r.v)}</td><td>${gapText(m, r.v, av)}</td><td>${r.low ? Site.lowVol('<span class="muted">low volume</span>', Site.lowNote(), true) : !r.real || !b ? (r.real ? 'beyond chance' : '<span class="muted">within chance</span>') : diff < 0 ? '<b>less favorable than the rest</b>' : 'more favorable than the rest'}</td><td>${r.low ? '' : bar(r)} ${pullText(m, r.pull)}</td><td>${r.x ? `<span class="chg ${r.x.q}">${Site.changeMark(r.x.q, arrow(r.x))}</span>${r.x.real || r.x.c.flat ? '' : '<div class="muted">within chance</div>'}` : '–'}</td><td>${fmt.count(r.t[m].n)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No data for these filters.</p>';
-    $('n-grp').textContent = `Pull on overall is how far the group moves the result: its share of the total times its gap. Pulls add up to zero, so the largest show where fixing things would matter most. Beyond chance means at least 3 standard errors.${m === 'complaints' ? ' Complaints count against the group the complaint came from.' : ''}`;
+    $('n-grp').textContent = `Pull on overall is how far the group moves the result: its share of the total times its gap. Pulls add up to zero, so the largest show where fixing things would matter most. Beyond chance means too big to be everyday ups and downs; within chance means it could be.${m === 'complaints' ? ' Complaints count against the group the complaint came from.' : ''}`;
   }
   // ---------- What goes with the scores ----------
   const SV = () => (['csat', 'nps', 'ces'].includes(S.metric) ? S.metric : 'csat');
