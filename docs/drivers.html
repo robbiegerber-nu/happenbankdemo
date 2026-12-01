@@ -165,7 +165,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.12`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.13`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -427,7 +427,7 @@
   function renderMinis() {
     const ag = cur.ag, want = ['Queue', 'Reason group', 'Team', 'Persona', 'Segment', 'Channel', 'Age band'].filter((d) => d !== S.by && allowed(d) && !(ag && CUST.includes(d)) && !(d === 'Channel' && P().ch && P().ch.length < 2)).slice(0, 4), k = K();
     const chg = cur.hasCmp;   // with a comparison month, bars show the change since it (0 = that month's result); without one, the result itself
-    $('s-minis').textContent = chg ? `Change in ${lc(k.name)} since ${cmpName()}, with the ${fmt.month(cur.m)} result beside each name. Largest by contacts first, on one scale. Click a row to filter.${k.format === 'count' && Site.monthDays(cur.m) !== Site.monthDays(cur.c) ? ` ${fmt.month(cur.m)} has ${Site.monthDays(cur.m)} days and ${fmt.month(cur.c)} has ${Site.monthDays(cur.c)}, so part of each change is the length of the month.` : ''}` : `${k.name}, ${fmt.month(cur.m)}. Largest by contacts first, on one scale. Click a bar to filter.`;
+    $('s-minis').textContent = chg ? `Change in ${lc(k.name)} from ${cmpName()} to ${fmt.month(cur.m)}, with the ${fmt.month(cur.m)} result and the change at the right. Largest by contacts first, on one scale. Click a row to filter.${k.format === 'count' && Site.monthDays(cur.m) !== Site.monthDays(cur.c) ? ` ${fmt.month(cur.m)} has ${Site.monthDays(cur.m)} days and ${fmt.month(cur.c)} has ${Site.monthDays(cur.c)}, so part of each change is the length of the month.` : ''}` : `${k.name}, ${fmt.month(cur.m)}. Largest by contacts first, on one scale. Click a bar to filter.`;
     $('lg-minis').innerHTML = chg ? `<span><svg width="20" height="14" aria-hidden="true"><rect class="w-up" y="2" width="20" height="10" rx="2"/></svg>Rose since ${cmpName()}</span><span><svg width="20" height="14" aria-hidden="true"><rect class="w-down" y="2" width="20" height="10" rx="2"/></svg>Fell since ${cmpName()}</span><span><svg width="20" height="14" aria-hidden="true"><line class="tick0" x1="10" x2="10" y1="0" y2="14"/></svg>${cmpName()} result (no change)</span>` : '';
     const host = $('minis'); host.innerHTML = '';
     const boxes = want.map(() => { const b = document.createElement('div'); b.className = 'mini'; host.append(b); return b; });   // all placed first, so widths are final
@@ -437,10 +437,11 @@
       const rows = sets[w];
       const box = boxes[w]; box.innerHTML = `<h3>${esc(k.name)} by ${dim.toLowerCase()}</h3><div class="chart"></div>`;
       if (!rows.length) { box.lastChild.textContent = 'No data for these filters.'; return; }
-      const ch = box.lastChild, W = ch.clientWidth, rowH = 26, top = chg ? 18 : 0, axH = chg ? 20 : 0, H = top + rows.length * rowH + 4 + axH, lw = Math.min(W * .45, Math.max(...sets.flat().map((r) => r.key.length)) * 6.4 + 14), cw = chg ? 68 : 0, vw = chg ? 78 : 74, cut = Math.floor((lw - 10) / 6.2), x0 = lw + cw, x = (v) => x0 + (v - lo) / (hi - lo || 1) * (W - x0 - vw);
+      const ch = box.lastChild, W = ch.clientWidth, rowH = 26, top = chg ? 18 : 0, axH = chg ? 20 : 0, H = top + rows.length * rowH + 4 + axH, lw = Math.min(W * .45, Math.max(...sets.flat().map((r) => r.key.length)) * 6.4 + 14), cw = 0, vw = chg ? 146 : 74, rx = W - vw + 10, cx = W - vw + 80, cut = Math.floor((lw - 10) / 6.2), x0 = lw + cw, x = (v) => x0 + (v - lo) / (hi - lo || 1) * (W - x0 - vw);
       const s = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': chg ? `Change in ${k.name} since ${cmpName()}, by ${dim.toLowerCase()}` : `${k.name} by ${dim.toLowerCase()}` }, ch), sel = S.f[dim];
       if (chg) {   // column heads, then the zero line named for the month it stands for, and a change axis
-        text(s, lw + 4, 12, fmt.month(cur.m), 't m');
+        // left to right in time order: the earlier month on the zero line, then the latest result, then the change
+        text(s, rx, 12, fmt.month(cur.m), 't s'); text(s, cx, 12, 'Change', 't m');
         const g0 = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s), yb = top + rows.length * rowH + 2, zx = x(0);
         for (const t of ticks(lo, hi, 4, unit())) { if (Math.abs(t) < 1e-9 || Math.abs(x(t) - zx) < 40) continue; el('line', { x1: x(t), x2: x(t), y1: top, y2: yb }, g0); text(ax, x(t), yb + 15, C(t).replace(/\.00(?= )/, ''), '', 'middle'); }
         el('line', { class: 'tick0', x1: zx, x2: zx, y1: top - 2, y2: yb }, s);
@@ -452,9 +453,9 @@
         const ct = r.d == null ? null : unit() === 'count' ? { text: (r.d ? sign(r.d) : '') + fmt.count(Math.abs(Math.round(r.d))) } : fmt.change(r.v, r.w, unit());   // same unit as the bar
         text(g, lw - 8, yy + 17, nm, 't', 'end');
         if (chg) {
-          text(g, lw + 4, yy + 17, r.low ? 'low volume' : V(r.v), r.low ? 't m' : 't s');
+          text(g, rx, yy + 17, r.low ? 'low volume' : V(r.v), r.low ? 't m' : 't s');
           if (r.d != null) el('rect', { class: r.low ? 'bar low' : r.d >= 0 ? 'w-up' : 'w-down', x: Math.min(x(0), x(r.d)), y: yy + 6, width: Math.max(1.5, Math.abs(x(r.d) - x(0))), height: rowH - 12, rx: 2 }, g);
-          text(g, W - vw + 8, yy + 17, ct ? ct.text : 'no ' + cmpName(), r.low || !ct ? 't m' : 't s');
+          text(g, cx, yy + 17, ct ? ct.text : 'no ' + cmpName(), r.low || !ct ? 't m' : 't');
         } else {
           el('rect', { class: 'bar' + (r.low ? ' low' : ''), x: Math.min(x(0), x(r.v)), y: yy + 6, width: Math.max(1, Math.abs(x(r.v) - x(0))), height: rowH - 12, rx: 2 }, g);
           text(g, W - vw + 8, yy + 17, r.low ? 'n<' + k.minN : V(r.v), r.low ? 't m' : 't s');
