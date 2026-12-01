@@ -71,6 +71,7 @@
     .tile .v { font-size: 22px; }
     .name, .chip { min-height: 44px; }
   }
+  .seen-note { white-space: normal; font-size: 12px; line-height: 1.35; width: 150px; margin-left: auto; }
   .how { margin-top: 12px; font-size: 14px; } .how ul { margin: 10px 0 0; padding-left: 20px; max-width: 900px; } .how li { margin: 4px 0; }
   .sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; margin-top: 8px; } .sm > div { min-width: 0; } .sm svg { display: block; width: 100%; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
@@ -104,7 +105,8 @@
     <ul>
       <li>Agents are compared only with their own group (phone, chat or email). Handle time, resolution, transfers and satisfaction are compared with what the <b>same queues and contact reasons</b> took the whole group, so a harder mix of work doesn't count against anyone.</li>
       <li>A <b>gap</b> is the difference between an agent's result and the group's on the same kind of work. Small gaps come and go by luck, especially with few contacts, so a gap is called <b>clear</b> only when it's too big to be everyday ups and downs and there are enough contacts, surveys, days or evaluations to judge. Everything else reads "similar".</li>
-      <li>A coaching focus is <b>consistent</b> when the same clear gap was also there in the 3 months before. Agents in their first 90 days are shown as ramping up and never listed. Those 3 months must also fall after the agent's first 90 days.</li>
+      <li>A coaching focus is <b>consistent</b> when the same clear gap was also there in the 3 months before, taken together. Only consistent gaps are listed unless you tick "Include new this period".</li>
+      <li><b>New agents:</b> in their first 90 days, agents are shown as ramping up and never listed. Their ramp-up doesn't count as an earlier month, so a gap can be consistent only after about 6 months on the job. Until then, it shows only as new this period.</li>
       <li>Short handle time is never marked as good: it can mean rushed contacts. Occupancy isn't shown because agents don't control it.</li>
       <li>Agents and teams are listed by name, not ranked. Use this to start a conversation, not to judge performance on its own.</li>
       <li>Agents appear under their current team in every month. An agent's quality always covers 3 months, because about four contacts a month are evaluated.</li>
@@ -179,7 +181,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.8`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.9`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -328,7 +330,7 @@
     const inc = $('t-new').checked, rows = []; for (const x of cur.people) for (const m of METRICS) { const c = consistent(x, m); if (c || (inc && fresh(x, m))) rows.push({ x, m, c }); } cur.focus = rows;
     const nA = new Set(rows.map((r) => r.x.a.id)).size, all = cur.people.filter(eligible).length;
     $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a clear gap' : 'a consistent gap'} on at least one measure · by name`;
-    $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Seen</th><th scope="col">What's behind it</th><th scope="col">Coaching</th></tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${c ? 'Consistent' : 'New this period'}</td><td>${esc(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
+    $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Seen</th><th scope="col">What's behind it</th><th scope="col">Coaching</th></tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${c ? 'Consistent' : seasoned(x, m) ? 'New this period' : 'New this period<div class="muted seen-note">Too new to compare with the 3 months before</div>'}</td><td>${esc(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
     const rp = cur.people.filter((x) => x.ramp && !x.left).length;
     $('n-focus').textContent = `Group is what the same queues and reasons took the group${'; for adherence and quality, the whole group'}. Coaching is the coaching time taken in the period.${rp ? ` ${rp} ${rp === 1 ? 'agent is' : 'agents are'} ramping up and not listed.` : ''}`;
   }
@@ -405,7 +407,7 @@
   const about = (w) => `Agent and team coaching · ${GROUPS[S.ch]} agents · ${w} · ${W.ms[0]} to ${S.end} · filters: ${[...(S.site ? ['site=' + S.site] : []), ...S.team.map((x) => 'team=' + tName(x)), ...(S.ten ? ['tenure=' + S.ten] : [])].join('; ') || 'none'} · data through ${IDX.data_through}`;
   const csv = (n, w, h, r) => Site.downloadCsv(`coaching_${n}_${lc()}`, IDX.data_through, about(w), h, r), who = (x) => [x.a.name, x.a.no, tName(x.a.t)];
   const trio = (m, p) => [C.value(m, p), C.expected(m, p), C.n(m, p)], H3 = METRICS.flatMap((m) => [m, m + '_group', m + '_n']);
-  $('csv-focus').addEventListener('click', () => csv('focus', 'coaching focus', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n', 'seen', 'behind_it', 'coaching_hours'], cur.focus.map(({ x, m, c }) => [...who(x), m, ...trio(m, x.part(m)), c ? 'consistent' : 'new', behind(m, x), coa(x)])));
+  $('csv-focus').addEventListener('click', () => csv('focus', 'coaching focus', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n', 'seen', 'behind_it', 'coaching_hours'], cur.focus.map(({ x, m, c }) => [...who(x), m, ...trio(m, x.part(m)), c ? 'consistent' : seasoned(x, m) ? 'new' : 'new, too new to compare', behind(m, x), coa(x)])));
   $('csv-str').addEventListener('click', () => csv('strengths', 'strong practice', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n'], cur.strong.map(({ x, m }) => [...who(x), m, ...trio(m, x.part(m))])));
   $('csv-team').addEventListener('click', () => csv('teams', 'teams', ['team', 'site', 'supervisor', ...H3], cur.teams.map(({ t, p }) => [t.name, t.site, t.sup, ...METRICS.flatMap((m) => trio(m, p))])));
   $('csv-all').addEventListener('click', () => csv('agents', 'all agents', ['agent', 'employee_number', 'team', 'tenure_days', 'days_worked', 'contacts', ...H3, ...METRICS.map((m) => m + '_reading')], cur.people.map((x) => [...who(x), days(x.a), x.p.n, x.p.ans, ...METRICS.flatMap((m) => trio(m, x.part(m))), ...METRICS.map((m) => x.s[m])])));
