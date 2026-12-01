@@ -103,8 +103,8 @@
   <details class="how"><summary>How to read this page</summary>
     <ul>
       <li>Agents are compared only with their own group (phone, chat or email). Handle time, resolution, transfers and satisfaction are compared with what the <b>same queues and contact reasons</b> took the whole group, so a harder mix of work doesn't count against anyone.</li>
-      <li>A gap is marked only when it is well beyond chance (3 standard errors) and there are enough contacts, surveys, days or evaluations. Everything else reads "similar".</li>
-      <li>A coaching focus is <b>consistent</b> when the same gap was also there in the 3 months before. Agents in their first 90 days are shown as ramping up and never listed. Those 3 months must also fall after the agent's first 90 days.</li>
+      <li>A <b>gap</b> is the difference between an agent's result and the group's on the same kind of work. Small gaps come and go by luck, especially with few contacts, so a gap is called <b>clear</b> only when it's too big to be everyday ups and downs and there are enough contacts, surveys, days or evaluations to judge. Everything else reads "similar".</li>
+      <li>A coaching focus is <b>consistent</b> when the same clear gap was also there in the 3 months before. Agents in their first 90 days are shown as ramping up and never listed. Those 3 months must also fall after the agent's first 90 days.</li>
       <li>Short handle time is never marked as good: it can mean rushed contacts. Occupancy isn't shown because agents don't control it.</li>
       <li>Agents and teams are listed by name, not ranked. Use this to start a conversation, not to judge performance on its own.</li>
       <li>Agents appear under their current team in every month. An agent's quality always covers 3 months, because about four contacts a month are evaluated.</li>
@@ -133,7 +133,7 @@
       <div class="chart" id="c-scat"></div><div class="tbl" id="tbl-scat" tabindex="0" role="region" aria-label="Handle time and resolution gaps" hidden></div>
     </section>
     <section class="card" aria-labelledby="t-str">
-      <div class="head"><div><h2 id="t-str"></h2><div class="sub">More favorable than the group, beyond chance, in this period and in the 3 months before. Good people to learn from.</div></div><div class="tools"><button class="btn" id="csv-str" type="button">Download CSV</button></div></div>
+      <div class="head"><div><h2 id="t-str"></h2><div class="sub">Clearly more favorable than the group in this period and in the 3 months before. Good people to learn from.</div></div><div class="tools"><button class="btn" id="csv-str" type="button">Download CSV</button></div></div>
       <div class="tbl" id="tbl-str"></div>
     </section>
     <section class="card" aria-labelledby="t-team">
@@ -179,7 +179,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.7`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.8`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -275,7 +275,7 @@
     el('path', { class: 'dot ' + (x.ramp ? 'ramp' : s) + (S.agent === x.a.id ? ' on' : ''), d: shape(x.ramp ? '' : s, px, py, 4.5) }, svg);
     return el('circle', { class: 'hit', cx: px, cy: py, r: 8, tabindex: -1, 'data-k': `${cls}|${x.a.id}`, role: 'button', 'aria-pressed': S.agent === x.a.id }, svg);
   }
-  const LEG = () => leg([['<path class="dot similar" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Similar to the group'], [`<path class="dot worse" d="${shape('worse', 10, 7, 4.5)}"/>`, 'Gap to look at'], [`<path class="dot better" d="${shape('better', 10, 7, 4.5)}"/>`, 'More favorable'], ['<path class="dot few" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Low volume'], ['<path class="dot ramp" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Ramping up']]);
+  const LEG = () => leg([['<path class="dot similar" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Similar to the group'], [`<path class="dot worse" d="${shape('worse', 10, 7, 4.5)}"/>`, 'Clear gap to look at'], [`<path class="dot better" d="${shape('better', 10, 7, 4.5)}"/>`, 'Clearly more favorable'], ['<path class="dot few" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Low volume'], ['<path class="dot ramp" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Ramping up']]);
 
   // ---------- One agent ----------
   async function renderAgent() {
@@ -327,8 +327,8 @@
   function renderFocus() {
     const inc = $('t-new').checked, rows = []; for (const x of cur.people) for (const m of METRICS) { const c = consistent(x, m); if (c || (inc && fresh(x, m))) rows.push({ x, m, c }); } cur.focus = rows;
     const nA = new Set(rows.map((r) => r.x.a.id)).size, all = cur.people.filter(eligible).length;
-    $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a gap' : 'a consistent gap'} on at least one measure · by name`;
-    $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Seen</th><th scope="col">What's behind it</th><th scope="col">Coaching</th></tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${c ? 'Consistent' : 'New this period'}</td><td>${esc(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? '' : 'consistent '}gaps beyond chance for these filters.`}</p>`;
+    $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a clear gap' : 'a consistent gap'} on at least one measure · by name`;
+    $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Seen</th><th scope="col">What's behind it</th><th scope="col">Coaching</th></tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${c ? 'Consistent' : 'New this period'}</td><td>${esc(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
     const rp = cur.people.filter((x) => x.ramp && !x.left).length;
     $('n-focus').textContent = `Group is what the same queues and reasons took the group${'; for adherence and quality, the whole group'}. Coaching is the coaching time taken in the period.${rp ? ` ${rp} ${rp === 1 ? 'agent is' : 'agents are'} ramping up and not listed.` : ''}`;
   }
@@ -357,7 +357,7 @@
   // ---------- Handle time against resolution ----------
   function renderScatter() {
     const host = $('c-scat'), pts = cur.people.filter((x) => !few('aht', x.p) && !few('fcr', x.p)).map((x) => ({ x, dx: gap('aht', x.p), dy: gap('fcr', x.p) }));
-    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each agent's gap to the group for the same contacts, ${nameM(W.ms)} · diamonds have a gap beyond chance on either measure`;
+    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each agent's gap to the group for the same contacts, ${nameM(W.ms)} · diamonds have a clear gap on either measure`;
     tblSwap('scat', ['c-scat']);
     if (tbl.scat) { $('tbl-scat').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">AHT gap</th><th scope="col">FCR gap</th><th scope="col">Contacts</th></tr></thead><tbody>${pts.map((q) => `<tr><td>${agentBtn(q.x, 'sc')}</td><td>${esc(tName(q.x.a.t))}</td><td>${GT('aht', q.x.p)}</td><td>${GT('fcr', q.x.p)}</td><td>${fmt.count(q.x.p.ans)}</td></tr>`).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; if (!pts.length) { host.textContent = 'No agent has enough contacts for these filters.'; return; }
