@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.14">
-<script src="assets/site.js?v=4.1"></script>
+<script src="assets/site.js?v=4.2"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -46,6 +46,7 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--text-muted); font-weight: 600; background: var(--surface-warm); position: sticky; top: 0; z-index: 1; }
   td.low { color: var(--text-muted); }
+  :is(#tbl-focus, #tbl-str, #tbl-all, #tbl-strip, #tbl-scat) tbody tr { cursor: pointer; } :is(#tbl-focus, #tbl-str, #tbl-all, #tbl-strip, #tbl-scat) tbody tr:hover td { background: color-mix(in srgb, var(--brand-blue) 6%, transparent); }
   tr.sel td { box-shadow: inset 0 2px 0 var(--brand-blue), inset 0 -2px 0 var(--brand-blue); }
   tr.faded td, tr.faded .name { color: var(--text-muted); font-weight: 400; }
   .name { border: 0; background: none; padding: 4px 0; min-height: 28px; cursor: pointer; color: var(--text-primary); font-weight: 600; text-align: left; }
@@ -135,7 +136,7 @@
       <div class="chart" id="c-scat"></div><div class="tbl" id="tbl-scat" tabindex="0" role="region" aria-label="Handle time and resolution gaps" hidden></div>
     </section>
     <section class="card" aria-labelledby="t-str">
-      <div class="head"><div><h2 id="t-str"></h2><div class="sub">Clearly more favorable than the group in this period and in the 3 months before. Good people to learn from.</div></div><div class="tools"><button class="btn" id="csv-str" type="button">Download CSV</button></div></div>
+      <div class="head"><div><h2 id="t-str"></h2><div class="sub">Clearly more favorable than the group in this period and in the 3 months before. Good people to learn from. Click an agent to see their detail.</div></div><div class="tools"><button class="btn" id="csv-str" type="button">Download CSV</button></div></div>
       <div class="tbl" id="tbl-str"></div>
     </section>
     <section class="card" aria-labelledby="t-team">
@@ -143,7 +144,7 @@
       <div class="tbl" id="tbl-team"></div>
     </section>
     <section class="card" aria-labelledby="t-all">
-      <div class="head"><div><h2 id="t-all"></h2><div class="sub">By name. Click a name for that agent's trend and detail.</div></div><div class="tools"><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
+      <div class="head"><div><h2 id="t-all"></h2><div class="sub">By name. Click an agent to see their trend and detail.</div></div><div class="tools"><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
       <div class="tbl" id="tbl-all"></div>
     </section>
   </div>
@@ -181,7 +182,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.9`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.10`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -229,7 +230,9 @@
     for (const [id, key] of [['f-per', 'per'], ['f-end', 'end'], ['f-ch', 'ch'], ['f-ten', 'ten']]) $(id).value = S[key];
     $('f-site').innerHTML = `<option value="">All</option>` + [...new Set(teams().map((t) => t.site))].sort().map((s) => `<option${S.site === s ? ' selected' : ''}>${esc(s)}</option>`).join('');
     $('f-team').innerHTML = `<option value="">All</option>` + (S.team.length > 1 ? `<option value="*" selected>${S.team.length} selected</option>` : '') + teams().filter((t) => !S.site || t.site === S.site).map((t) => `<option value="${t.id}"${S.team.length === 1 && S.team[0] === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
-    const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...(S.ten ? [['ten', S.ten, 'Tenure: ' + (S.ten === 'new' ? 'under 90 days' : '90 days or more')]] : []), ...(S.agent ? [['agent', S.agent, 'Agent: ' + AG.get(S.agent).name]] : [])];
+    const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...(S.ten ? [['ten', S.ten, 'Tenure: ' + (S.ten === 'new' ? 'under 90 days' : '90 days or more')]] : [])];
+    const pa = S.agent && AG.get(S.agent);
+    Site.pickChip(pa ? { label: `Agent picked: ${pa.name}`, hint: 'Click × to close their detail', aria: `Agent picked: ${pa.name}. Their detail is open below the tiles. Remove to close it`, clear: () => { S.agent = null; update(); } } : null, 'agent');
     $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['per', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${GROUPS[S.ch]} agents · ${nameM(W.ms)} · ${cur.people.length} agents · ${W.prev ? Site.period.compare(W.prev.length === 1 ? '30' : '90', Date.parse(W.prev[0] + '-01T00:00:00Z'), Date.parse(lastDay(W.prev[W.prev.length - 1]) + 'T00:00:00Z')) : 'no full earlier period to compare'}`;
@@ -329,7 +332,7 @@
   function renderFocus() {
     const inc = $('t-new').checked, rows = []; for (const x of cur.people) for (const m of METRICS) { const c = consistent(x, m); if (c || (inc && fresh(x, m))) rows.push({ x, m, c }); } cur.focus = rows;
     const nA = new Set(rows.map((r) => r.x.a.id)).size, all = cur.people.filter(eligible).length;
-    $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a clear gap' : 'a consistent gap'} on at least one measure · by name`;
+    $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a clear gap' : 'a consistent gap'} on at least one measure · by name · click an agent to see their detail`;
     $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Seen</th><th scope="col">What's behind it</th><th scope="col">Coaching</th></tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${c ? 'Consistent' : seasoned(x, m) ? 'New this period' : 'New this period<div class="muted seen-note">Too new to compare with the 3 months before</div>'}</td><td>${esc(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
     const rp = cur.people.filter((x) => x.ramp && !x.left).length;
     $('n-focus').textContent = `Group is what the same queues and reasons took the group${'; for adherence and quality, the whole group'}. Coaching is the coaching time taken in the period.${rp ? ` ${rp} ${rp === 1 ? 'agent is' : 'agents are'} ramping up and not listed.` : ''}`;
@@ -337,7 +340,7 @@
   // ---------- Spread by team ----------
   function renderStrip() {
     const m = S.metric, k = kpi(m), host = $('c-strip'), pts = cur.people.map((x) => ({ x, d: gap(m, x.part(m)) })).filter((q) => q.d != null), tm = teams().filter((t) => pts.some((q) => q.x.a.t === t.id));
-    $('t-strip').textContent = `${k.name}, each agent's gap to the group, by team`; $('s-strip').textContent = `${k.short}, ${m === 'quality' ? nameM(W.q) : nameM(W.ms)} · 0 is ${m === 'adherence' || m === 'quality' ? 'the group average' : 'what the same contacts took the group'} · ${k.better === 'higher' ? 'right is higher' : m === 'aht' ? 'right is longer' : 'right is more transfers'}`;
+    $('t-strip').textContent = `${k.name}, each agent's gap to the group, by team`; $('s-strip').textContent = `${k.short}, ${m === 'quality' ? nameM(W.q) : nameM(W.ms)} · 0 is ${m === 'adherence' || m === 'quality' ? 'the group average' : 'what the same contacts took the group'} · ${k.better === 'higher' ? 'right is higher' : m === 'aht' ? 'right is longer' : 'right is more transfers'} · click a dot to see that agent's detail`;
     tblSwap('strip', ['c-strip', 'lg-strip']);
     if (tbl.strip) { $('tbl-strip').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">${esc(k.short)}</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Reading</th><th scope="col">n</th></tr></thead><tbody>${pts.map(({ x }) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'st')}</td><td>${esc(tName(x.a.t))}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td>${GT(m, p)}</td><td>${x.ramp ? 'ramping up' : mark(m, x.s[m])}</td><td>${fmt.count(C.n(m, p))}</td></tr>`; }).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; $('lg-strip').innerHTML = ''; if (!pts.length) { host.textContent = 'No data for these filters.'; return; }
@@ -359,7 +362,7 @@
   // ---------- Handle time against resolution ----------
   function renderScatter() {
     const host = $('c-scat'), pts = cur.people.filter((x) => !few('aht', x.p) && !few('fcr', x.p)).map((x) => ({ x, dx: gap('aht', x.p), dy: gap('fcr', x.p) }));
-    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each agent's gap to the group for the same contacts, ${nameM(W.ms)} · diamonds have a clear gap on either measure`;
+    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each agent's gap to the group for the same contacts, ${nameM(W.ms)} · diamonds have a clear gap on either measure · click a dot to see that agent's detail`;
     tblSwap('scat', ['c-scat']);
     if (tbl.scat) { $('tbl-scat').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">AHT gap</th><th scope="col">FCR gap</th><th scope="col">Contacts</th></tr></thead><tbody>${pts.map((q) => `<tr><td>${agentBtn(q.x, 'sc')}</td><td>${esc(tName(q.x.a.t))}</td><td>${GT('aht', q.x.p)}</td><td>${GT('fcr', q.x.p)}</td><td>${fmt.count(q.x.p.ans)}</td></tr>`).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; if (!pts.length) { host.textContent = 'No agent has enough contacts for these filters.'; return; }
@@ -397,7 +400,7 @@
   $('f-team').addEventListener('change', (e) => { if (e.target.value !== '*') { S.team = e.target.value ? [+e.target.value] : []; go(); } });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'team') S.team = S.team.filter((x) => x !== +b.dataset.v); else S[k] = k === 'agent' ? null : ''; go(); });
   $('tbl-team').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; const v = +b.dataset.id, a = S.team, plus = e.ctrlKey || e.metaKey; S.team = a.includes(v) ? (plus ? a.filter((x) => x !== v) : a.length > 1 ? [v] : []) : plus ? [...a, v] : [v]; go(); });
-  for (const id of ['tbl-focus', 'tbl-str', 'tbl-all', 'tbl-strip', 'tbl-scat']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) { if (S.agent === +b.dataset.g) S.agent = null; pick(+b.dataset.g); } });
+  for (const id of ['tbl-focus', 'tbl-str', 'tbl-all', 'tbl-strip', 'tbl-scat']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-g]') || e.target.closest('tbody tr')?.querySelector('[data-g]'); if (b) { if (S.agent === +b.dataset.g) S.agent = null; pick(+b.dataset.g); } });
   $('x-agent').addEventListener('click', () => { S.agent = null; update(); document.querySelector('#tiles button').focus({ preventScroll: true }); });
   $('t-new').addEventListener('change', renderFocus); $('f-find').addEventListener('input', renderAll);
   $('tb-agent').addEventListener('click', () => { tbl.agent = !tbl.agent; renderAgent(); }); $('tb-strip').addEventListener('click', () => { tbl.strip = !tbl.strip; renderStrip(); }); $('tb-scat').addEventListener('click', () => { tbl.scat = !tbl.scat; renderScatter(); });

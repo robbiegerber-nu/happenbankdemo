@@ -476,7 +476,7 @@
       b.addEventListener('click', () => { if (b.clear) b.clear(); });
     }
     b.hidden = h.hidden = !pick; if (!pick) return;
-    b.textContent = pick.label + ' ×'; b.setAttribute('aria-label', `${pick.label}. The whole page shows it. Remove: ${pick.hint.replace(/^Click × to /, '')}`); h.textContent = pick.hint; b.clear = pick.clear;
+    b.textContent = pick.label + ' ×'; b.setAttribute('aria-label', pick.aria || `${pick.label}. The whole page shows it. Remove: ${pick.hint.replace(/^Click × to /, '')}`); h.textContent = pick.hint; b.clear = pick.clear;
   }
   // ---------- Low volume (Style Guide) ----------
   // A value below its KPI's minimum sample is shown in gray with "(low volume)"; hover or keyboard focus gives the count.
