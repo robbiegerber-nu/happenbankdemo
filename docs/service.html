@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.14">
-<script src="assets/site.js?v=4.2"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.15">
+<script src="assets/site.js?v=4.3"></script>
 <script src="assets/service.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -120,8 +120,8 @@
       <div class="tbl" id="tbl-prof" tabindex="0" role="region" aria-label="Values by interval" hidden></div>
     </section>
     <section class="card" aria-labelledby="t-q">
-      <div class="head"><div><h2 id="t-q"></h2><div class="sub">Each queue against its own threshold. Click a name to filter; Ctrl + click adds.</div></div><div class="tools"><button class="btn" id="csv-q" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-q"></div><p class="note" id="n-q"></p>
+      <div class="head"><div><h2 id="t-q"></h2><div class="sub">Each queue against its own threshold. Click a queue to filter the whole page; Ctrl + click adds.</div></div><div class="tools"><button class="btn" id="csv-q" type="button">Download CSV</button></div></div>
+      <div class="tbl pickrows" id="tbl-q"></div><p class="note" id="n-q"></p>
     </section>
   </div>
 </main>
@@ -170,7 +170,7 @@
     if (p.get('iv') && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero'; if (p.get('avg') === 'week') S.avg = 'week';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.14`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.15`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The service data could not be loaded. ' + e.message; }
@@ -235,7 +235,8 @@
     $('f-dow').innerHTML = `<option value="">All</option>` + (S.dow.length > 1 ? `<option value="*" selected>${S.dow.length} selected</option>` : '') + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...S.q.map((x) => ['q', x, 'Queue: ' + qName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
     Site.pickChip(S.day ? { label: `Day picked: ${pickedName()}`, hint: `Click × to see all of ${periodName()} again`, clear: () => { S.day = null; go(); } } : null);
-    $('chips').innerHTML = c.filter(([k]) => k !== 'day').map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${v}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
+    Site.pickChip(S.q.length ? { label: Site.pickLabel('Queue', 'queues', S.q.map((x) => qName(x).replace(/^[^-]+ - /, ''))), hint: `Click × to see all ${$('f-channel').selectedOptions[0].textContent.toLowerCase()} queues again`, clear: () => { S.q = []; go(); } } : null, 'queue');
+    $('chips').innerHTML = c.filter(([k]) => k !== 'day' && k !== 'q').map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${v}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length;
     $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${chan().name} · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? P.compare(S.days, W.s0, W.e0) : 'no full earlier period to compare'}`;
@@ -488,7 +489,7 @@
   $('f-queue').addEventListener('change', (e) => { if (e.target.value !== '*') { S.q = e.target.value ? [+e.target.value] : []; go(); } });
   $('f-dow').addEventListener('change', (e) => { if (e.target.value !== '*') { S.dow = e.target.value ? [+e.target.value] : []; go(); } });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'q' || k === 'dow') S[k] = S[k].filter((x) => x !== +b.dataset.v); else S[k] = null; go(); });
-  $('tbl-q').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) toggle('q', +b.dataset.id, e.ctrlKey || e.metaKey); });
+  $('tbl-q').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-id]'); if (b) toggle('q', +b.dataset.id, e.ctrlKey || e.metaKey); });
   $('tbl-worst').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const c = cur.worst[+b.dataset.i], same = S.iv === c.i && S.dow.length === 1 && S.dow[0] === c.dow; S.iv = same ? null : c.i; S.dow = same ? [] : [c.dow]; go(); } });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; writeUrl(); if (cur.cells) worst(cur.cells); });
   $('f-reset').addEventListener('click', () => { Object.assign(S, DEF, { q: [], dow: [] }); carried(null); wkCarry(null); events = $('t-events').checked = true; go(); });

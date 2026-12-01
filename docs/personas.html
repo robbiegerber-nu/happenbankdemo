@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.14">
-<script src="assets/site.js?v=4.2"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.15">
+<script src="assets/site.js?v=4.3"></script>
 <script src="assets/personas.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -106,7 +106,7 @@
     <p class="note">Identified customers only. Digital enrollment and persona are today's, in every quarter. Closed customer relationships aren't recorded, so the number of customers can only grow.</p>
     <section class="card" aria-labelledby="t-grp">
       <div class="head"><div><h2 id="t-grp"></h2><div class="sub" id="s-grp"></div></div><div class="tools"><label class="filter"><span>By</span><select id="f-dim"><option value="p">Persona</option><option value="s">Segment</option><option value="a">Age band</option><option value="d">Digital enrollment</option></select></label><label class="filter sortby"><span>Sort by</span><select id="f-sg"></select></label><button class="btn" id="csv-grp" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-grp"></div><p class="note" id="n-grp"></p>
+      <div class="tbl pickrows" id="tbl-grp"></div><p class="note" id="n-grp"></p>
     </section>
     <section class="card" aria-labelledby="t-tr">
       <div class="head"><div><h2 id="t-tr"></h2><div class="sub" id="s-tr"></div></div><div class="tools"><button class="btn" id="csv-tr" type="button">Download CSV</button><button class="btn" id="tb-tr" type="button">View as table</button></div></div>
@@ -145,7 +145,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.5`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.6`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
@@ -174,7 +174,9 @@
   function controls() {
     for (const k of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) $('f-' + k).value = S[k];
     cur.chips = ['p', 's', 'a', 'd'].filter((k) => S[k] !== '').map((k) => [k, k === 'd' ? `Digital: ${DIM.d.label(S.d).toLowerCase()}` : `${DIM[k].name}: ${DIM[k].label(S[k])}`]);
-    $('chips').innerHTML = cur.chips.map(([k, t]) => `<button type="button" class="chip" data-q="${k}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
+    const PL = { p: 'personas', s: 'segments', a: 'age bands', d: 'customers' };
+    for (const k of ['p', 's', 'a', 'd']) Site.pickChip(S[k] !== '' ? { label: k === 'd' ? `Digital enrollment picked: ${DIM.d.label(S.d)}` : Site.pickLabel(DIM[k].name, PL[k], [DIM[k].label(S[k])]), hint: `Click × to see all ${PL[k]} again`, clear: () => { S[k] = ''; go(); } } : null, 'f-' + k);
+    $('chips').innerHTML = '';
     const n = cur.chips.length + ['q', 'cmp'].filter((k) => S[k] !== DEF[k]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${qName(S.q)} (${fmt.monthShort(S.q)}–${fmt.monthShort(shift(S.q, 2))}) · ${NOW.all.cust ? fmt.count(NOW.all.cust) + ' customers' : 'no customers match these filters'} · ${WAS ? `compared with ${qName(WAS.q)}` : `no ${cmpName()} to compare`}`;
     const pr = S.p && IDX.personas.find((x) => x.id === +S.p); $('about').hidden = !pr; $('about').textContent = pr ? `${pr.name}: ${pr.about} Preferred channel: ${pr.channel.toLowerCase()}. Digital comfort: ${pr.digital} of 5. Price sensitivity: ${pr.price.toLowerCase()}. Typical ages: ${pr.ages.replace('-', '–')}. This is how the persona is defined, not a measured result.` : '';
@@ -193,7 +195,7 @@
   const groups = () => [...NOW.dim].sort((a, b) => a[0] - b[0]), poolOf = (map) => { const all = {}; for (const t of map.values()) P.add(all, t); return all; };
   function renderGroups() {
     const D = DIM[S.dim], all = poolOf(NOW.dim), m = S.metric; cur.pool = all;
-    $('t-grp').textContent = `Each group against the rest, by ${D.name.toLowerCase()}`; $('s-grp').textContent = `${qName(S.q)} · the second line is the difference from all customers shown · ◆ less favorable and ▲ more favorable than the rest, beyond chance · click a name to filter`; const sub = $('s-grp').textContent;
+    $('t-grp').textContent = `Each group against the rest, by ${D.name.toLowerCase()}`; $('s-grp').textContent = `${qName(S.q)} · the second line is the difference from all customers shown · ◆ less favorable and ▲ more favorable than the rest, beyond chance · click a row to filter the whole page`; const sub = $('s-grp').textContent;
     const cell = (k, t) => { const lo = low(k, t), v = P.value(k, t), rest = P.minus(all, t), real = !lo && P.beyond(k, t, rest), ch = fmt.change(v, P.value(k, all), F(k)), q = real ? changeQuality(K[k], v, P.value(k, all), ch) : 'neutral'; return `<td class="${lo ? 'low' : ''}${k === m ? ' on' : ''}">${q === 'worse' ? '<span class="w" aria-hidden="true">◆ </span>' : q === 'better' ? '<span class="b" aria-hidden="true">▲ </span>' : ''}${V(k, v)}<div class="${q === 'worse' ? 'w' : 'muted'}">${lo ? Site.lowVol('low volume', Site.lowNote(P.n(k, t), K[k].minN), true) : dt(k, v, P.value(k, all))}${q === 'worse' || q === 'better' ? `<span class="sr-only"> ${q === 'worse' ? 'less' : 'more'} favorable than the rest</span>` : ''}</div></td>`; };
     const byAll = totals(NOW.datas, (c, ch, r) => `${ch}|${r}`, S.dim), byG = new Map();
     for (const [k, t] of totals(NOW.datas, (c, ch, r) => `${c[S.dim]}~${ch}|${r}`, S.dim)) { const [g, rest] = k.split('~'); (byG.get(+g) || (byG.set(+g, new Map()), byG.get(+g))).set(rest, t); }
@@ -267,7 +269,7 @@
   // ---------- Events ----------
   for (const k of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) $('f-' + k).addEventListener('change', (e) => { S[k] = e.target.value; go(); });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) { S[b.dataset.q] = ''; go(); } });
-  $('tbl-grp').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { S[S.dim] = S[S.dim] === b.dataset.v ? '' : b.dataset.v; go(); } });
+  $('tbl-grp').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-v]'); if (b) { S[S.dim] = S[S.dim] === b.dataset.v ? '' : b.dataset.v; go(); } });
   for (const [k, draw] of [['sg', () => renderGroups()], ['sr', () => renderReasons()]]) $('f-' + k).addEventListener('change', (e) => { S[k] = e.target.selectedIndex ? e.target.value : ''; writeUrl(); draw(); });
   $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); tbl.tr = tbl.ch = false; go(); }); $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
   $('phone-f').addEventListener('click', (e) => { const o = $('ctls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); });

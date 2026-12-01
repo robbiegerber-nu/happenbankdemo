@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.14">
-<script src="assets/site.js?v=4.2"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.15">
+<script src="assets/site.js?v=4.3"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -46,7 +46,6 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--text-muted); font-weight: 600; background: var(--surface-warm); position: sticky; top: 0; z-index: 1; }
   td.low { color: var(--text-muted); }
-  :is(#tbl-focus, #tbl-str, #tbl-all, #tbl-strip, #tbl-scat) tbody tr { cursor: pointer; } :is(#tbl-focus, #tbl-str, #tbl-all, #tbl-strip, #tbl-scat) tbody tr:hover td { background: color-mix(in srgb, var(--brand-blue) 6%, transparent); }
   tr.sel td { box-shadow: inset 0 2px 0 var(--brand-blue), inset 0 -2px 0 var(--brand-blue); }
   tr.faded td, tr.faded .name { color: var(--text-muted); font-weight: 400; }
   .name { border: 0; background: none; padding: 4px 0; min-height: 28px; cursor: pointer; color: var(--text-primary); font-weight: 600; text-align: left; }
@@ -125,27 +124,27 @@
     </section>
     <section class="card" aria-labelledby="t-focus">
       <div class="head"><div><h2 id="t-focus"></h2><div class="sub" id="s-focus"></div></div><div class="tools"><label class="toggle"><input type="checkbox" id="t-new"> Include new this period</label><button class="btn" id="csv-focus" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-focus"></div><p class="note" id="n-focus"></p>
+      <div class="tbl pickrows" id="tbl-focus"></div><p class="note" id="n-focus"></p>
     </section>
     <section class="card" aria-labelledby="t-strip">
       <div class="head"><div><h2 id="t-strip"></h2><div class="sub" id="s-strip"></div></div><div class="tools"><button class="btn" id="tb-strip" type="button">View as table</button></div></div>
-      <div class="chart" id="c-strip"></div><div class="legend" id="lg-strip"></div><div class="tbl" id="tbl-strip" tabindex="0" role="region" aria-label="Agents by team" hidden></div>
+      <div class="chart" id="c-strip"></div><div class="legend" id="lg-strip"></div><div class="tbl pickrows" id="tbl-strip" tabindex="0" role="region" aria-label="Agents by team" hidden></div>
     </section>
     <section class="card" aria-labelledby="t-scat">
       <div class="head"><div><h2 id="t-scat"></h2><div class="sub" id="s-scat"></div></div><div class="tools"><button class="btn" id="tb-scat" type="button">View as table</button></div></div>
-      <div class="chart" id="c-scat"></div><div class="tbl" id="tbl-scat" tabindex="0" role="region" aria-label="Handle time and resolution gaps" hidden></div>
+      <div class="chart" id="c-scat"></div><div class="tbl pickrows" id="tbl-scat" tabindex="0" role="region" aria-label="Handle time and resolution gaps" hidden></div>
     </section>
     <section class="card" aria-labelledby="t-str">
       <div class="head"><div><h2 id="t-str"></h2><div class="sub">Clearly more favorable than the group in this period and in the 3 months before. Good people to learn from. Click an agent to see their detail.</div></div><div class="tools"><button class="btn" id="csv-str" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-str"></div>
+      <div class="tbl pickrows" id="tbl-str"></div>
     </section>
     <section class="card" aria-labelledby="t-team">
-      <div class="head"><div><h2 id="t-team"></h2><div class="sub">By name. The second line is the difference from what the same contacts took the group. Click a name to filter; Ctrl + click adds.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-team"></div>
+      <div class="head"><div><h2 id="t-team"></h2><div class="sub">By name. The second line is the difference from what the same contacts took the group. Click a team to filter the whole page; Ctrl + click adds.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
+      <div class="tbl pickrows" id="tbl-team"></div>
     </section>
     <section class="card" aria-labelledby="t-all">
       <div class="head"><div><h2 id="t-all"></h2><div class="sub">By name. Click an agent to see their trend and detail.</div></div><div class="tools"><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-all"></div>
+      <div class="tbl pickrows" id="tbl-all"></div>
     </section>
   </div>
 </main>
@@ -182,7 +181,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.12`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.13`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -230,11 +229,13 @@
     for (const [id, key] of [['f-per', 'per'], ['f-end', 'end'], ['f-ch', 'ch'], ['f-ten', 'ten']]) $(id).value = S[key];
     $('f-site').innerHTML = `<option value="">All</option>` + [...new Set(teams().map((t) => t.site))].sort().map((s) => `<option${S.site === s ? ' selected' : ''}>${esc(s)}</option>`).join('');
     $('f-team').innerHTML = `<option value="">All</option>` + (S.team.length > 1 ? `<option value="*" selected>${S.team.length} selected</option>` : '') + teams().filter((t) => !S.site || t.site === S.site).map((t) => `<option value="${t.id}"${S.team.length === 1 && S.team[0] === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
-    const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...(S.ten ? [['ten', S.ten, 'Tenure: ' + (S.ten === 'new' ? 'under 90 days' : '90 days or more')]] : [])];
+    const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...(S.ten ? [['ten', S.ten, 'Tenure: ' + (S.ten === 'new' ? 'under 90 days' : '90 days or more')]] : [])];
+    const tShort = (id) => tName(id).replace(/^[^-]+ - /, '');   // "Team Harbor", without the channel
+    Site.pickChip(S.team.length ? { label: Site.pickLabel('Team', 'teams', S.team.map(tShort)), hint: `Click × to see all ${GROUPS[S.ch].toLowerCase()} teams again`, clear: () => { S.team = []; go(); } } : null, 'team');
     const pa = S.agent && AG.get(S.agent);
     Site.pickChip(pa ? { label: `Agent picked: ${pa.name}`, hint: 'Click × to close their detail', aria: `Agent picked: ${pa.name}. Their detail is open below the tiles. Remove to close it`, clear: () => { S.agent = null; update(); } } : null, 'agent');
     $('chips').innerHTML = c.map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
-    const n = c.length + ['per', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
+    const n = c.length + S.team.length + ['per', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${GROUPS[S.ch]} agents · ${nameM(W.ms)} · ${cur.people.length} agents · ${W.prev ? Site.period.compare(W.prev.length === 1 ? '30' : '90', Date.parse(W.prev[0] + '-01T00:00:00Z'), Date.parse(lastDay(W.prev[W.prev.length - 1]) + 'T00:00:00Z')) : 'no full earlier period to compare'}`;
   }
   function writeUrl() {
@@ -412,8 +413,8 @@
   for (const [id, key] of [['f-per', 'per'], ['f-end', 'end'], ['f-ch', 'ch'], ['f-site', 'site'], ['f-ten', 'ten']]) $(id).addEventListener('change', (e) => { S[key] = e.target.value; if (key === 'end') carried(S.end); if (key === 'ch') { S.site = ''; S.team = []; S.agent = null; } if (key === 'site') S.team = []; go(); });
   $('f-team').addEventListener('change', (e) => { if (e.target.value !== '*') { S.team = e.target.value ? [+e.target.value] : []; go(); } });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'team') S.team = S.team.filter((x) => x !== +b.dataset.v); else S[k] = k === 'agent' ? null : ''; go(); });
-  $('tbl-team').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; const v = +b.dataset.id, a = S.team, plus = e.ctrlKey || e.metaKey; S.team = a.includes(v) ? (plus ? a.filter((x) => x !== v) : a.length > 1 ? [v] : []) : plus ? [...a, v] : [v]; go(); });
-  for (const id of ['tbl-focus', 'tbl-str', 'tbl-all', 'tbl-strip', 'tbl-scat']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-g]') || e.target.closest('tbody tr')?.querySelector('[data-g]'); if (b) { if (S.agent === +b.dataset.g) S.agent = null; pick(+b.dataset.g); } });
+  $('tbl-team').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-id]'); if (!b) return; const v = +b.dataset.id, a = S.team, plus = e.ctrlKey || e.metaKey; S.team = a.includes(v) ? (plus ? a.filter((x) => x !== v) : a.length > 1 ? [v] : []) : plus ? [...a, v] : [v]; go(); });
+  for (const id of ['tbl-focus', 'tbl-str', 'tbl-all', 'tbl-strip', 'tbl-scat']) $(id).addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-g]'); if (b) { if (S.agent === +b.dataset.g) S.agent = null; pick(+b.dataset.g); } });
   $('x-agent').addEventListener('click', () => { S.agent = null; update(); document.querySelector('#tiles button').focus({ preventScroll: true }); });
   $('t-new').addEventListener('change', renderFocus); $('f-find').addEventListener('input', renderAll);
   $('tb-agent').addEventListener('click', () => { tbl.agent = !tbl.agent; renderAgent(); }); $('tb-strip').addEventListener('click', () => { tbl.strip = !tbl.strip; renderStrip(); }); $('tb-scat').addEventListener('click', () => { tbl.scat = !tbl.scat; renderScatter(); });

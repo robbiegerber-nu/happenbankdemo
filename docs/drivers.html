@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.14">
-<script src="assets/site.js?v=4.2"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.15">
+<script src="assets/site.js?v=4.3"></script>
 <script src="assets/drivers.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -117,7 +117,7 @@
     <section class="card" id="c-water" aria-labelledby="t-water"><h2 id="t-water"></h2><div class="sub" id="s-water"></div><div class="line" id="l-water"></div><div class="chart" id="water"></div><div class="legend" id="lg-water"></div></section>
     <section class="card" id="c-break" aria-labelledby="t-break">
       <div class="head"><div><h2 id="t-break"></h2><div class="sub" id="s-break"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-sort"></select></label><button class="btn" id="csv-break" type="button">Download CSV</button></div></div>
-      <div class="tbl" tabindex="0" role="region" aria-label="Breakdown" id="tbl-break"></div><p class="note" id="n-break"></p></section>
+      <div class="tbl pickrows" tabindex="0" role="region" aria-label="Breakdown" id="tbl-break"></div><p class="note" id="n-break"></p></section>
     <section class="card" id="c-minis" aria-labelledby="t-minis"><h2 id="t-minis">Other ways to look at it</h2><div class="sub" id="s-minis"></div><div class="minis" id="minis"></div></section>
     <details class="card how"><summary>How the drivers are calculated</summary><ul>
       <li><b>Two periods are compared.</b> The change is split across the members of the breakdown, and the parts add up to the change exactly.</li>
@@ -164,7 +164,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.8`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.9`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -283,7 +283,8 @@
     $('crumbs').innerHTML = `<button type="button" data-up="">All contacts</button>` + done.map((d) => `<span aria-hidden="true">›</span><button type="button" data-up="${d}">${esc(S.f[d].join(' or '))}</button>`).join('') + `<span aria-hidden="true">›</span><b aria-current="location">By ${S.by.toLowerCase()}</b>`;
     const ch = Object.entries(S.f).flatMap(([d, v]) => v.map((x) => [d, x]));
     Site.pickChip(S.month !== latest() ? { label: `Month picked: ${fmt.month(S.month)}`, hint: `Click × to go back to the latest month, ${fmt.month(latest())}`, clear: () => { toLatest(); go(); } } : null);
-    $('chips').innerHTML = ch.map(([d, x]) => `<button type="button" class="chip" data-d="${d}" data-v="${esc(x)}" aria-label="Remove ${esc(d)} ${esc(x)}">${esc(d)}: ${esc(x)} ×</button>`).join('');
+    for (const d of DIMS) Site.pickChip(S.f[d] ? { label: Site.pickLabel(d, PL[d], S.f[d]), hint: `Click × to see all ${PL[d]} again`, clear: () => { delete S.f[d]; go(); } } : null, 'f-' + d);
+    $('chips').innerHTML = '';
   }
   function writeUrl() {
     const p = new URLSearchParams(), last = IDX.months[IDX.months.length - 1];
@@ -453,7 +454,7 @@
     if (i < 0) { S.by = path.find((d) => d !== 'Channel' || !(P().ch && P().ch.length < 2)); if (S.by === undefined) S.by = path[0]; } else S.by = path[i + 1] || path[i];
     go();
   });
-  $('tbl-break').addEventListener('click', (e) => { const n = e.target.closest('[data-i]'), dr = e.target.closest('[data-drill]'); if (n) toggle(S.by, cur.rows[+n.dataset.i].key, e.ctrlKey || e.metaKey); if (dr) drill(S.by, cur.rows[+dr.dataset.drill].key); });
+  $('tbl-break').addEventListener('click', (e) => { const n = Site.rowButton(e, '[data-i]'), dr = e.target.closest('[data-drill]'); if (n) toggle(S.by, cur.rows[+n.dataset.i].key, e.ctrlKey || e.metaKey); if (dr) drill(S.by, cur.rows[+dr.dataset.drill].key); });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; writeUrl(); renderBreak(); });
   $('f-reset').addEventListener('click', () => { Object.assign(S, { month: IDX.months[IDX.months.length - 1], cmp: 'prior', metric: 'sl_phone', by: 'Queue', sort: '', scale: '', f: {} }); base = S.month; carried(null); events = $('t-events').checked = true; go(); });
   $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));

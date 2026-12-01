@@ -467,6 +467,10 @@
   const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const dayName = (d) => `${WEEKDAY[new Date(d + 'T00:00:00Z').getUTCDay()]}, ${fmt.date(d)}`;   // "Thursday, Oct 8, 2026"
   // key names the chip ("date" by default, "team" …), so a page can show several, each with its own line; they keep the order first shown.
+  // "Queue picked: Cards" or "2 queues picked: Cards, Loans"
+  const pickLabel = (name, plural, vals) => (vals.length === 1 ? `${name} picked: ${vals[0]}` : `${vals.length} ${plural} picked: ${vals.join(', ')}`);
+  // a click anywhere on a row of a .pickrows table acts as a click on the row's own button
+  const rowButton = (e, sel) => e.target.closest(sel) || (e.target.closest('.pickrows tbody tr') && !e.target.closest('button, a, input, select') ? e.target.closest('tr').querySelector(sel) : null);
   function pickChip(pick, key = 'date') {
     const bar = document.querySelector('.filter-bar .wrap'); if (!bar) return;
     let b = bar.querySelector(`.chip.pick[data-pick="${key}"]`), h = bar.querySelector(`.pickhint[data-pick="${key}"]`);
@@ -490,5 +494,5 @@
     document.addEventListener(on, (e) => { const t = e.target.closest && e.target.closest('.lowv[data-tip]'); if (!t) return; const r = t.getBoundingClientRect(); showTip(esc(t.dataset.tip), r.left + r.width / 2, r.bottom + 4); });
     document.addEventListener(off, (e) => { if (e.target.closest && e.target.closest('.lowv[data-tip]')) hideTip(); });
   }
-  window.Site = { lowVol, lowNote, pickChip, dayName, period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
+  window.Site = { lowVol, lowNote, pickChip, pickLabel, rowButton, dayName, period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
 })();

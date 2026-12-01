@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.14">
-<script src="assets/site.js?v=4.2"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.15">
+<script src="assets/site.js?v=4.3"></script>
 <script src="assets/cx.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -109,7 +109,7 @@
     </section>
     <section class="card" aria-labelledby="t-grp">
       <div class="head"><div><h2 id="t-grp"></h2><div class="sub" id="s-grp"></div></div><div class="tools"><label class="filter"><span>By</span><select id="f-dim"></select></label><label class="filter sortby"><span>Sort by</span><select id="f-sg"></select></label><button class="btn" id="csv-grp" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-grp"></div><p class="note" id="n-grp"></p>
+      <div class="tbl pickrows" id="tbl-grp"></div><p class="note" id="n-grp"></p>
     </section>
     <section class="card" aria-labelledby="t-mom">
       <div class="head"><div><h2 id="t-mom"></h2><div class="sub" id="s-mom"></div></div><div class="tools"><button class="btn" id="csv-mom" type="button">Download CSV</button></div></div>
@@ -167,7 +167,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.8`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.9`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -198,7 +198,9 @@
     const L = { ch: ['Channel', DIMS.channel], q: ['Queue', DIMS.queue], rg: ['Reason group', DIMS.group], r: ['Reason', DIMS.reason], s: ['Segment', DIMS.segment], p: ['Persona', DIMS.persona] };
     const c = Object.keys(L).filter((k) => S[k]).map((k) => [k, `${L[k][0]}: ${L[k][1].label(S[k])}`]);
     Site.pickChip(S.m !== DEF.m ? { label: `Month picked: ${fmt.month(S.m)}`, hint: `Click × to go back to the latest month, ${fmt.month(DEF.m)}`, clear: () => { toLatest(); go(); } } : null);
-    $('chips').innerHTML = c.map(([k, t]) => `<button type="button" class="chip" data-q="${k}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join(''); cur.filters = c.map((x) => x[1]).join('; ') || 'none';
+    const PL = { ch: 'channels', q: 'queues', rg: 'reason groups', r: 'reasons', s: 'segments', p: 'personas' };
+    for (const k of Object.keys(L)) Site.pickChip(S[k] ? { label: Site.pickLabel(L[k][0], PL[k], [L[k][1].label(S[k])]), hint: `Click × to see all ${PL[k]} again`, clear: () => { S[k] = ''; go(); } } : null, 'f-' + k);
+    $('chips').innerHTML = ''; cur.filters = c.map((x) => x[1]).join('; ') || 'none';
     const n = c.length + ['m', 'cmp'].filter((k) => S[k] !== DEF[k]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${fmt.month(S.m)} · ${WAS ? `compared with ${fmt.month(WAS.m)}` : `no ${cmpName()} to compare`}`;
     const part = IDX.months[IDX.months.length - 1]; $('n-tiles').textContent = [part !== DEF.m ? `${fmt.month(part)} is left out until the month is complete (data through ${fmt.dateShort(IDX.data_through)}).` : '', S.ch || S.q || S.rg || S.r ? 'Complaints with no contact (branch, web form, social media, regulator) are left out while a channel, queue or reason is selected.' : '', S.s || S.p ? 'Only contacts from identified customers have a segment and persona.' : ''].filter(Boolean).join(' ');
@@ -263,7 +265,7 @@
     const m = S.metric, k = kpi(m), D = DIMS[S.dim], now = parts(NOW.d, S.dim), was = WAS ? parts(WAS.d, S.dim) : new Map(), all = NOW.t, dir = k.better === 'lower' ? -1 : 1, av = CX.value(m, all);
     const rows = [...now].filter(([, t]) => t[m].n > 0).map(([id, t]) => ({ id, name: D.label(id), t, v: CX.value(m, t), pull: CX.pull(m, t, all), low: low(m, t), real: CX.beyond(m, t, CX.minus(all, t)), x: was.get(id) ? chg(m, t, was.get(id)) : null })); cur.grp = rows;
     const worst = k.better === 'none' ? 'lowest' : 'largest downside'; cur.grpBy = Site.sortList($('f-sg'), S.sg, { d: [`Pull on overall, ${worst} first`, (r) => -dir * r.pull, (r) => r.low], n: ['Sample (n), most first', (r) => r.t[m].n], v: [`${k.short}, ${dir < 0 ? 'highest' : 'lowest'} first`, (r) => -dir * r.v, (r) => r.low], ch: ['Change, largest first', (r) => Math.abs(r.x.c.delta), (r) => r.low || !r.x] }, rows);
-    $('t-grp').textContent = `${k.name} by ${D.name.toLowerCase()}`; $('s-grp').textContent = `${fmt.month(S.m)} · ${cur.grpBy} · click a name to filter`;
+    $('t-grp').textContent = `${k.name} by ${D.name.toLowerCase()}`; $('s-grp').textContent = `${fmt.month(S.m)} · ${cur.grpBy} · click a row to filter the whole page`;
     const b = k.better === 'none' ? null : true, max = Math.max(...rows.filter((r) => !r.low).map((r) => Math.abs(r.pull)), 1e-9);
     const bar = (r) => { const w = Math.max(1, Math.abs(r.pull) / max * 34), worse = b && dir * r.pull < 0; return `<svg width="76" height="14" aria-hidden="true"><line x1="38" x2="38" y2="14" class="sep2"/><rect class="${worse ? 'bw' : 'bb'}" x="${r.pull < 0 ? 38 - w : 38}" y="3" width="${w}" height="8"/></svg>`; };
     $('tbl-grp').innerHTML = rows.length ? `<table><thead><tr><th scope="col">${D.name}</th><th scope="col">${esc(k.short)}</th><th scope="col">vs all ${V(m, av)}</th><th scope="col">Reading</th><th scope="col">Pull on overall</th><th scope="col">vs ${cmpName()}</th><th scope="col">n</th></tr></thead><tbody>${rows.map((r) => { const diff = dir * (r.v - av); return `<tr><td>${r.id === 0 || r.id === '' ? esc(r.name) : `<button type="button" class="name" data-k="grp|${esc(r.id)}" data-v="${esc(r.id)}">${esc(r.name)}</button>`}</td><td class="${r.low ? 'low' : ''}">${V(m, r.v)}</td><td>${gapText(m, r.v, av)}</td><td>${r.low ? Site.lowVol('<span class="muted">low volume</span>', Site.lowNote(), true) : !r.real || !b ? (r.real ? 'beyond chance' : '<span class="muted">within chance</span>') : diff < 0 ? '<b>less favorable than the rest</b>' : 'more favorable than the rest'}</td><td>${r.low ? '' : bar(r)} ${pullText(m, r.pull)}</td><td>${r.x ? `<span class="chg ${r.x.q}">${Site.changeMark(r.x.q, arrow(r.x))}</span>${r.x.real || r.x.c.flat ? '' : '<div class="muted">within chance</div>'}` : '–'}</td><td>${fmt.count(r.t[m].n)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No data for these filters.</p>';
@@ -322,7 +324,7 @@
   $('f-dim').addEventListener('change', (e) => { S.dim = e.target.value; writeUrl(); renderGroups(); }); $('f-cdim').addEventListener('change', renderComplaints);
   for (const [k, draw] of [['sg', () => renderGroups()], ['st', () => renderThemes()], ['sc', () => renderComplaints()]]) $('f-' + k).addEventListener('change', (e) => { S[k] = e.target.selectedIndex ? e.target.value : ''; writeUrl(); draw(); });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (!b) return; if (b.dataset.q === 'm') { toLatest(); go(); } else { S[b.dataset.q] = ''; go(); } });
-  $('tbl-grp').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; const k = DIMS[S.dim].f, v = b.dataset.v; S[k] = S[k] === v ? '' : v; go(); });
+  $('tbl-grp').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-v]'); if (!b) return; const k = DIMS[S.dim].f, v = b.dataset.v; S[k] = S[k] === v ? '' : v; go(); });
   $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); base = DEF.m; carried(null); events = $('t-events').checked = true; $('f-cdim').value = 'cat'; go(); });
   $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
   $('phone-f').addEventListener('click', (e) => { const o = $('ctls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); });
