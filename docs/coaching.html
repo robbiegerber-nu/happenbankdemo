@@ -143,7 +143,7 @@
       <div class="tbl pickrows" id="tbl-team"></div>
     </section>
     <section class="card" aria-labelledby="t-all">
-      <div class="head"><div><h2 id="t-all"></h2><div class="sub">By name. Click an agent to see their trend and detail.</div></div><div class="tools"><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
+      <div class="head"><div><h2 id="t-all"></h2><div class="sub" id="s-all">By name. Click an agent to see their trend and detail.</div></div><div class="tools"><label class="filter"><span>Show</span> <select id="f-show"><option value="">All agents</option><option value="worse">With a clear gap</option><option value="better">With a strength</option><option value="ramp">Ramping up</option></select></label><label class="filter" id="l-on"><span>on</span> <select id="f-on"><option value="">any measure</option></select></label><label class="filter"><span>Find</span> <input id="f-find" type="search" placeholder="Name" autocomplete="off"></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
       <div class="tbl pickrows" id="tbl-all"></div>
     </section>
   </div>
@@ -154,7 +154,7 @@
   const { fmt, esc, showTip, hideTip, statusOf, STATUS_WORD, changeQuality } = Site, $ = (id) => document.getElementById(id), C = Coaching;
   Site.renderChrome('coaching');
   const GROUPS = { 1: 'Phone', 2: 'Chat', 3: 'Email' }, METRICS = C.METRICS;
-  const DEF = { per: '1', end: '', ch: '1', site: '', ten: '', metric: 'adherence', team: [], agent: null, scale: '' }, S = { ...DEF, team: [] };
+  const DEF = { per: '1', end: '', ch: '1', site: '', ten: '', metric: 'adherence', team: [], agent: null, scale: '', show: '', on: '' }, S = { ...DEF, team: [] };
   let IDX, KPI, ROWS, AG, BY, W, cur = {}, req = 0, NAMES = null; const tbl = { agent: false, strip: false, scat: false }, files = {};
   const carried = (m) => { try { if (m === null) sessionStorage.removeItem('happen-demo-month'); else if (m) sessionStorage.setItem('happen-demo-month', m); return sessionStorage.getItem('happen-demo-month'); } catch (e) { return null; } };
   const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ': ' + r.status); const b = new Uint8Array(await r.arrayBuffer()); return JSON.parse(b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b)); };
@@ -177,11 +177,11 @@
     if (one('f-end', p.get('end'))) S.end = p.get('end'); else if (one('f-end', carried())) S.end = carried();
     for (const [id, key] of [['f-per', 'per'], ['f-ch', 'ch'], ['f-ten', 'ten']]) if (one(id, p.get(key))) S[key] = p.get(key);
     if (teams().some((t) => t.site === p.get('site'))) S.site = p.get('site');
-    if (METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero';
+    if (METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; if (['worse', 'better', 'ramp'].includes(p.get('show'))) S.show = p.get('show'); if (METRICS.includes(p.get('on'))) S.on = p.get('on');
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.16`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.17`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -242,7 +242,7 @@
   }
   function writeUrl() {
     const p = new URLSearchParams(); for (const k of ['per', 'end', 'ch', 'site', 'ten', 'metric']) if (S[k] !== DEF[k] || (k === 'end' && carried())) p.set(k, S[k]);
-    S.team.forEach((x) => p.append('team', x)); if (S.agent) p.set('agent', S.agent); if (S.scale) p.set('scale', S.scale);
+    S.team.forEach((x) => p.append('team', x)); if (S.agent) p.set('agent', S.agent); if (S.scale) p.set('scale', S.scale); if (S.show) p.set('show', S.show); if (S.on && (S.show === 'worse' || S.show === 'better')) p.set('on', S.on);
     history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
   }
   const few = (m, p) => C.n(m, p) < kpi(m).minN;
@@ -410,10 +410,16 @@
   }
   cur.focusAll = (t) => cur.people.filter((x) => x.a.t === t && METRICS.some((m) => consistent(x, m)));
   function renderAll() {
-    const q = $('f-find').value.trim().toLowerCase(), rows = cur.people.filter((x) => !q || x.a.name.toLowerCase().includes(q));
+    // Show / on: filter by a clear gap or strength without ranking anyone; the list stays by name
+    if ($('f-on').options.length === 1) $('f-on').insertAdjacentHTML('beforeend', METRICS.map((m) => `<option value="${m}">${esc(kpi(m).short)}</option>`).join(''));
+    $('f-show').value = S.show; $('f-on').value = S.on; const byM = S.show === 'worse' || S.show === 'better'; $('l-on').hidden = !byM;
+    const ms = S.on && byM ? [S.on] : METRICS, has = (x) => (S.show === 'ramp' ? x.ramp : S.show === 'worse' ? !x.ramp && ms.some((m) => x.s[m] === 'worse') : S.show === 'better' ? ms.some((m) => x.s[m] === 'better') : true);
+    const q = $('f-find').value.trim().toLowerCase(), rows = cur.people.filter((x) => (!q || x.a.name.toLowerCase().includes(q)) && has(x)); cur.allRows = rows;
+    const what = S.show === 'ramp' ? 'ramping up' : byM ? `with a ${S.show === 'worse' ? 'clear gap' : 'strength'}${S.on ? ' on ' + kpi(S.on).short : ''}` : '';
     $('t-all').textContent = `All ${lc()} agents`;
+    $('s-all').textContent = what ? `${rows.length} of ${cur.people.length} ${lc()} agents ${what} · by name · click an agent to see their trend and detail` : 'By name. Click an agent to see their trend and detail.';
     const cell = (m, x) => { const p = x.part(m), s = x.s[m]; return `<td class="${s === 'few' ? 'low' : ''}">${V(m, C.value(m, p))}<div>${C.value(m, p) == null ? '' : x.ramp && s === 'worse' ? '<span class="muted">ramping up</span>' : markHtml(m, s)}</div></td>`; };
-    $('tbl-all').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Tenure</th><th scope="col">Contacts</th>${METRICS.map((m) => `<th scope="col">${esc(kpi(m).short)}${m === 'quality' ? ' (3 mo)' : ''}</th>`).join('')}<th scope="col">Days worked</th></tr></thead><tbody>${rows.map((x) => `<tr class="${S.agent === x.a.id ? 'sel' : ''}"><td>${agentBtn(x, 'all')}${note(x) ? `<div class="muted">${note(x)}</div>` : ''}</td><td>${esc(tName(x.a.t))}</td><td>${days(x.a) < 365 ? Math.floor(days(x.a) / 30.4) + ' mo' : (days(x.a) / 365.25).toFixed(1) + ' yr'}</td><td>${fmt.count(x.p.ans)}</td>${METRICS.map((m) => cell(m, x)).join('')}<td>${x.p.n}</td></tr>`).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No agents match.</p>';
+    $('tbl-all').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Tenure</th><th scope="col">Contacts</th>${METRICS.map((m) => `<th scope="col">${esc(kpi(m).short)}${m === 'quality' ? ' (3 mo)' : ''}</th>`).join('')}<th scope="col">Days worked</th></tr></thead><tbody>${rows.map((x) => `<tr class="${S.agent === x.a.id ? 'sel' : ''}"><td>${agentBtn(x, 'all')}${note(x) ? `<div class="muted">${note(x)}</div>` : ''}</td><td>${esc(tName(x.a.t))}</td><td>${days(x.a) < 365 ? Math.floor(days(x.a) / 30.4) + ' mo' : (days(x.a) / 365.25).toFixed(1) + ' yr'}</td><td>${fmt.count(x.p.ans)}</td>${METRICS.map((m) => cell(m, x)).join('')}<td>${x.p.n}</td></tr>`).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${S.show === 'better' && S.on === 'aht' ? 'Short handle time is never marked as a strength, because it can mean rushed contacts.' : what ? `No ${lc()} agents ${what}${q ? ' matching that name' : ''}.` : 'No agents match.'}</p>`;
   }
   // ---------- Events ----------
   for (const [id, key] of [['f-per', 'per'], ['f-end', 'end'], ['f-ch', 'ch'], ['f-site', 'site'], ['f-ten', 'ten']]) $(id).addEventListener('change', (e) => { S[key] = e.target.value; if (key === 'end') carried(S.end); if (key === 'ch') { S.site = ''; S.team = []; S.agent = null; } if (key === 'site') S.team = []; go(); });
@@ -422,7 +428,7 @@
   $('tbl-team').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-id]'); if (!b) return; const v = +b.dataset.id, a = S.team, plus = e.ctrlKey || e.metaKey; S.team = a.includes(v) ? (plus ? a.filter((x) => x !== v) : a.length > 1 ? [v] : []) : plus ? [...a, v] : [v]; go(); });
   for (const id of ['tbl-focus', 'tbl-str', 'tbl-all', 'tbl-strip', 'tbl-scat']) $(id).addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-g]'); if (b) { if (S.agent === +b.dataset.g) S.agent = null; pick(+b.dataset.g); } });
   $('x-agent').addEventListener('click', () => { S.agent = null; update(); document.querySelector('#tiles button').focus({ preventScroll: true }); });
-  $('t-new').addEventListener('change', renderFocus); $('f-find').addEventListener('input', renderAll);
+  $('t-new').addEventListener('change', renderFocus); for (const [id, k] of [['f-show', 'show'], ['f-on', 'on']]) $(id).addEventListener('change', (e) => { S[k] = e.target.value; writeUrl(); renderAll(); }); $('f-find').addEventListener('input', renderAll);
   $('tb-agent').addEventListener('click', () => { tbl.agent = !tbl.agent; renderAgent(); }); $('tb-strip').addEventListener('click', () => { tbl.strip = !tbl.strip; renderStrip(); }); $('tb-scat').addEventListener('click', () => { tbl.scat = !tbl.scat; renderScatter(); });
   $('f-reset').addEventListener('click', () => { Object.assign(S, DEF, { team: [] }); carried(null); $('t-new').checked = false; $('f-find').value = ''; go(); });
   $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
@@ -433,7 +439,7 @@
   $('csv-focus').addEventListener('click', () => csv('focus', 'coaching focus', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n', 'where_to_look_first', 'coaching_hours', 'in_3_months_before'], cur.focus.map(({ x, m, c }) => [...who(x), m, ...trio(m, x.part(m)), behind(m, x).join(': '), coa(x), SEEN(x, m, c).toLowerCase()])));
   $('csv-str').addEventListener('click', () => csv('strengths', 'strong practice', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n'], cur.strong.map(({ x, m }) => [...who(x), m, ...trio(m, x.part(m))])));
   $('csv-team').addEventListener('click', () => csv('teams', 'teams', ['team', 'site', 'supervisor', ...H3], cur.teams.map(({ t, p }) => [t.name, t.site, t.sup, ...METRICS.flatMap((m) => trio(m, p))])));
-  $('csv-all').addEventListener('click', () => csv('agents', 'all agents', ['agent', 'employee_number', 'team', 'tenure_days', 'days_worked', 'contacts', ...H3, ...METRICS.map((m) => m + '_reading')], cur.people.map((x) => [...who(x), days(x.a), x.p.n, x.p.ans, ...METRICS.flatMap((m) => trio(m, x.part(m))), ...METRICS.map((m) => x.s[m])])));
+  $('csv-all').addEventListener('click', () => csv('agents', 'all agents', ['agent', 'employee_number', 'team', 'tenure_days', 'days_worked', 'contacts', ...H3, ...METRICS.map((m) => m + '_reading')], (cur.allRows || cur.people).map((x) => [...who(x), days(x.a), x.p.n, x.p.ans, ...METRICS.flatMap((m) => trio(m, x.part(m))), ...METRICS.map((m) => x.s[m])])));
   $('csv-agent').addEventListener('click', () => csv('agent', AG.get(S.agent).name + ' by month', ['month', ...H3], cur.tr.map((t) => [t.m, ...METRICS.flatMap((m) => trio(m, m === 'quality' ? t.q : t.p))])));
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur.people) { renderAgent(); renderStrip(); renderScatter(); } }, 150); });
 })();
