@@ -7,7 +7,7 @@ const S=process.argv[2],only=process.argv.slice(3),B='http://127.0.0.1:8767/';
 const P={ // viewport width, clip width, anchor, offset above
  executive:[1180,1148,"document.querySelector('.tile')",16],
  service:[1280,1248,"[...document.querySelectorAll('h2,h3')].find(h=>/^Service level by day/.test(h.textContent)).closest('section,.card')",6],
- coaching:[960,928,"[...document.querySelectorAll('h2,h3')].find(h=>/gap to the group, by team/.test(h.textContent)).closest('section,.card')",8],
+ coaching:[960,928,"[...document.querySelectorAll('h2,h3')].find(h=>/against the group, by team/.test(h.textContent)).closest('section,.card')",8],
  drivers:[1280,1248,"[...document.querySelectorAll('h2,h3')].find(h=>/rose|fell|unchanged/.test(h.textContent)).closest('section,.card')",2],
  launch:[1280,1248,"document.querySelector('.tile')",2],cx:[1280,1248,"document.querySelector('.tile')",2],
  stability:[1280,1248,"document.querySelector('#t-main').closest('section,.card')",0],

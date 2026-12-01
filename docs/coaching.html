@@ -76,7 +76,7 @@
   .sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; margin-top: 8px; } .sm > div { min-width: 0; } .sm svg { display: block; width: 100%; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
   .zero { stroke: var(--text-primary); stroke-opacity: .7; stroke-width: 1.5; } .sep { stroke: var(--grid); }
-  .dot { stroke: var(--surface); stroke-width: 1; } .dot.similar { fill: var(--brand-blue); fill-opacity: .55; } .dot.worse { fill: var(--brand-purple); } .dot.better { fill: var(--brand-blue); } .dot.few { fill: var(--surface); stroke: var(--text-muted); stroke-width: 1.5; } .dot.ramp { fill: var(--surface); stroke: var(--brand-blue); stroke-width: 1.5; stroke-dasharray: 2 2; } .pickring { fill: none; stroke: var(--text-primary); stroke-width: 2.5; pointer-events: none; } .picklab { font-size: 13px; font-weight: 700; fill: var(--text-primary); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; } .dot.on { stroke: var(--text-primary); stroke-width: 2.5; fill-opacity: 1; }
+  .dot { stroke: var(--surface); stroke-width: 1; } .dot.similar { fill: var(--brand-blue); fill-opacity: .55; } .dot.worse { fill: var(--brand-purple); } .dot.better { fill: var(--brand-blue); } .dot.few { fill: var(--surface); stroke: var(--text-muted); stroke-width: 1.5; } .dot.ramp { fill: var(--surface); stroke: var(--brand-blue); stroke-width: 1.5; stroke-dasharray: 2 2; } .zlab { font-size: 12px; font-weight: 600; fill: var(--text-secondary); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; } .dirlab { font-size: 12.5px; fill: var(--text-secondary); } .pickring { fill: none; stroke: var(--text-primary); stroke-width: 2.5; pointer-events: none; } .picklab { font-size: 13px; font-weight: 700; fill: var(--text-primary); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; } .dot.on { stroke: var(--text-primary); stroke-width: 2.5; fill-opacity: 1; }
   .hit0 { fill: transparent; } td .w { color: var(--text-primary); font-weight: 700; } td div { font-size: 12.5px; }
   #t-agent:focus { outline: none; } #sec-agent { scroll-margin-top: 80px; }
   input[type=search] { font: inherit; font-size: 14px; min-height: 40px; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; background: var(--surface); color: var(--text-primary); width: 160px; }
@@ -181,7 +181,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.13`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.14`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -351,14 +351,17 @@
   // ---------- Spread by team ----------
   function renderStrip() {
     const m = S.metric, k = kpi(m), host = $('c-strip'), pts = cur.people.map((x) => ({ x, d: gap(m, x.part(m)) })).filter((q) => q.d != null), tm = teams().filter((t) => pts.some((q) => q.x.a.t === t.id));
-    $('t-strip').textContent = `${k.name}, each agent's gap to the group, by team`; $('s-strip').textContent = `${k.short}, ${m === 'quality' ? nameM(W.q) : nameM(W.ms)} · 0 is ${m === 'adherence' || m === 'quality' ? 'the group average' : 'what the same contacts took the group'} · ${k.better === 'higher' ? 'right is higher' : m === 'aht' ? 'right is longer' : 'right is more transfers'} · click a dot to see that agent's detail`;
+    const avg = m === 'adherence' || m === 'quality';
+    $('t-strip').textContent = `${k.name}: each agent against the group, by team`; $('s-strip').textContent = `Each dot is an agent, ${m === 'quality' ? nameM(W.q) : nameM(W.ms)} · 0 is ${avg ? 'the group average' : 'what the group took on the same kinds of contacts'} · click a dot to see that agent's detail`;
     tblSwap('strip', ['c-strip', 'lg-strip']);
     if (tbl.strip) { $('tbl-strip').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">${esc(k.short)}</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Reading</th><th scope="col">n</th></tr></thead><tbody>${pts.map(({ x }) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'st')}</td><td>${esc(tName(x.a.t))}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td>${GT(m, p)}</td><td>${x.ramp ? 'ramping up' : mark(m, x.s[m])}</td><td>${fmt.count(C.n(m, p))}</td></tr>`; }).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; $('lg-strip').innerHTML = ''; if (!pts.length) { host.textContent = 'No data for these filters.'; return; }
-    const w = host.clientWidth || 800, narrow = w < 560, rh = narrow ? 64 : 50, L = narrow ? 12 : 220, R = 20, T = 8, H = T + tm.length * rh + 26, src = pts.filter((q) => q.x.s[m] !== 'few'), mx = Math.max(...(src.length ? src : pts).map((q) => Math.abs(q.d))) * 1.08 || 1, x = (v) => L + (Math.max(-mx, Math.min(mx, v)) + mx) / (2 * mx) * (w - L - R);
+    const w = host.clientWidth || 800, narrow = w < 560, rh = narrow ? 64 : 50, L = narrow ? 12 : 220, R = 20, T = 22, H = T + tm.length * rh + 46, src = pts.filter((q) => q.x.s[m] !== 'few'), mx = Math.max(...(src.length ? src : pts).map((q) => Math.abs(q.d))) * 1.08 || 1, x = (v) => L + (Math.max(-mx, Math.min(mx, v)) + mx) / (2 * mx) * (w - L - R);
     const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${k.name} gaps by team. Use View as table for values; arrow keys move between agents.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
-    for (const t of ticks(-mx, mx, narrow ? 4 : 8, kpi(m).format)) { el('line', { x1: x(t), x2: x(t), y1: T, y2: H - 26 }, g); text(ax, x(t), H - 8, gtick(m, t), '', 'middle'); }
-    el('line', { class: 'zero', x1: x(0), x2: x(0), y1: T, y2: H - 26 }, s);
+    for (const t of ticks(-mx, mx, narrow ? 4 : 8, kpi(m).format)) { el('line', { x1: x(t), x2: x(t), y1: T, y2: H - 46 }, g); text(ax, x(t), H - 28, gtick(m, t), '', 'middle'); }
+    el('line', { class: 'zero', x1: x(0), x2: x(0), y1: T - 4, y2: H - 46 }, s); text(s, x(0), T - 8, avg ? 'Group average' : 'Group, same contacts', 'zlab', 'middle');
+    const [lo, hi] = m === 'aht' ? ['Shorter', 'Longer'] : m === 'transfer' ? ['Fewer transfers', 'More transfers'] : ['Lower', 'Higher'], than = narrow ? '' : ' than the group';
+    text(s, L, H - 6, `← ${lo}${than}`, 'dirlab', 'start'); text(s, w - R, H - 6, `${hi}${than} →`, 'dirlab', 'end');
     const hits = []; tm.forEach((t, r) => {
       const y0 = T + r * rh + (narrow ? 40 : rh / 2); if (r) el('line', { class: 'sep', x1: 0, x2: w, y1: T + r * rh, y2: T + r * rh }, s);
       if (narrow) text(s, 4, T + r * rh + 16, t.name, 'lab'); else text(s, L - 14, y0 + 4, t.name, 'lab', 'end');
@@ -374,7 +377,7 @@
   // ---------- Handle time against resolution ----------
   function renderScatter() {
     const host = $('c-scat'), pts = cur.people.filter((x) => !few('aht', x.p) && !few('fcr', x.p)).map((x) => ({ x, dx: gap('aht', x.p), dy: gap('fcr', x.p) }));
-    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each agent's gap to the group for the same contacts, ${nameM(W.ms)} · diamonds have a clear gap on either measure · click a dot to see that agent's detail`;
+    $('t-scat').textContent = `Handle time and first contact resolution, ${lc()} agents`; $('s-scat').textContent = `Each dot is an agent, ${nameM(W.ms)} · 0 on each axis is what the group took on the same kinds of contacts · diamonds have a clear gap on either measure · click a dot to see that agent's detail`;
     tblSwap('scat', ['c-scat']);
     if (tbl.scat) { $('tbl-scat').innerHTML = `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">AHT gap</th><th scope="col">FCR gap</th><th scope="col">Contacts</th></tr></thead><tbody>${pts.map((q) => `<tr><td>${agentBtn(q.x, 'sc')}</td><td>${esc(tName(q.x.a.t))}</td><td>${GT('aht', q.x.p)}</td><td>${GT('fcr', q.x.p)}</td><td>${fmt.count(q.x.p.ans)}</td></tr>`).join('')}</tbody></table>`; return; }
     host.innerHTML = ''; if (!pts.length) { host.textContent = 'No agent has enough contacts for these filters.'; return; }
@@ -383,6 +386,7 @@
     for (const t of ticks(-mx, mx, w < 560 ? 4 : 8)) { el('line', { x1: x(t), x2: x(t), y1: M.t, y2: H - M.b }, g); text(ax, x(t), H - M.b + 16, gtick('aht', t), '', 'middle'); }
     for (const t of ticks(-my, my, 5)) { el('line', { x1: M.l, x2: w - M.r, y1: y(t), y2: y(t) }, g); text(ax, M.l - 8, y(t) + 4, gtick('fcr', t), '', 'end'); }
     el('line', { class: 'zero', x1: x(0), x2: x(0), y1: M.t, y2: H - M.b }, s); el('line', { class: 'zero', x1: M.l, x2: w - M.r, y1: y(0), y2: y(0) }, s);
+    text(s, x(0) + 6, H - M.b - 8, 'Group, same contacts', 'zlab'); text(s, w - M.r - 4, y(0) - 6, 'Group, same contacts', 'zlab', 'end');
     text(ax, (M.l + w - M.r) / 2, H - 6, 'Handle time gap (seconds)', '', 'middle'); text(ax, M.l + 6, M.t + 12, 'Resolution gap (points)');
     if (w >= 560) { text(ax, w - M.r - 4, M.t + 12, 'Longer, resolves more', '', 'end'); text(ax, w - M.r - 4, H - M.b - 8, 'Longer, resolves less', '', 'end'); text(ax, M.l + 6, H - M.b - 8, 'Shorter, resolves less'); }
     const pq = pts.find((q) => q.x.a.id === S.agent); $('s-scat').textContent += pickedLine(!!pq, cur.people.some((x) => x.a.id === S.agent) ? '(too few contacts to place)' : 'for these filters');
