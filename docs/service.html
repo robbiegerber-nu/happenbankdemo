@@ -135,7 +135,7 @@
   const pickedName = () => (S.day ? Site.dayName(S.day) : ''), withDay = (t) => (S.day ? `${t}, ${pickedName()}` : t);
   const periodName = () => ($('f-end').selectedOptions[0]?.textContent || '').replace(/\s*\(latest\)\s*$/, '');
   const noData = () => (S.day ? `No contacts on ${pickedName()}.` : 'No data for these filters.');
-  const DEF = { days: '7', end: 'latest', ch: '1', metric: 'sl', q: [], dow: [], iv: null, day: null, sort: '', scale: '', avg: '' };
+  const DEF = { days: '30', end: 'latest', ch: '1', metric: 'sl', q: [], dow: [], iv: null, day: null, sort: '', scale: '', avg: '' };
   const S = { ...DEF }, files = {};
   let IDX, KPI, EV, HOL = new Map(), B = [], B0 = [], W, req = 0, events = true, tblDay = false, tblProf = false, cur = {};
   const carried = (m) => { try { if (m === null) sessionStorage.removeItem('happen-demo-month'); else if (m) sessionStorage.setItem('happen-demo-month', m); return sessionStorage.getItem('happen-demo-month'); } catch (e) { return null; } };
@@ -169,7 +169,7 @@
     if (p.get('iv') && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero'; if (p.get('avg') === 'week') S.avg = 'week';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.9`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.11`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The service data could not be loaded. ' + e.message; }

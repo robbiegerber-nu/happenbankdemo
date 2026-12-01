@@ -137,7 +137,7 @@
   const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // agent groups, and the channels their requirement covers (phone agents also make callbacks)
   const GROUPS = { 1: { name: 'Phone', serves: 'phone and callback', ch: [1, 4] }, 2: { name: 'Chat', serves: 'chat', ch: [2] }, 3: { name: 'Email', serves: 'email and secure message', ch: null } };
-  const DEF = { days: '7', end: 'latest', ch: '1', site: '', metric: 'adherence', team: [], dow: [], iv: null, day: null, sort: '', scale: '' }, S = { ...DEF, team: [], dow: [] };
+  const DEF = { days: '30', end: 'latest', ch: '1', site: '', metric: 'adherence', team: [], dow: [], iv: null, day: null, sort: '', scale: '' }, S = { ...DEF, team: [], dow: [] };
   const files = {}; let IDX, SVC, KPI, EV, ROWS, W, req = 0, events = true, tblDay = false, tblProf = false, A, B0, cur = {};
 
   // complete periods: the Ending menu lists weeks or months to match the period; a chosen week is carried to the other daily dashboard
@@ -173,7 +173,7 @@
     if (p.get('iv') != null && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Workforce management v1.5`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Workforce management v1.11`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The workforce data could not be loaded. ' + e.message; }
