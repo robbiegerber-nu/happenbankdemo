@@ -226,3 +226,6 @@ __marimo__/
 # source for the GitHub wiki (published to its own repository)
 .claude/
 wiki-drafts/
+
+# Wrangler (Cloudflare) local cache
+.wrangler/
