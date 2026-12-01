@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.13">
+<link rel="stylesheet" href="assets/site.css?v=1.14">
 <script src="assets/site.js?v=4.1"></script>
 <script src="assets/drivers.js?v=1.0"></script>
 <style>
@@ -63,7 +63,6 @@
   .minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 12px; margin-top: 12px; }
   .mini { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 0; }
   .how { margin-top: 20px; }
-  .how summary { cursor: pointer; font-weight: 600; color: var(--text-primary); min-height: 44px; display: flex; align-items: center; }
   .how li { margin: 6px 0; }
   .phone-note { display: none; }
   .ax text { fill: var(--text-muted); font-size: 12px; font-family: var(--font); }
@@ -165,7 +164,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.7`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.8`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }

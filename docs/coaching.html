@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.13">
+<link rel="stylesheet" href="assets/site.css?v=1.14">
 <script src="assets/site.js?v=4.1"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
@@ -71,7 +71,7 @@
     .tile .v { font-size: 22px; }
     .name, .chip { min-height: 44px; }
   }
-  .how { margin-top: 12px; font-size: 14px; } .how summary { cursor: pointer; font-weight: 600; color: var(--brand-blue); min-height: 32px; display: inline-flex; align-items: center; } .how ul { margin: 6px 0 0; padding-left: 20px; max-width: 900px; } .how li { margin: 4px 0; }
+  .how { margin-top: 12px; font-size: 14px; } .how ul { margin: 10px 0 0; padding-left: 20px; max-width: 900px; } .how li { margin: 4px 0; }
   .sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; margin-top: 8px; } .sm > div { min-width: 0; } .sm svg { display: block; width: 100%; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
   .zero { stroke: var(--text-primary); stroke-opacity: .7; stroke-width: 1.5; } .sep { stroke: var(--grid); }
@@ -79,7 +79,7 @@
   .hit0 { fill: transparent; } td .w { color: var(--text-primary); font-weight: 700; } td div { font-size: 12.5px; }
   #t-agent:focus { outline: none; } #sec-agent { scroll-margin-top: 80px; }
   input[type=search] { font: inherit; font-size: 14px; min-height: 40px; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; background: var(--surface); color: var(--text-primary); width: 160px; }
-  @media (max-width: 767px) { .how summary, input[type=search], .card .btn { min-height: 44px; } }
+  @media (max-width: 767px) { input[type=search], .card .btn { min-height: 44px; } }
   .far { fill: var(--text-primary); font-size: 16px; font-weight: 700; font-family: var(--font); }
 </style>
 </head>
@@ -179,7 +179,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.6`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.7`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }

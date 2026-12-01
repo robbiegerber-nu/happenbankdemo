@@ -155,6 +155,23 @@ button { font: inherit; color: inherit; }
 }
 .btn:hover { border-color: var(--text-muted); }
 
+/* ---------- Page help ("How to read this page"): a light-blue pill that opens a section ---------- */
+details.how > summary {
+  list-style: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: var(--brand-blue-hover); min-height: 32px; padding: 4px 14px;
+  border: 1px solid var(--brand-blue); border-radius: 999px; background: color-mix(in srgb, var(--brand-blue) 8%, var(--surface));
+}
+details.how > summary::-webkit-details-marker { display: none; }
+details.how > summary::after {
+  content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); transition: transform .15s;
+}
+details.how[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+details.how > summary:hover { background: color-mix(in srgb, var(--brand-blue) 16%, var(--surface)); }
+details.how > summary:focus-visible { border-radius: 999px; }
+@media (max-width: 767px) { details.how > summary { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { details.how > summary::after { transition: none; } }
+
 /* ---------- Status ---------- */
 .status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 2px 8px 2px 6px; border-radius: 999px; white-space: nowrap; }
 .status::before { font-size: 11px; line-height: 1; }
