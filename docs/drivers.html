@@ -165,7 +165,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.13`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.14`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -372,12 +372,13 @@
     let acc = d.R0, lo = Math.min(d.R0, d.R1), hi = Math.max(d.R0, d.R1); for (const q of steps) { q.a = acc; acc += q.v; q.b = acc; lo = Math.min(lo, acc); hi = Math.max(hi, acc); }
     const pad = (hi - lo || 1) * .06; lo -= pad; hi += pad; const x = (v) => lw + (v - lo) / (hi - lo) * iw;
     const s = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': `${k.name} from ${V(d.R0)} to ${V(d.R1)}. The breakdown table below lists each part.` }, host);
-    const label = (name, i) => text(s, lw - 10, 4 + i * rowH + 19, name.length > (narrow ? 17 : 36) ? name.slice(0, narrow ? 16 : 35) + '…' : name, 't', 'end');
+    const label = (name, i, cls = 't') => text(s, lw - 10, 4 + i * rowH + 19, name.length > (narrow ? 17 : 36) ? name.slice(0, narrow ? 16 : 35) + '…' : name, cls, 'end');
     // the axis is the change since the comparison month, so it has a true zero; the two results are points, with their values at the right
     const axY = 4 + n * rowH, g0 = el('g', { class: 'g' }, s), ax0 = el('g', { class: 'ax' }, s);
     for (const t of ticks(lo - d.R0, hi - d.R0, narrow ? 3 : 6, unit())) { const zero = Math.abs(t) < 1e-9; el('line', { x1: x(d.R0 + t), x2: x(d.R0 + t), y1: 4, y2: axY, ...(zero ? { style: 'stroke:var(--text-muted);stroke-width:1.5' } : {}) }, g0); text(ax0, x(d.R0 + t), axY + 16, zero ? '0' : C(t), '', 'middle'); }
     text(ax0, lw + iw / 2, axY + 34, narrow ? 'Change' : `Change in ${lc(k.name)} since ${fmt.month(cur.c)}`, '', 'middle');
-    const end = (name, v, i) => { label(name, i); el('circle', { class: 'w-end', cx: x(v), cy: 4 + i * rowH + 15, r: 6 }, s); text(s, W - vw + 10, 4 + i * rowH + 19, V(v), 't s'); };
+    // the walk's start and end months are bold, so the steps read as getting from one to the other
+    const end = (name, v, i) => { label(name, i, 't s'); el('circle', { class: 'w-end', cx: x(v), cy: 4 + i * rowH + 15, r: 6 }, s); text(s, W - vw + 10, 4 + i * rowH + 19, V(v), 't s'); };
     end(fmt.month(cur.c), d.R0, 0);
     steps.forEach((q, j) => {
       const i = j + 1, yy = 4 + i * rowH, fade = S.f[S.by] && !S.f[S.by].includes(q.name);
