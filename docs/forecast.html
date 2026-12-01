@@ -57,7 +57,25 @@
   .inp { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-secondary); }
   .inp .lab { display: flex; justify-content: space-between; gap: 8px; }
   .inp .lab b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-  .inp input[type=range] { width: 100%; accent-color: var(--brand-blue); min-height: 28px; }
+  /* sliders: − and + either side; every slider starts in the middle, at its starting value, marked by a line;
+     the bar fills from the middle, purple for more and blue for less; the handle is blue */
+  .inp .row { display: flex; align-items: center; gap: 10px; }
+  .pm { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--control); background: var(--surface); color: var(--text-primary); font: inherit; font-size: 20px; font-weight: 600; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .pm:hover:not(:disabled) { border-color: var(--brand-blue); color: var(--brand-blue-hover); }
+  .pm:disabled { opacity: .35; cursor: default; }
+  .ctr { position: relative; flex: 1; height: 28px; min-width: 0; }
+  .ctr input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  .ctr input::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+  .ctr input::-moz-range-track { height: 6px; background: transparent; }
+  .ctr input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--brand-blue); border: 3px solid var(--surface); box-shadow: 0 0 0 1.5px var(--brand-blue), 0 1px 3px rgba(0, 0, 0, .25); }
+  .ctr input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--brand-blue); border: 3px solid var(--surface); box-shadow: 0 0 0 1.5px var(--brand-blue), 0 1px 3px rgba(0, 0, 0, .25); }
+  .ctr input:focus-visible { outline: none; } .ctr:has(input:focus-visible) { outline: 2px solid var(--brand-blue); outline-offset: 4px; border-radius: 6px; }
+  .trk { position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--grid); pointer-events: none; }
+  .mid { position: absolute; left: 50%; top: 4px; height: 20px; border-left: 2px solid var(--text-primary); pointer-events: none; }
+  .fill { position: absolute; top: 11px; height: 6px; border-radius: 3px; pointer-events: none; }
+  .fill.up { background: var(--brand-purple); } .fill.down { background: var(--brand-blue); }
+  .ends { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 11.5px; color: var(--text-muted); padding: 0 46px; } .ends span:last-child { text-align: right; }
+  .inp .lab b.up { color: var(--brand-purple); } .inp .lab b.down { color: var(--brand-blue-hover); }
   .inp .hint { font-size: 12.5px; color: var(--text-muted); }
   .inp select { font: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface); min-height: 40px; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -132,7 +150,7 @@
     .link .long { display: none; } .link .short { display: inline; }
     .card { padding: 14px; scroll-margin-top: 220px; }
     .seg button { min-height: 44px; }
-    .inp input[type=range] { min-height: 44px; }
+    .pm { width: 44px; height: 44px; } .ends { padding: 0 54px; }
   }
 </style>
 </head>
@@ -154,7 +172,7 @@
       <p class="why"><b>Why it matters:</b> every other number starts here. If the forecast is 10% low, the schedule is short all day, before anyone has picked up a phone.</p>
       <div class="inputs">
         <label class="inp"><span class="lab">Month to forecast</span><select id="f-month"></select><span class="hint">Each method only sees the days before this month, then we check it against what really came in.</span></label>
-        <label class="inp"><span class="lab"><span>Extra calls from planned events</span><b id="v-ev"></b></span><input type="range" id="f-ev" min="0" max="30" step="1"><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year. This is the simplest form of a driver-based forecast: calls = rate × driver, such as 12 calls per 1,000 letters mailed.</span></label>
+        <div class="inp"><span class="lab"><label for="f-ev">Calls from planned events</label><b id="v-ev"></b></span><div class="row"><button class="pm" type="button" data-for="f-ev" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-ev" min="-30" max="30" step="1"></div><button class="pm" type="button" data-for="f-ev" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year. This is the simplest form of a driver-based forecast: calls = rate × driver, such as 12 calls per 1,000 letters mailed.</span></div>
       </div>
       <div class="seg" id="f-meth" role="group" aria-label="Forecast method"></div>
       <p class="seg-note" id="n-meth"></p>
@@ -179,8 +197,8 @@
       <p class="why"><b>Why it matters:</b> the work to staff is calls × handle time. Calls that run 10% longer need about as many extra agents as 10% more calls. Each reason for calling takes a different time, so a change in the mix changes the average.</p>
       <div class="tbl" id="tbl-aht"></div>
       <div class="inputs">
-        <label class="inp"><span class="lab"><span>More fraud & dispute calls</span><b id="v-fr"></b></span><input type="range" id="f-fr" min="0" max="100" step="5"><span class="hint">For example, after a card breach. These are some of the longest calls, so they raise both calls and the average handle time.</span></label>
-        <label class="inp"><span class="lab"><span>Change in handle time</span><b id="v-aht"></b></span><input type="range" id="f-aht" min="-20" max="20" step="1"><span class="hint">For example, a new agent-assist tool that cuts handle time by 10%. Measure it against a control group before you count on it.</span></label>
+        <div class="inp"><span class="lab"><label for="f-fr">Fraud & dispute calls</label><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-fr" min="-50" max="50" step="5"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint">For example, more after a card breach. These are some of the longest calls, so more of them raise both calls and the average handle time.</span></div>
+        <div class="inp"><span class="lab"><label for="f-aht">Handle time</label><b id="v-aht"></b></span><div class="row"><button class="pm" type="button" data-for="f-aht" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-aht" min="-20" max="20" step="1"></div><button class="pm" type="button" data-for="f-aht" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Shorter</span><span>Start</span><span>Longer</span></div><span class="hint">For example, a new agent-assist tool that cuts handle time by 10%. Measure it against a control group before you count on it.</span></div>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
       <p class="say" id="say2"></p>
@@ -190,7 +208,7 @@
       <div class="head"><div><h2 id="t3"><span class="num">3</span>Turn the work into agents (Erlang C)</h2><div class="sub" id="s3"></div></div></div>
       <p class="why"><b>Why it matters:</b> you always need more agents than the work, or the queue grows without end. The curve is steep: a few agents short in one half hour turns into a big service level miss.</p>
       <div class="inputs">
-        <label class="inp"><span class="lab"><span>Service level target: share answered</span><b id="v-sl"></b></span><input type="range" id="f-sl" min="60" max="95" step="5"></label>
+        <div class="inp"><span class="lab"><label for="f-sl">Service level target: share answered</label><b id="v-sl"></b></span><div class="row"><button class="pm" type="button" data-for="f-sl" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-sl" min="65" max="95" step="5"></div><button class="pm" type="button" data-for="f-sl" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div></div>
         <label class="inp"><span class="lab">…within</span><select id="f-sec"><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
@@ -217,7 +235,7 @@
       <div class="head"><div><h2 id="t4"><span class="num">4</span>Add shrinkage</h2><div class="sub" id="s4"></div></div></div>
       <p class="why"><b>Why it matters:</b> agents are paid for time they can’t spend on calls: breaks, lunch, training, coaching, meetings, sick time and time off. You schedule more people than you need on the phones so that enough are left to answer. Unplanned shrinkage, such as sick calls, is a common hidden cause of service level misses.</p>
       <div class="inputs">
-        <label class="inp"><span class="lab"><span>Shrinkage</span><b id="v-shr"></b></span><input type="range" id="f-shr" min="10" max="45" step="0.5"><span class="hint" id="n-shr"></span></label>
+        <div class="inp"><span class="lab"><label for="f-shr">Shrinkage</label><b id="v-shr"></b></span><div class="row"><button class="pm" type="button" data-for="f-shr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-shr" min="5" max="35" step="0.5"></div><button class="pm" type="button" data-for="f-shr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div><span class="hint" id="n-shr"></span></div>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
       <div class="stack" id="stack" role="img"></div>
@@ -286,14 +304,14 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.5`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.6`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, fr: 0, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF };
     if (months.includes(p.get('m'))) S.m = p.get('m');
     if (METH.some((x) => x[0] === p.get('meth'))) S.meth = p.get('meth');
-    S.ev = num('ev', 0, 30) ?? 0; S.fr = num('fr', 0, 100) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 60, 95) ?? 80; S.sec = [20, 30, 60].includes(num('sec', 20, 60)) ? num('sec', 20, 60) : 30;
-    S.shr = num('shr', 10, 45); S.iv = num('iv', 0, 47);
+    S.ev = num('ev', -30, 30) ?? 0; S.fr = num('fr', -50, 50) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 65, 95) ?? 80; S.sec = [20, 30, 60].includes(num('sec', 20, 60)) ? num('sec', 20, 60) : 30;
+    S.shr = num('shr', 0, 60); S.iv = num('iv', 0, 47);
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '') && p.get('day').startsWith(S.m)) S.day = p.get('day');
     return load(true);
   }).catch(fail);
@@ -315,6 +333,8 @@
     for (const r of WFX.days) { const o = Object.fromEntries(WFX.keys.map((k, j) => [k, r[j]])); if (o.d.startsWith(m1) && ph.has(o.t)) Workforce.add(sum, o, Workforce.DAY); }
     measured = Workforce.value('shrinkage', sum);
     DEF.shr = Math.round(measured * 2) / 2; if (S.shr == null) S.shr = DEF.shr;
+    // shrinkage starts at last month's measured value, in the middle of a range 15 points either side
+    $('f-shr').min = DEF.shr - 15; $('f-shr').max = DEF.shr + 15; S.shr = Math.min(DEF.shr + 15, Math.max(DEF.shr - 15, S.shr));
     // forecasts by every method, for the accuracy table
     const hist = M.days.filter((r) => r.d < S.m + '-01'), test = M.days.filter((r) => r.d.startsWith(S.m));
     M.hist = hist; M.test = test; M.fc = {}; M.acc = {};
@@ -340,13 +360,23 @@
     return { di, d, wd, h, sh, dayCalls, baseCalls, calls, aht0, aht, mixAht: mix.reduce((s, r) => s + r.share * r.aht, 0), ...c };
   }
 
+  // one slider: its value (purple more, blue less than the start), the fill from the middle, and − / + disabled at the ends
+  function slider(k, v, start, text) {
+    const r = $('f-' + k), lo = +r.min, hi = +r.max, at = ((v - lo) / (hi - lo)) * 100, d = v - start, box = r.closest('.inp'), f = box.querySelector('.fill'), b = $('v-' + k);
+    const name = box.querySelector('.lab label').textContent, ends = box.querySelectorAll('.ends span');
+    b.textContent = text; b.className = d > 0 ? 'up' : d < 0 ? 'down' : '';
+    f.hidden = !d; f.className = 'fill ' + (d > 0 ? 'up' : 'down'); f.style.left = Math.min(50, at) + '%'; f.style.width = Math.abs(at - 50) + '%';
+    box.querySelectorAll('.pm').forEach((p) => { const down = +p.dataset.s < 0; p.disabled = down ? v <= lo + 1e-9 : v >= hi - 1e-9; p.setAttribute('aria-label', `${name}: one notch ${(down ? ends[0] : ends[2]).textContent.toLowerCase()}`); });
+    r.setAttribute('aria-valuetext', text);
+  }
   function draw() {
     const R = compute(S);
     if (!base) base = compute(DEF);
     // inputs show their values
     $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-fr').value = S.fr; $('f-aht').value = S.aht; $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
-    $('v-ev').textContent = S.ev ? `+${S.ev}%` : 'None'; $('v-fr').textContent = S.fr ? `+${S.fr}%` : 'None';
-    $('v-aht').textContent = S.aht ? signed(S.aht, 0, '%') : 'No change'; $('v-sl').textContent = `${S.sl}%`; $('v-shr').textContent = `${S.shr.toFixed(1)}%`;
+    const pctChange = (v) => (v ? signed(v, 0, '%') : 'No change'), pts = (v, start, d) => (v === start ? `${v.toFixed(d)}% (start)` : `${v.toFixed(d)}% (${signed(v - start, d, ' pts')})`);
+    slider('ev', S.ev, 0, pctChange(S.ev)); slider('fr', S.fr, 0, pctChange(S.fr)); slider('aht', S.aht, 0, pctChange(S.aht));
+    slider('sl', S.sl, DEF.sl, pts(S.sl, DEF.sl, 0)); slider('shr', S.shr, DEF.shr, pts(S.shr, DEF.shr, 1));
     $('f-meth').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.meth));
     $('n-meth').textContent = METH.find((x) => x[0] === S.meth)[2];
     drawChain(R); step1(R); step2(R); step3(R); step4(R); step5(R);
@@ -395,7 +425,7 @@
     svg += `<rect class="selbox" x="${sx}" y="${T - 4}" width="${iw / nD}" height="${ih + 4}" rx="3"/><text class="lab sel" x="${tx}" y="${T - 10}" text-anchor="middle">${esc(tag)}</text>`;
     test.forEach((r, i) => { if (r.v == null) return; svg += `<rect class="hit" data-i="${i}" x="${x(i) - iw / nD / 2}" y="${T}" width="${iw / nD}" height="${ih}" tabindex="0" role="button" aria-label="${esc(`${Site.dayName(r.d)}: ${n(r.v)} calls, forecast ${n(fc[i])}. Staff this day.`)}"/>`; });
     $('c-day').innerHTML = svg + '</svg>';
-    $('lg-day').innerHTML = `<span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" class="act"/></svg>Actual calls</span><span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" class="fc"/></svg>Forecast${S.ev ? `, including +${S.ev}% for events` : ''}</span><span><svg width="12" height="14"><rect x="1" y="1" width="10" height="12" rx="2" class="selbox"/></svg>The day the steps below staff. Click another day to change it.</span><span>Phones are closed on Sundays.</span>`;
+    $('lg-day').innerHTML = `<span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" class="act"/></svg>Actual calls</span><span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" class="fc"/></svg>Forecast${S.ev ? `, including ${signed(S.ev, 0, '%')} for events` : ''}</span><span><svg width="12" height="14"><rect x="1" y="1" width="10" height="12" rx="2" class="selbox"/></svg>The day the steps below staff. Click another day to change it.</span><span>Phones are closed on Sundays.</span>`;
     $('c-day').querySelectorAll('.hit').forEach((e) => {
       const i = +e.dataset.i, tip = () => { const r = test[i], er = fc[i] ? ((r.v - fc[i]) / fc[i]) * 100 : null; return `<b>${esc(Site.dayName(r.d))}</b><br>Actual: ${n(r.v)} calls<br>Forecast: ${n(fc[i])}${er != null ? `<br>Calls vs forecast: ${signed(er, 1, '%')}` : ''}`; };
       e.addEventListener('mousemove', (ev) => showTip(tip(), ev.clientX, ev.clientY)); e.addEventListener('mouseleave', hideTip);
@@ -435,16 +465,16 @@
   const mName = () => METH.find((x) => x[0] === S.meth)[1];
   function dayLine(R, html) {
     const b = (t) => (html ? `<b>${esc(t)}</b>` : t), peak = R.sh.indexOf(Math.max(...R.sh)) === R.h;
-    return `The “${mName()}” forecast for ${b(Site.dayName(R.d))}${S.ev ? `, with +${S.ev}% for events,` : ''} is ${b(n(R.dayCalls) + ' calls')}. The ${peak ? 'busiest ' : ''}half hour ${b(halfHour(R.h))} usually gets ${(R.sh[R.h] * 100).toFixed(1)}% of a ${WD[R.wd]}’s calls: ${b(n(R.baseCalls) + ' calls')}. The next steps staff that half hour.`;
+    return `The “${mName()}” forecast for ${b(Site.dayName(R.d))}${S.ev ? `, with ${signed(S.ev, 0, '%')} for events,` : ''} is ${b(n(R.dayCalls) + ' calls')}. The ${peak ? 'busiest ' : ''}half hour ${b(halfHour(R.h))} usually gets ${(R.sh[R.h] * 100).toFixed(1)}% of a ${WD[R.wd]}’s calls: ${b(n(R.baseCalls) + ' calls')}. The next steps staff that half hour.`;
   }
 
   // ---------- Step 2 ----------
   function step2(R) {
     $('s2').textContent = `Phone calls answered by reason for calling, ${fmt.month(addM(S.m, -2))} and ${fmt.month(addM(S.m, -1))}, largest first.`;
     const w = mix.map((r) => ({ ...r, w: r.share * (r.k === FRAUD ? 1 + S.fr / 100 : 1) })), wt = w.reduce((s, r) => s + r.w, 0);
-    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Average handle time</th>${S.fr ? '<th>Share with more fraud calls</th>' : ''}</tr></thead><tbody>${w.map((r) => `<tr${r.k === FRAUD && S.fr ? ' class="me"' : ''}><td>${esc(r.k)}</td><td>${(r.share * 100).toFixed(1)}%</td><td>${dur(r.aht)}</td>${S.fr ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}</tr>`).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${dur(R.mixAht)}</td>${S.fr ? `<td>${dur(R.aht0)}</td>` : ''}</tr></tbody></table>`;
+    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Average handle time</th>${S.fr ? '<th>Share after the change</th>' : ''}</tr></thead><tbody>${w.map((r) => `<tr${r.k === FRAUD && S.fr ? ' class="me"' : ''}><td>${esc(r.k)}</td><td>${(r.share * 100).toFixed(1)}%</td><td>${dur(r.aht)}</td>${S.fr ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}</tr>`).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${dur(R.mixAht)}</td>${S.fr ? `<td>${dur(R.aht0)}</td>` : ''}</tr></tbody></table>`;
     const parts = [];
-    if (S.fr) parts.push(`With ${S.fr}% more fraud & dispute calls, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}, because these calls run long.`);
+    if (S.fr) parts.push(`With ${Math.abs(S.fr)}% ${S.fr > 0 ? 'more' : 'fewer'} fraud & dispute calls, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}, because these calls run long.`);
     if (S.aht) parts.push(`A ${signed(S.aht, 0, '%')} change in handle time makes the average <b>${dur(R.aht)}</b>.`);
     if (!parts.length) parts.push(`The average call takes <b>${dur(R.aht)}</b>. Try the sliders: more of a long call type raises the average even when nothing else changes.`);
     $('say2').innerHTML = parts.join(' ');
@@ -529,6 +559,13 @@
   on('f-meth', 'click', (e) => { const b = e.target.closest('button[data-m]'); if (!b) return; S.meth = b.dataset.m; draw(); $('f-meth').querySelector(`[data-m="${S.meth}"]`).focus({ preventScroll: true }); });
   on('tbl-acc', 'click', (e) => { const r = e.target.closest('[data-m]'); if (!r) return; S.meth = r.dataset.m; draw(); });
   for (const [id, k] of [['f-ev', 'ev'], ['f-fr', 'fr'], ['f-aht', 'aht'], ['f-sl', 'sl'], ['f-shr', 'shr']]) on(id, 'input', () => { S[k] = +$(id).value; draw(); });
+  // − and + move a slider one notch; at an end, focus moves to the other button
+  document.addEventListener('click', (e) => {
+    const p = e.target.closest('.pm'); if (!p || p.disabled) return;
+    const r = $(p.dataset.for), st = +r.step, v = Math.min(+r.max, Math.max(+r.min, Math.round((+r.value + st * +p.dataset.s) / st) * st));
+    r.value = v; r.dispatchEvent(new Event('input'));
+    if (p.disabled) { const q = p.parentElement.querySelector('.pm:not(:disabled)'); if (q) q.focus(); }
+  });
   on('f-sec', 'change', () => { S.sec = +$('f-sec').value; draw(); });
   on('tb-day', 'click', () => { tblDay = !tblDay; draw(); });
   on('f-reset', 'click', () => { const m = S.m; S = { ...DEF }; if (m !== DEF.m) { S.shr = null; load(false); } else draw(); });
