@@ -477,5 +477,17 @@
     b.hidden = h.hidden = !pick; if (!pick) return;
     b.textContent = pick.label + ' ×'; b.setAttribute('aria-label', `${pick.label}. The whole page shows it. Remove: ${pick.hint.replace(/^Click × to /, '')}`); h.textContent = pick.hint; b.clear = pick.clear;
   }
-  window.Site = { pickChip, dayName, period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
+  // ---------- Low volume (Style Guide) ----------
+  // A value below its KPI's minimum sample is shown in gray with "(low volume)"; hover or keyboard focus gives the count.
+  function lowNote(n, min, unit) {
+    if (n == null || min == null) return 'Based on less data than is needed to rate it, so this can swing widely.';
+    return unit ? `Based on ${fmt.count(n)} ${unit}; ${fmt.count(min)} are needed to rate it, so this can swing widely.` : `Based on ${fmt.count(n)} of the ${fmt.count(min)} needed to rate it, so this can swing widely.`;
+  }
+  // html: the value (or a word); note: from lowNote; bare: the html already says "low volume"
+  function lowVol(html, note, bare) { return `<span class="lowv" tabindex="0" data-tip="${esc(note || lowNote())}">${html}${bare ? '' : ' (low volume)'}</span>`; }
+  for (const [on, off] of [['mouseover', 'mouseout'], ['focusin', 'focusout']]) {
+    document.addEventListener(on, (e) => { const t = e.target.closest && e.target.closest('.lowv[data-tip]'); if (!t) return; const r = t.getBoundingClientRect(); showTip(esc(t.dataset.tip), r.left + r.width / 2, r.bottom + 4); });
+    document.addEventListener(off, (e) => { if (e.target.closest && e.target.closest('.lowv[data-tip]')) hideTip(); });
+  }
+  window.Site = { lowVol, lowNote, pickChip, dayName, period, sortList, monthWindow, ticks, tickStep, linePath, perDay, monthDays, eventKey, zeroAxis, trendAxis, axisNote, setDataThrough, focusKey, restoreFocus, changeMark, downloadCsv, copyLink, renderChrome, fmt, statusOf, STATUS_WORD, changeQuality, infoButton, showTip, hideTip, esc, el, DISCLAIMER, WIKI, currentTheme };
 })();

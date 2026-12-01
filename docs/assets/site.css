@@ -252,3 +252,7 @@ button { font: inherit; color: inherit; }
 /* Sort by lists above tables */
 .sortby { max-width: 100%; } .sortby span { white-space: nowrap; } .sortby select { min-width: 0; max-width: 100%; }
 @media (max-width: 767px) { .tools .sortby { flex: 1 1 100%; } .sortby select { flex: 1; min-height: 44px; } }
+
+/* Low volume: a value below its KPI's minimum sample; hover or focus shows the count (Style Guide) */
+.lowv { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lowv:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; border-radius: 2px; }

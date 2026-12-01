@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.9"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.12">
+<script src="assets/site.js?v=4.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
   .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
@@ -246,7 +246,7 @@
     defaults = { view: 'm', month: lastM, quarter: quarterFor(lastM), cmp: 'prior', kpi: null };
     Site.setDataThrough(DATA.data_through);
     document.getElementById('footer-generated').textContent =
-      `Data through ${fmt.date(DATA.data_through)} · exported ${fmt.date(DATA.generated_at)}, ${fmt.time(DATA.generated_at)} CT · Executive scorecard v1.8`;
+      `Data through ${fmt.date(DATA.data_through)} · exported ${fmt.date(DATA.generated_at)}, ${fmt.time(DATA.generated_at)} CT · Executive scorecard v1.9`;
   }
   const val = (k, m) => (total[k] && total[k][m] ? total[k][m].v : null);
   const nOf = (k, m) => (total[k] && total[k][m] ? total[k][m].n : null);
@@ -627,7 +627,7 @@
       const st = statusOf(kpi, p.v), low = p.n != null && p.n < kpi.minN;
       const evNames = eventsIn(p.m).map((e) => esc(e.name));
       showTip(`<b>${pName(p.m)}</b><br>${esc(kpi.short)}: <b>${fmt.value(p.v, kpi.format, true)}</b>${isTotal(kpi) ? ` a day<br>Total: ${fmt.value(val(kpi.id, p.m), kpi.format, true)}` : ''}` +
-        (kpi.target != null ? `<br><span class="status ${low ? 'none' : st}">${low ? 'Too few to rate' : STATUS_WORD[st]}</span> target ${esc(kpi.targetLabel)}` : '') +
+        (kpi.target != null ? `<br><span class="status ${low ? 'none' : st}">${low ? 'Low volume' : STATUS_WORD[st]}</span> target ${esc(kpi.targetLabel)}` : '') +
         (p.n != null && kpi.minN ? `<br>n = ${fmt.count(p.n)}${low ? ', below ' + kpi.minN : ''}` : '') +
         (evNames.length ? `<br><span class="muted">Events: ${evNames.join(', ')}</span>` : ''), clientX, clientY);
     };
@@ -694,7 +694,7 @@
     const hasT = kpi.target != null, range = hasT && Array.isArray(kpi.target);
     const rangeText = range ? `${fmt.value(kpi.target[0], kpi.format)}–${fmt.value(kpi.target[1], kpi.format)}` : '';
     host.innerHTML = `<h3>${esc(kpi.short)} by ${esc(d.dim.toLowerCase())}, ${pName(m)}</h3>
-      <div class="sub">${highIsBad ? 'Highest' : 'Lowest'} first.${hasT ? (range ? ` The shaded band is the target range (${rangeText}).` : ` The dashed line is the target (${esc(kpi.targetLabel)}).`) : ' This KPI has no target.'} Grey bars have fewer than ${kpi.minN} ${unitN} and are not rated. Hover over or tap a row for its ${unitN}.</div>
+      <div class="sub">${highIsBad ? 'Highest' : 'Lowest'} first.${hasT ? (range ? ` The shaded band is the target range (${rangeText}).` : ` The dashed line is the target (${esc(kpi.targetLabel)}).`) : ' This KPI has no target.'} Gray bars are low volume (fewer than ${kpi.minN} ${unitN}) and are not rated. Hover over or tap a row for its ${unitN}.</div>
       <div class="chart" id="driver-chart"></div>
       <div class="dr-key">${hasT ? (range ? `<span><i class="k-band"></i>Target range ${rangeText}</span>` : `<span><i class="k-line"></i>Target ${esc(kpi.targetLabel)}</span>`) : ''}<span>Bars start at zero</span></div>`;
     const ch = host.querySelector('#driver-chart');
@@ -711,7 +711,7 @@
     if (tk[0] > a0 + 1e-9) tk.unshift(+(tk[0] - step).toFixed(8));
     const lo = tk[0], hi = tk[tk.length - 1];
     const x = (v) => x0 + ((v - lo) / (hi - lo)) * iw;
-    const say = rows.map((r) => { const low = r.n < kpi.minN, g = gapToTarget(kpi, r.v); return `${r.name}: ${fmt.value(r.v, kpi.format)}${low ? ', too few to rate' : hasT ? `, ${STATUS_WORD[statusOf(kpi, r.v)].toLowerCase()}${g && g !== 'Met' ? ', ' + g + ' target' : ''}` : ''}`; }).join('; ');
+    const say = rows.map((r) => { const low = r.n < kpi.minN, g = gapToTarget(kpi, r.v); return `${r.name}: ${fmt.value(r.v, kpi.format)}${low ? ', low volume, not rated' : hasT ? `, ${STATUS_WORD[statusOf(kpi, r.v)].toLowerCase()}${g && g !== 'Met' ? ', ' + g + ' target' : ''}` : ''}`; }).join('; ');
     const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': `${kpi.short} by ${d.dim.toLowerCase()}, ${pName(m)}. ${say}.` }, ch);
     // column headings; the value axis sits under the bar heading
     const head = (t, xx, anchor) => { const e = svgEl('text', { class: 'dr-head', x: xx, y: 12, 'text-anchor': anchor || 'start' }, svg); e.textContent = t; };
@@ -738,12 +738,12 @@
       vt.textContent = fmt.value(r.v, kpi.format);
       if (gapW) { const gt = svgEl('text', { class: 'dr-gap', x: cx + valW + 6, y: yy + 20 }, svg); gt.textContent = g; }
       if (hasT) {
-        const sw = low ? 'Too few' : phone ? { good: '✓ On', watch: '! Watch', off: '✕ Off' }[st] : { good: '✓ On target', watch: '! Watch', off: '✕ Off target' }[st];
+        const sw = low ? 'Low volume' : phone ? { good: '✓ On', watch: '! Watch', off: '✕ Off' }[st] : { good: '✓ On target', watch: '! Watch', off: '✕ Off target' }[st];
         const t2 = svgEl('text', { class: 'dr-st ' + st, x: sx, y: ty, 'text-anchor': sAnchor }, svg); t2.textContent = sw;
       }
       const hz = svgEl('rect', { x: 0, y: yy, width: W, height: rowH, fill: 'transparent' }, svg);
       hz.addEventListener('mousemove', (ev) => showTip(`<b>${esc(r.name)}</b><br>${esc(kpi.short)}: <b>${fmt.value(r.v, kpi.format, true)}</b>` +
-        (hasT ? `<br><span class="status ${st}">${low ? 'Too few to rate' : STATUS_WORD[st]}</span>${!low && g && g !== 'Met' ? ` ${g} target` : ''}` : '') + `<br>${fmt.count(r.n)} ${unitN}`, ev.clientX, ev.clientY));
+        (hasT ? `<br><span class="status ${st}">${low ? 'Low volume' : STATUS_WORD[st]}</span>${!low && g && g !== 'Met' ? ` ${g} target` : ''}` : '') + `<br>${fmt.count(r.n)} ${unitN}`, ev.clientX, ev.clientY));
       hz.addEventListener('mouseleave', hideTip);
     });
   }
@@ -758,13 +758,13 @@
     });
     host.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="csv-btn" type="button">Download CSV</button></div>
       <div class="tbl-wrap" tabindex="0" role="region" aria-label="Values by ${unit()}"><table><thead><tr><th scope="col">${state.view === 'q' ? 'Quarter' : 'Month'}</th><th scope="col">${esc(kpi.short)}</th>${kpi.target != null ? '<th scope="col">Status</th>' : ''}${isTotal(kpi) ? '<th scope="col">Average per day</th>' : ''}<th scope="col">Sample (n)</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${pName(r.m)}</td><td class="${r.low ? 'low' : ''}">${fmt.value(r.v, kpi.format, true)}</td>${isTotal(kpi) ? `<td>${fmt.value(r.v == null ? null : r.v / pDays(r.m), kpi.format, true)}</td>` : ''}${kpi.target != null ? `<td><span class="status ${r.st}">${r.low ? 'Too few' : STATUS_WORD[r.st]}</span></td>` : ''}<td>${r.n != null ? fmt.count(r.n) : '–'}</td></tr>`).join('')}
+      ${rows.map((r) => `<tr><td>${pName(r.m)}</td><td class="${r.low ? 'low' : ''}">${fmt.value(r.v, kpi.format, true)}</td>${isTotal(kpi) ? `<td>${fmt.value(r.v == null ? null : r.v / pDays(r.m), kpi.format, true)}</td>` : ''}${kpi.target != null ? `<td><span class="status ${r.st}">${r.low ? 'Low volume' : STATUS_WORD[r.st]}</span></td>` : ''}<td>${r.n != null ? fmt.count(r.n) : '–'}</td></tr>`).join('')}
       </tbody></table></div>`;
     host.querySelector('#csv-btn').addEventListener('click', () => {
       const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
       const lines = ['# ' + DISCLAIMER, `# Executive scorecard · ${kpi.name} · ${pName(ms[0])} to ${pName(ms[ms.length - 1])} · data through ${DATA.data_through}`,
         [unit(), kpi.id, 'status', 'n'].join(',')];
-      rows.slice().reverse().forEach((r) => lines.push([r.m, r.v ?? '', r.low ? 'too few' : STATUS_WORD[r.st], r.n ?? ''].map(q).join(',')));
+      rows.slice().reverse().forEach((r) => lines.push([r.m, r.v ?? '', r.low ? 'low volume' : STATUS_WORD[r.st], r.n ?? ''].map(q).join(',')));
       const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

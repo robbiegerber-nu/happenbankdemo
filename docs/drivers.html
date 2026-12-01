@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.9"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.12">
+<script src="assets/site.js?v=4.0"></script>
 <script src="assets/drivers.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -165,7 +165,7 @@
     if (DIMS.includes(p.get('by'))) S.by = p.get('by'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     for (const d of DIMS) if (p.getAll(d).length) S.f[d] = p.getAll(d);
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.6`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Performance driver explorer v1.7`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The explorer data could not be loaded. ' + e.message; }
@@ -250,7 +250,7 @@
     $('s-head').append(Site.infoButton(k));
     const st = small ? 'none' : statusOf(k, t.R1), q = ch ? (ch.flat ? 'flat' : good(ch.delta)) : 'neutral';
     const bf = cur.byF, mix = bf ? bf.rows.reduce((s, r) => s + r.mix, 0) : null, rate = bf ? bf.rows.reduce((s, r) => s + r.rate, 0) : null;
-    $('kpi').innerHTML = `<span class="v">${V(t.R1)}</span>${k.target == null ? '' : `<span class="status ${st}">${small ? 'Too few to rate' : STATUS_WORD[st]}</span>`}
+    $('kpi').innerHTML = `<span class="v">${V(t.R1)}</span>${k.target == null ? '' : `<span class="status ${st}">${small ? 'Low volume' : STATUS_WORD[st]}</span>`}
       <span class="chg ${small ? 'neutral' : q}">${!ch ? 'No earlier month to compare' : ch.flat ? 'No change vs ' + cmpName() : Site.changeMark(small ? '' : q, `${ch.delta > 0 ? '▲' : '▼'} ${ch.text} vs ${cmpName()}${k.format === 'count' && cur.c && Site.perDay(t.R1, Site.monthDays(cur.m), t.R0, Site.monthDays(cur.c)) ? ` (${Site.perDay(t.R1, Site.monthDays(cur.m), t.R0, Site.monthDays(cur.c))})` : ''}`)}</span>
       ${cur.hasCmp && P().scale != null && bf && bf.change != null ? `<span class="p">By ${esc(S.by.toLowerCase())}: mix ${C(mix)} · rate ${C(rate)}</span>` : ''}`;
     $('so').innerHTML = soWhat(small);
@@ -396,7 +396,7 @@
   }
   function rowTip(r) {
     const k = K();
-    return `<b>${esc(r.key)}</b><br>${fmt.month(cur.m)}: <b>${V(r.v1, true)}</b> (n = ${fmt.count(r.n1)})<br>${cmpName()}: ${V(r.v0, true)} (n = ${fmt.count(r.n0)})<br>Contribution: <b>${C(r.total)}</b>${P().scale == null ? '' : `<br>Mix ${C(r.mix)} · rate ${C(r.rate)}`}${lowRow(r) ? `<br>Below the minimum sample of ${k.minN}` : ''}<br><span class="muted">Click to filter; Ctrl + click adds</span>`;
+    return `<b>${esc(r.key)}</b><br>${fmt.month(cur.m)}: <b>${V(r.v1, true)}</b> (n = ${fmt.count(r.n1)})<br>${cmpName()}: ${V(r.v0, true)} (n = ${fmt.count(r.n0)})<br>Contribution: <b>${C(r.total)}</b>${P().scale == null ? '' : `<br>Mix ${C(r.mix)} · rate ${C(r.rate)}`}${lowRow(r) ? `<br>Low volume: fewer than the ${k.minN} needed to rate` : ''}<br><span class="muted">Click to filter; Ctrl + click adds</span>`;
   }
 
   function renderBreak() {
@@ -410,7 +410,7 @@
       rows.map((r, i) => { const low = lowRow(r), n = nextLevel(dim, r.key), st = low ? 'none' : statusOf(k, r.v1), ic = low || k.target == null ? '' : ' ' + { good: '✓', watch: '!', off: '✕' }[st];
         const sup = dim === 'Team' ? (Object.values(META.t).find((t) => t.name === r.key) || {}).extra : null;
         return `<tr class="${sel ? (sel.includes(r.key) ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="b|${esc(r.key)}" data-i="${i}" aria-pressed="${!!(sel && sel.includes(r.key))}">${esc(r.key)}</button>${sup ? `<div class="muted">Supervisor: ${esc(sup)}</div>` : ''}</td>
-        <td class="${low ? 'low' : ''}">${V(r.v1, true)}${ic ? `<span aria-hidden="true">${ic}</span><span class="sr-only"> ${STATUS_WORD[st]}</span>` : ''}${low ? ' (too few)' : ''}</td><td class="${low ? 'low' : ''}">${V(r.v0, true)}</td><td>${(r.s1 * 100).toFixed(1)}%</td><td>${(r.s0 * 100).toFixed(1)}%</td>${ratio ? `<td>${C(r.mix)}</td><td>${C(r.rate)}</td>` : ''}<td><b>${C(r.total)}</b></td><td>${fmt.count(r.n1)}</td><td>${n ? `<button type="button" class="drill" data-drill="${i}" aria-label="Drill down into ${esc(r.key)} by ${n.toLowerCase()}">Drill down ▸</button>` : ''}</td></tr>`; }).join('') +
+        <td class="${low ? 'low' : ''}">${V(r.v1, true)}${ic ? `<span aria-hidden="true">${ic}</span><span class="sr-only"> ${STATUS_WORD[st]}</span>` : ''}${low ? ' ' + Site.lowVol('(low volume)', Site.lowNote(), true) : ''}</td><td class="${low ? 'low' : ''}">${V(r.v0, true)}</td><td>${(r.s1 * 100).toFixed(1)}%</td><td>${(r.s0 * 100).toFixed(1)}%</td>${ratio ? `<td>${C(r.mix)}</td><td>${C(r.rate)}</td>` : ''}<td><b>${C(r.total)}</b></td><td>${fmt.count(r.n1)}</td><td>${n ? `<button type="button" class="drill" data-drill="${i}" aria-label="Drill down into ${esc(r.key)} by ${n.toLowerCase()}">Drill down ▸</button>` : ''}</td></tr>`; }).join('') +
       `</tbody></table>`;
     cur.rows = rows;
     const skipAgent = ['Team', 'Site'].includes(dim) && CUST.some((c) => S.f[c]);
@@ -435,7 +435,7 @@
         if (r.w != null) el('line', { class: 'tick0', x1: x(r.w), x2: x(r.w), y1: yy + 3, y2: yy + rowH - 3 }, g);
         text(g, W - vw + 8, yy + 17, r.low ? 'n<' + k.minN : V(r.v), r.low ? 't m' : 't s');
         const h = el('rect', { class: 'hit', x: 0, y: yy, width: W, height: rowH, tabindex: 0, 'data-k': 'm|' + dim + '|' + r.key, role: 'button', 'aria-pressed': !!(sel && sel.includes(r.key)), 'aria-label': `${r.key}: ${V(r.v)}. Filter to this ${dim.toLowerCase()}` }, s);
-        tipOn(h, () => `<b>${esc(r.key)}</b><br>${fmt.month(cur.m)}: <b>${V(r.v, true)}</b> (n = ${fmt.count(r.p.n)})${r.w != null ? `<br>${cmpName()}: ${V(r.w, true)}` : ''}${r.low ? `<br>Below the minimum sample of ${k.minN}` : ''}<br><span class="muted">Click to filter; Ctrl + click adds</span>`, (e) => toggle(dim, r.key, e.ctrlKey || e.metaKey));
+        tipOn(h, () => `<b>${esc(r.key)}</b><br>${fmt.month(cur.m)}: <b>${V(r.v, true)}</b> (n = ${fmt.count(r.p.n)})${r.w != null ? `<br>${cmpName()}: ${V(r.w, true)}` : ''}${r.low ? `<br>Low volume: fewer than the ${k.minN} needed to rate` : ''}<br><span class="muted">Click to filter; Ctrl + click adds</span>`, (e) => toggle(dim, r.key, e.ctrlKey || e.metaKey));
       });
     });
   }

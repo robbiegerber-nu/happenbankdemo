@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.9"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.12">
+<script src="assets/site.js?v=4.0"></script>
 <script src="assets/spc.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -179,7 +179,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.4`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.5`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -288,14 +288,14 @@
     $('ax-main').hidden = true; $('c-main').hidden = $('lg-main').hidden = tblMain; $('tbl-main').hidden = $('csv-main').hidden = !tblMain;
     $('tb-main').textContent = tblMain ? 'View as chart' : 'View as table'; $('tb-main').setAttribute('aria-pressed', tblMain);
     if (tblMain) $('tbl-main').innerHTML = `<table><thead><tr><th scope="col">${isWeek() ? 'Week' : 'Day'}</th><th scope="col">${esc(M.k.short)}</th><th scope="col">Center</th><th scope="col">LCL</th><th scope="col">UCL</th><th scope="col" class="l">Signal</th></tr></thead><tbody>` +
-      r.pts.slice().reverse().map((p) => `<tr><td>${dateName(p.t)}${p.inPeriod ? '' : ' (baseline)'}</td><td class="${p.low ? 'low' : ''}">${V(p.v, true)}${p.low ? ' (too few)' : ''}</td>${r.lim ? [r.lim.center, p.l.lcl, p.l.ucl].map((v) => `<td>${V(v, true)}</td>`).join('') : '<td>–</td><td>–</td><td>–</td>'}<td class="l">${sigHtml(p)}</td></tr>`).join('') + '</tbody></table>';
+      r.pts.slice().reverse().map((p) => `<tr><td>${dateName(p.t)}${p.inPeriod ? '' : ' (baseline)'}</td><td class="${p.low ? 'low' : ''}">${p.low ? Site.lowVol(V(p.v, true), Site.lowNote(p.k, M.k.minN)) : V(p.v, true)}</td>${r.lim ? [r.lim.center, p.l.lcl, p.l.ucl].map((v) => `<td>${V(v, true)}</td>`).join('') : '<td>–</td><td>–</td><td>–</td>'}<td class="l">${sigHtml(p)}</td></tr>`).join('') + '</tbody></table>';
     else { chart($('c-main'), r, false); legend(r); Site.axisNote($('ax-main'), { edge: r.edge }); }
   }
   const sigHtml = (p) => p.sig.length ? `<span class="status ${p.sig.includes('outside') ? 'off' : 'watch'}">${p.sig.map((s) => RULE[s]).join(', ')}</span>` : '';
   function legend(r) {
     const i = (inner) => `<svg width="20" height="14" aria-hidden="true">${inner}</svg>`;
     $('lg-main').innerHTML = [[`<line class="c-line" x1="0" x2="20" y1="7" y2="7"/>`, M.k.short], ['<line class="c-cl" x1="0" x2="20" y1="7" y2="7"/>', 'Center line'], ['<line class="c-lim" x1="0" x2="20" y1="7" y2="7"/>', `Limits (${+S.sigma}σ)`],
-      ['<path class="c-out" d="M10,0L17,7L10,14L3,7Z"/>', 'Outside the limits'], ['<circle class="c-run" cx="10" cy="7" r="4.5"/>', 'Run-rule signal'], ['<circle class="c-low" cx="10" cy="7" r="3.5"/>', 'Too few to rate'], ...(r.beyond ? [['<path class="c-low" d="M6,11h8l-4,-7Z"/>', 'Too few, beyond the scale']] : []),
+      ['<path class="c-out" d="M10,0L17,7L10,14L3,7Z"/>', 'Outside the limits'], ['<circle class="c-run" cx="10" cy="7" r="4.5"/>', 'Run-rule signal'], ['<circle class="c-low" cx="10" cy="7" r="3.5"/>', 'Low volume'], ...(r.beyond ? [['<path class="c-low" d="M6,11h8l-4,-7Z"/>', 'Low volume, beyond the scale']] : []),
       ...(S.base === 'self' ? [] : [['<rect class="c-base" style="fill-opacity:.18" width="20" height="14"/>', 'Baseline']])].map(([a, b]) => `<span>${i(a)}${esc(b)}</span>`).join('');
   }
 
@@ -345,7 +345,7 @@
     $('l-split').innerHTML = out.length ? `<b>${out.length} of ${list.length} ${PLURAL[S.dim]}</b> differ from the center by more than their daily variation explains. Furthest: ${esc(far.name)} at ${V(far.value)}.` : `<b>No ${esc(S.dim.toLowerCase())}</b> differs from the center by more than its daily variation explains.`;
     if (tblSplit) {
       $('tbl-split').innerHTML = `<table><thead><tr><th scope="col">${esc(S.dim)}</th><th scope="col">${esc(M.k.short)}</th><th scope="col">Center</th><th scope="col">LCL</th><th scope="col">UCL</th><th scope="col" class="l">Signal</th><th scope="col">Days</th></tr></thead><tbody>` +
-        list.map((r) => `<tr><td>${esc(r.name)}</td><td class="${r.low ? 'low' : ''}">${V(r.value, true)}</td><td>${V(r.center, true)}</td><td>${V(r.lcl, true)}</td><td>${V(r.ucl, true)}</td><td class="l">${r.low ? 'Too few to rate' : r.out ? `<span class="status off">${r.value > r.ucl ? 'Above' : 'Below'} the limits</span>` : 'Within limits'}</td><td>${r.days}</td></tr>`).join('') + '</tbody></table>';
+        list.map((r) => `<tr><td>${esc(r.name)}</td><td class="${r.low ? 'low' : ''}">${V(r.value, true)}</td><td>${V(r.center, true)}</td><td>${V(r.lcl, true)}</td><td>${V(r.ucl, true)}</td><td class="l">${r.low ? 'Low volume, not rated' : r.out ? `<span class="status off">${r.value > r.ucl ? 'Above' : 'Below'} the limits</span>` : 'Within limits'}</td><td>${r.days}</td></tr>`).join('') + '</tbody></table>';
       return;
     }
     const host = $('c-split'); host.innerHTML = '<div class="chart"></div>'; const box = host.firstChild;
@@ -361,7 +361,7 @@
       if (r.out) el('path', { class: 'c-out', d: diamond(x(i), y(r.value), 8) }, s); else el('circle', { class: r.low ? 'c-low' : 'c-pt', cx: x(i), cy: y(r.value), r: 5 }, s);
       wrap(r.name, Math.max(8, Math.floor(step / 6.4))).slice(0, 4).forEach((line, j) => { const g = el('g', { class: 'ax' }, s); text(g, x(i), H - m.b + 20 + j * 14, line, '', 'middle'); });
       const hit = el('rect', { x: m.l + step * i, y: m.t, width: step, height: ih, fill: 'transparent', tabindex: 0, role: 'img', 'aria-label': `${r.name}: ${V(r.value, true)}, limits ${V(r.lcl)} to ${V(r.ucl)}${r.out ? ', outside the limits' : ''}` }, s);
-      const tip = (ev) => { const bx = hit.getBoundingClientRect(); showTip(`<b>${esc(r.name)}</b><br>${esc(M.k.short)}: <b>${V(r.value, true)}</b><br>Center ${V(r.center)} · limits ${V(r.lcl)} to ${V(r.ucl)}<br>${r.low ? 'Too few to rate' : r.out ? `<span class="status off">${r.value > r.ucl ? 'Above' : 'Below'} the limits</span>` : 'Within limits'}<br>${r.days} days · ${nText(r)}`, ev.clientX ?? bx.left, ev.clientY ?? bx.top); };
+      const tip = (ev) => { const bx = hit.getBoundingClientRect(); showTip(`<b>${esc(r.name)}</b><br>${esc(M.k.short)}: <b>${V(r.value, true)}</b><br>Center ${V(r.center)} · limits ${V(r.lcl)} to ${V(r.ucl)}<br>${r.low ? 'Low volume, not rated' : r.out ? `<span class="status off">${r.value > r.ucl ? 'Above' : 'Below'} the limits</span>` : 'Within limits'}<br>${r.days} days · ${nText(r)}`, ev.clientX ?? bx.left, ev.clientY ?? bx.top); };
       hit.addEventListener('mousemove', tip); hit.addEventListener('focus', tip); hit.addEventListener('mouseleave', hideTip); hit.addEventListener('blur', hideTip);
     });
     const lg = document.createElement('div'); lg.className = 'legend'; lg.innerHTML = `<span><svg width="20" height="14" aria-hidden="true"><line class="c-lim" x2="20" y1="7" y2="7"/></svg>Limits (${+S.sigma}σ)</span><span><svg width="20" height="14" aria-hidden="true"><path class="c-out" d="M10,0L17,7L10,14L3,7Z"/></svg>Outside the limits</span><span><svg width="20" height="14" aria-hidden="true"><circle class="c-pt" cx="10" cy="7" r="5"/></svg>Within limits</span>`; host.append(lg);
@@ -444,7 +444,7 @@
     const cross = el('line', { class: 'c-cross', y1: m.t, y2: m.t + ih, visibility: 'hidden' }, s);
     const tip = (p, cx, cy) => { cross.setAttribute('x1', x(p.t)); cross.setAttribute('x2', x(p.t)); cross.setAttribute('visibility', 'visible');
       const ev = EV.filter((e) => ts(e.start) <= p.t + (isWeek() ? 6 * DAY : 0) && ts(e.end) >= p.t);
-      showTip(`<b>${dateName(p.t)}</b>${p.inPeriod ? '' : ' · baseline'}<br>${esc(M.k.short)}: <b>${V(p.v, true)}</b>${p.l ? `<br>Center ${V(r.lim.center, true)} · limits ${V(p.l.lcl, true)} to ${V(p.l.ucl, true)}` : ''}${p.low ? `<br>Too few to rate (n = ${fmt.count(p.k)}, below ${M.k.minN})` : nText(p) ? '<br>' + nText(p) : ''}${p.sig.length ? '<br>' + sigHtml(p) : ''}${ev.length ? `<br><span class="muted">Events: ${ev.map((e) => esc(e.name)).join(', ')}</span>` : ''}`, cx, cy); };
+      showTip(`<b>${dateName(p.t)}</b>${p.inPeriod ? '' : ' · baseline'}<br>${esc(M.k.short)}: <b>${V(p.v, true)}</b>${p.l ? `<br>Center ${V(r.lim.center, true)} · limits ${V(p.l.lcl, true)} to ${V(p.l.ucl, true)}` : ''}${p.low ? `<br>Low volume: ${fmt.count(p.k)} of the ${M.k.minN} needed to rate` : nText(p) ? '<br>' + nText(p) : ''}${p.sig.length ? '<br>' + sigHtml(p) : ''}${ev.length ? `<br><span class="muted">Events: ${ev.map((e) => esc(e.name)).join(', ')}</span>` : ''}`, cx, cy); };
     const hit = el('rect', { x: m.l, y: m.t, width: iw, height: ih, fill: 'transparent', ...(small ? {} : { tabindex: 0, role: 'application', 'aria-label': 'Use left and right arrow keys to move between points' }) }, s);
     let at = pts.length - 1;
     const move = (ev) => { const bx = s.getBoundingClientRect(), tx = t0 + ((ev.clientX - bx.left) * W / bx.width - m.l) / iw * (t1 - t0); at = pts.reduce((best, p, i) => (Math.abs(p.t - tx) < Math.abs(pts[best].t - tx) ? i : best), 0); tip(pts[at], ev.clientX, ev.clientY); };
@@ -475,9 +475,9 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && more.open) { more.open = false; more.querySelector('summary').focus(); } });
   const about = (what) => `Process stability monitor · ${M.k.name} · ${what} · ${range(windowOf().s, windowOf().e)} · ${S.sigma} sigma · ${grainWord()} · baseline ${$('f-base').selectedOptions[0].textContent} · data through ${THROUGH}`;
   $('csv-main').addEventListener('click', () => Site.downloadCsv('process-stability_' + S.metric, THROUGH, about(mainData.name), [isWeek() ? 'week_start' : 'day', 'part', S.metric, 'center', 'lcl', 'ucl', 'n', 'samples', 'signal'],
-    mainData.pts.slice().reverse().map((p) => [iso(p.t), p.inPeriod ? 'period' : 'baseline', p.v, mainData.lim && mainData.lim.center, p.l && p.l.lcl, p.l && p.l.ucl, p.n, p.k, p.low ? 'too few' : p.sig.map((s) => RULE[s]).join('; ')])));
+    mainData.pts.slice().reverse().map((p) => [iso(p.t), p.inPeriod ? 'period' : 'baseline', p.v, mainData.lim && mainData.lim.center, p.l && p.l.lcl, p.l && p.l.ucl, p.n, p.k, p.low ? 'low volume' : p.sig.map((s) => RULE[s]).join('; ')])));
   $('csv-split').addEventListener('click', () => S.view === 'cat'
-    ? Site.downloadCsv('process-stability_' + S.metric + '_by-category', THROUGH, about('by ' + S.dim), [S.dim, S.metric, 'center', 'lcl', 'ucl', 'signal', 'days', 'n'], splitData.map((r) => [r.name, r.value, r.center, r.lcl, r.ucl, r.low ? 'too few' : r.out ? 'outside' : '', r.days, r.n]))
+    ? Site.downloadCsv('process-stability_' + S.metric + '_by-category', THROUGH, about('by ' + S.dim), [S.dim, S.metric, 'center', 'lcl', 'ucl', 'signal', 'days', 'n'], splitData.map((r) => [r.name, r.value, r.center, r.lcl, r.ucl, r.low ? 'low volume' : r.out ? 'outside' : '', r.days, r.n]))
     : Site.downloadCsv('process-stability_' + S.metric + '_panels', THROUGH, about('by ' + S.dim), [S.dim, 'period_value', 'center', 'outside_limits', 'run_rules', 'usable_points'], splitData.map((r) => [r.name, total(r), r.lim && r.lim.center, r.lim && r.out.length, r.lim && r.run.length, r.usable])));
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (M) render(); }, 150); });
 })();

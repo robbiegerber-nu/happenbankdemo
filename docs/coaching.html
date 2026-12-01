@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.9"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.12">
+<script src="assets/site.js?v=4.0"></script>
 <script src="assets/coaching.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -179,7 +179,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.5`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.6`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -196,7 +196,7 @@
   const WORD = { adherence: ['Below', 'Above'], fcr: ['Below', 'Above'], csat: ['Below', 'Above'], quality: ['Below', 'Above'], aht: ['Longer', 'Shorter'], transfer: ['More', 'Fewer'] };
   const sig = (m, p) => C.signal(m, p, kpi(m).minN);
   const MARK = { worse: '◆', better: '▲', similar: '', few: '' };
-  const mark = (m, s) => (s === 'few' ? 'too few' : s === 'similar' ? 'similar' : `${MARK[s]} ${WORD[m][s === 'worse' ? 0 : 1].toLowerCase()}`);
+  const mark = (m, s) => (s === 'few' ? 'low volume' : s === 'similar' ? 'similar' : `${MARK[s]} ${WORD[m][s === 'worse' ? 0 : 1].toLowerCase()}`);
   function windows() {
     const n = +S.per, i = IDX.months.indexOf(S.end);
     W = { ms: span(S.end, n), q: span(S.end, 3), last: lastDay(S.end) };
@@ -243,10 +243,10 @@
     const keep = (a) => ok(a), now = tot(W.ms, keep), was = W.prev ? tot(W.prev, keep) : null, host = $('tiles'); host.innerHTML = '';
     for (const m of METRICS) {
       const k = kpi(m), v = C.value(m, now), lo = few(m, now), pv = was && !few(m, was) ? C.value(m, was) : null, ch = pv == null || v == null ? null : fmt.change(v, pv, k.format), q = ch ? changeQuality(k, v, pv, ch) : 'neutral';
-      const st = k.target == null ? '' : `<span class="status ${lo ? 'none' : statusOf(k, v)}">${lo ? 'Too few' : STATUS_WORD[statusOf(k, v)]}</span>`;
+      const st = k.target == null ? '' : `<span class="status ${lo ? 'none' : statusOf(k, v)}">${lo ? 'Low volume' : STATUS_WORD[statusOf(k, v)]}</span>`;
       const foc = cur.people.filter((x) => consistent(x, m)).length;
       const t = document.createElement('div'); t.className = 'tile' + (S.metric === m ? ' sel' : '');
-      t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${V(m, v)}</div>${st}<div class="m">${k.target == null ? 'No target' : 'Target ' + esc(k.targetLabel)}${lo ? ` · n = ${fmt.count(C.n(m, now))}, below ${k.minN}` : ''}</div>${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} vs prior ${S.per === '1' ? 'month' : '3 months'}`)}</span>` : ''}<div class="m">${foc} ${foc === 1 ? 'agent' : 'agents'} with a consistent gap</div>`;
+      t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${V(m, v)}</div>${st}<div class="m">${k.target == null ? 'No target' : 'Target ' + esc(k.targetLabel)}${lo ? ` · Low volume: ${fmt.count(C.n(m, now))} of the ${k.minN} needed to rate` : ''}</div>${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} vs prior ${S.per === '1' ? 'month' : '3 months'}`)}</span>` : ''}<div class="m">${foc} ${foc === 1 ? 'agent' : 'agents'} with a consistent gap</div>`;
       t.querySelector('.tile-top').append(Site.infoButton(k)); t.addEventListener('click', (e) => { if (!e.target.closest('.info-btn') && S.metric !== m) { S.metric = m; go(); } }); host.append(t);
     }
   }
@@ -275,7 +275,7 @@
     el('path', { class: 'dot ' + (x.ramp ? 'ramp' : s) + (S.agent === x.a.id ? ' on' : ''), d: shape(x.ramp ? '' : s, px, py, 4.5) }, svg);
     return el('circle', { class: 'hit', cx: px, cy: py, r: 8, tabindex: -1, 'data-k': `${cls}|${x.a.id}`, role: 'button', 'aria-pressed': S.agent === x.a.id }, svg);
   }
-  const LEG = () => leg([['<path class="dot similar" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Similar to the group'], [`<path class="dot worse" d="${shape('worse', 10, 7, 4.5)}"/>`, 'Gap to look at'], [`<path class="dot better" d="${shape('better', 10, 7, 4.5)}"/>`, 'More favorable'], ['<path class="dot few" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Too few'], ['<path class="dot ramp" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Ramping up']]);
+  const LEG = () => leg([['<path class="dot similar" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Similar to the group'], [`<path class="dot worse" d="${shape('worse', 10, 7, 4.5)}"/>`, 'Gap to look at'], [`<path class="dot better" d="${shape('better', 10, 7, 4.5)}"/>`, 'More favorable'], ['<path class="dot few" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Low volume'], ['<path class="dot ramp" d="M5.5,7a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0"/>', 'Ramping up']]);
 
   // ---------- One agent ----------
   async function renderAgent() {
@@ -284,7 +284,7 @@
     $('tb-agent').textContent = tbl.agent ? 'View as chart' : 'View as table'; $('tb-agent').setAttribute('aria-pressed', tbl.agent);
     const isA = (x) => x.id === a.id, tr = W.trend.map((m) => ({ m, p: tot([m], isA), q: tot(span(m, 3), isA) })); cur.tr = tr;
     const part = (m, t) => (m === 'quality' ? t.q : t.p), host = $('c-agent'); host.innerHTML = ''; $('ax-agent').hidden = true; host.hidden = $('lg-agent').hidden = tbl.agent; $('tbl-agent').hidden = !tbl.agent;
-    if (tbl.agent) $('tbl-agent').innerHTML = `<table><thead><tr><th scope="col">Month</th>${METRICS.map((m) => `<th scope="col">${esc(kpi(m).short)}</th><th scope="col">Group</th>`).join('')}</tr></thead><tbody>${tr.slice().reverse().map((t) => `<tr><td>${fmt.month(t.m)}</td>${METRICS.map((m) => { const p = part(m, t); return `<td class="${few(m, p) ? 'low' : ''}">${V(m, C.value(m, p))}${C.value(m, p) != null && few(m, p) ? ' (too few)' : ''}</td><td>${V(m, C.expected(m, p))}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    if (tbl.agent) $('tbl-agent').innerHTML = `<table><thead><tr><th scope="col">Month</th>${METRICS.map((m) => `<th scope="col">${esc(kpi(m).short)}</th><th scope="col">Group</th>`).join('')}</tr></thead><tbody>${tr.slice().reverse().map((t) => `<tr><td>${fmt.month(t.m)}</td>${METRICS.map((m) => { const p = part(m, t); return `<td class="${few(m, p) ? 'low' : ''}">${C.value(m, p) != null && few(m, p) ? Site.lowVol(V(m, C.value(m, p)), Site.lowNote(C.n(m, p), kpi(m).minN)) : V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
     else { let zoomed = null; const boxes = METRICS.map(() => host.appendChild(document.createElement('div'))); for (const m of METRICS) {
       const box = boxes[METRICS.indexOf(m)]; box.innerHTML = `<div class="sm-h">${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</div>`;
       const w = box.clientWidth || 340, H = 130, M = { l: 54, r: 12, t: 8, b: 22 }, pts = tr.map((t, i) => ({ t, i, p: part(m, t), v: C.value(m, part(m, t)), e: C.expected(m, part(m, t)) })).filter((q) => q.v != null);
@@ -296,7 +296,7 @@
       el('path', { class: 'l2', d: Site.linePath(pts.map((q) => ({ k: q.i, x: x(q.i), y: y(q.e) }))) }, s); el('path', { class: 'l1', d: Site.linePath(pts.map((q) => ({ k: q.i, x: x(q.i), y: y(q.v) }))) }, s);
       pts.forEach((q) => { el('circle', { class: 'pt' + (few(m, q.p) ? ' low' : ''), cx: x(q.i), cy: y(q.v), r: 4 }, s); tip(el('rect', { class: 'hit0', x: x(q.i) - 20, y: 0, width: 40, height: H - M.b }, s), () => `<b>${fmt.month(q.t.m)}</b><br>${esc(kpi(m).name)}: <b>${V(m, q.v)}</b><br>Group: ${V(m, q.e)}<br>${mark(m, sig(m, q.p))}<br><span class="muted">n = ${fmt.count(C.n(m, q.p))}</span>`); });
     } Site.axisNote($('ax-agent'), { edge: zoomed, many: true, zero: S.scale === 'zero', set: (z) => { S.scale = z ? 'zero' : ''; writeUrl(); renderAgent(); } }); }
-    $('lg-agent').innerHTML = leg([['<line class="l1" x2="20" y1="7" y2="7"/>', 'Agent'], ['<line class="l2" x2="20" y1="7" y2="7"/>', 'Group, for the same contacts (adherence and quality: whole group)'], ['<circle class="pt low" cx="10" cy="7" r="4"/>', 'Too few']]);
+    $('lg-agent').innerHTML = leg([['<line class="l1" x2="20" y1="7" y2="7"/>', 'Agent'], ['<line class="l2" x2="20" y1="7" y2="7"/>', 'Group, for the same contacts (adherence and quality: whole group)'], ['<circle class="pt low" cx="10" cy="7" r="4"/>', 'Low volume']]);
     const p = tot(W.ms, isA), g = cur.group, row = (n, v, e, fx, u) => { const a1 = fmt.displayed(v, u), b1 = fmt.displayed(e, u); return `<tr><td>${n}</td><td>${fx(v)}</td><td>${fx(e)}</td><td><b>${u === 'duration' ? G2('aht', a1 - b1) : G2('quality', a1 - b1)}</b></td></tr>`; }, head = (a1, b1) => `<thead><tr><th scope="col">${a1}</th><th scope="col">Agent</th><th scope="col">${b1}</th><th scope="col">Difference</th></tr></thead>`;
     const none = '<p class="note" style="padding:12px">No data for this period.</p>';
     $('tbl-time').innerHTML = p.n > 0 ? `<table>${head('Minutes a day worked', 'Group')}<tbody>${TIME.map(([k, n]) => row(n, p[k] / p.n, g[k] / g.n, (v) => v.toFixed(1), 'rate')).join('')}${row('Coaching received', p.coa / p.n, g.coa / g.n, (v) => v.toFixed(1), 'rate')}</tbody></table>` : none;
@@ -309,7 +309,7 @@
       const by = new Map(); for (const [k, v] of mine) { const q = peer.get(k), t = by.get(v.r) || (by.set(v.r, { n: 0, h: 0, s: 0, eh: 0, es: 0 }), by.get(v.r)); t.n += v.n; t.h += v.h; t.s += v.s; t.eh += v.n * q.h / q.n; t.es += v.n * q.s / q.n; }
       const rs = [...by].map(([id, t]) => ({ name: nm[id], ...t, dh: (t.h - t.eh) / t.n, ds: (t.s - t.es) / t.n * 100 })).filter((t) => t.n >= 20).sort((u, v) => Math.abs(v.h - v.eh) - Math.abs(u.h - u.eh)).slice(0, 8);
       $('n-reasons').textContent = rs.length ? `${nameM(W.ms)}. The 8 reasons that moved total handle time most; at least 20 contacts each. Resolution is shown from 50 contacts. Single reasons are small samples: read them as topics to discuss.` : 'No contact reason has 20 or more contacts in this period.';
-      $('tbl-reasons').innerHTML = rs.length ? `<table><thead><tr><th scope="col">Contact reason</th><th scope="col">Contacts</th><th scope="col">AHT</th><th scope="col">Same contacts</th><th scope="col">Difference</th><th scope="col">FCR</th><th scope="col">Same contacts</th><th scope="col">Difference</th></tr></thead><tbody>${rs.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt.count(t.n)}</td><td>${fmt.value(t.h / t.n, 'duration')}</td><td>${fmt.value(t.eh / t.n, 'duration')}</td><td><b>${G2('aht', Math.round(t.h / t.n) - Math.round(t.eh / t.n))}</b></td>${t.n >= 50 ? `<td>${V('fcr', t.s / t.n * 100)}</td><td>${V('fcr', t.es / t.n * 100)}</td><td><b>${G2('fcr', fmt.displayed(t.s / t.n * 100, 'pct') - fmt.displayed(t.es / t.n * 100, 'pct'))}</b></td>` : '<td class="low" colspan="3">too few</td>'}</tr>`).join('')}</tbody></table>` : '';
+      $('tbl-reasons').innerHTML = rs.length ? `<table><thead><tr><th scope="col">Contact reason</th><th scope="col">Contacts</th><th scope="col">AHT</th><th scope="col">Same contacts</th><th scope="col">Difference</th><th scope="col">FCR</th><th scope="col">Same contacts</th><th scope="col">Difference</th></tr></thead><tbody>${rs.map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt.count(t.n)}</td><td>${fmt.value(t.h / t.n, 'duration')}</td><td>${fmt.value(t.eh / t.n, 'duration')}</td><td><b>${G2('aht', Math.round(t.h / t.n) - Math.round(t.eh / t.n))}</b></td>${t.n >= 50 ? `<td>${V('fcr', t.s / t.n * 100)}</td><td>${V('fcr', t.es / t.n * 100)}</td><td><b>${G2('fcr', fmt.displayed(t.s / t.n * 100, 'pct') - fmt.displayed(t.es / t.n * 100, 'pct'))}</b></td>` : '<td class="low" colspan="3">low volume</td>'}</tr>`).join('')}</tbody></table>` : '';
     } catch (e) { if (r === req) $('n-reasons').textContent = 'Contact reasons could not be loaded. ' + e.message; }
   }
   const TIME = [['late', 'Late start'], ['early', 'Early finish'], ['ext', 'Long breaks'], ['aux', 'Unplanned unavailable']], PARTS = [['tk', 'etk', 'Talk'], ['hd', 'ehd', 'Hold'], ['wr', 'ewr', 'Wrap-up']];
@@ -351,7 +351,7 @@
     const far = hits.filter(([q]) => Math.abs(q.d) > mx);
     far.forEach(([q, px, py]) => text(s, px + (q.d > 0 ? 8 : -8), py + 4, q.d > 0 ? '›' : '‹', 'far', q.d > 0 ? 'start' : 'end'));
     hits.forEach(([q, px, py], i) => { const h = dot(s, m, q.x, px, py, q.x.s[m], 'strip'); if (!i) h.setAttribute('tabindex', 0); h.setAttribute('aria-label', `${q.x.a.name}, ${tName(q.x.a.t)}: gap ${GT(m, q.x.part(m))}, ${q.x.ramp ? 'ramping up' : mark(m, q.x.s[m]).replace(/[◆▲] /, '')}`); tip(h, () => describe(m, q.x), () => pick(q.x.a.id)); });
-    arrows(s); $('lg-strip').innerHTML = LEG() + (far.length ? `<span><b aria-hidden="true">‹ ›</b>Too few to rate, and beyond the scale: ${far.length}</span>` : '');
+    arrows(s); $('lg-strip').innerHTML = LEG() + (far.length ? `<span><b aria-hidden="true">‹ ›</b>Low volume, and beyond the scale: ${far.length}</span>` : '');
   }
   function tblSwap(k, ids) { ids.forEach((i) => ($(i).hidden = tbl[k])); $('tbl-' + k).hidden = !tbl[k]; $('tb-' + k).textContent = tbl[k] ? 'View as chart' : 'View as table'; $('tb-' + k).setAttribute('aria-pressed', tbl[k]); }
   // ---------- Handle time against resolution ----------
@@ -381,7 +381,7 @@
     const rows = teams().filter((t) => !S.site || t.site === S.site).map((t) => ({ t, p: tot(W.ms, (a) => a.t === t.id && ok(a, ['team'])) })).filter((r) => r.p.n > 0 || r.p.ans > 0).sort((a, b) => a.t.name.localeCompare(b.t.name)); cur.teams = rows;
     const foc = (t) => new Set(cur.focusAll(t).map((x) => x.a.id)).size;
     $('t-team').textContent = `Teams, ${lc()} agents`;
-    $('tbl-team').innerHTML = `<table><thead><tr><th scope="col">Team</th><th scope="col">Site</th>${METRICS.map((m) => `<th scope="col">${esc(kpi(m).short)}</th>`).join('')}<th scope="col">Agents with a consistent gap</th><th scope="col">Coaching, min a day worked</th><th scope="col">Contacts</th></tr></thead><tbody>${rows.map(({ t, p }) => { const on = S.team.includes(t.id); return `<tr class="${S.team.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="team|${t.id}" data-id="${t.id}" aria-pressed="${on}">${esc(t.name)}</button>${t.sup ? `<div class="muted">Supervisor: ${esc(t.sup)}</div>` : ''}</td><td>${esc(t.site)}</td>${METRICS.map((m) => `<td class="${few(m, p) ? 'low' : ''}">${V(m, C.value(m, p))}<div class="muted">${few(m, p) ? 'too few' : GT(m, p)}</div></td>`).join('')}<td>${S.team.length && !on ? '–' : foc(t.id)}</td><td>${p.n > 0 ? (p.coa / p.n).toFixed(1) : '–'}</td><td>${fmt.count(p.ans || 0)}</td></tr>`; }).join('')}</tbody></table>`;
+    $('tbl-team').innerHTML = `<table><thead><tr><th scope="col">Team</th><th scope="col">Site</th>${METRICS.map((m) => `<th scope="col">${esc(kpi(m).short)}</th>`).join('')}<th scope="col">Agents with a consistent gap</th><th scope="col">Coaching, min a day worked</th><th scope="col">Contacts</th></tr></thead><tbody>${rows.map(({ t, p }) => { const on = S.team.includes(t.id); return `<tr class="${S.team.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="team|${t.id}" data-id="${t.id}" aria-pressed="${on}">${esc(t.name)}</button>${t.sup ? `<div class="muted">Supervisor: ${esc(t.sup)}</div>` : ''}</td><td>${esc(t.site)}</td>${METRICS.map((m) => `<td class="${few(m, p) ? 'low' : ''}">${V(m, C.value(m, p))}<div class="muted">${few(m, p) ? Site.lowVol('low volume', Site.lowNote(C.n(m, p), kpi(m).minN), true) : GT(m, p)}</div></td>`).join('')}<td>${S.team.length && !on ? '–' : foc(t.id)}</td><td>${p.n > 0 ? (p.coa / p.n).toFixed(1) : '–'}</td><td>${fmt.count(p.ans || 0)}</td></tr>`; }).join('')}</tbody></table>`;
   }
   cur.focusAll = (t) => cur.people.filter((x) => x.a.t === t && METRICS.some((m) => consistent(x, m)));
   function renderAll() {

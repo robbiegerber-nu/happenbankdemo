@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.9"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.12">
+<script src="assets/site.js?v=4.0"></script>
 <script src="assets/service.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -170,7 +170,7 @@
     if (p.get('iv') && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero'; if (p.get('avg') === 'week') S.avg = 'week';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.13`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Service & access operations v1.14`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The service data could not be loaded. ' + e.message; }
@@ -214,7 +214,7 @@
   const V = (m, v, full) => fmt.value(v, kpi(m).format, full);
   const low = (m, p) => SV.n(m, p) < kpi(m).minN;
   const stat = (m, p) => (low(m, p) ? 'none' : statusOf(kpi(m), SV.value(m, p)));
-  const badge = (m, p) => (kpi(m).target == null ? '' : `<span class="status ${stat(m, p)}">${low(m, p) ? 'Too few' : STATUS_WORD[stat(m, p)]}</span>`);
+  const badge = (m, p) => (kpi(m).target == null ? '' : `<span class="status ${stat(m, p)}">${low(m, p) ? 'Low volume' : STATUS_WORD[stat(m, p)]}</span>`);
 
   async function update() {
     const r = ++req;
@@ -261,7 +261,7 @@
       let val = V(m, v), st = badge(m, now), meta = k.target == null ? '' : 'Target ' + k.targetLabel;
       if (m === 'forecast') { const f = days.filter((x) => x.p.f > 0), ok = f.filter((x) => Math.abs(fmt.displayed(SV.value('forecast', x.p), 'signedpct')) <= 10); meta = `${ok.length} of ${f.length} days within ±10%`; st = S.day ? st : ''; }
       const t = document.createElement('div'); t.className = 'tile' + (S.metric === m ? ' sel' : '');
-      t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${val}</div>${st}<div class="m">${esc(meta)}${lo ? `${meta ? ' · ' : ''}n = ${fmt.count(SV.n(m, now))}, below ${k.minN}` : ''}</div>
+      t.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${val}</div>${st}<div class="m">${esc(meta)}${lo ? `${meta ? ' · ' : ''}Low volume: ${fmt.count(SV.n(m, now))} of the ${k.minN} needed to rate` : ''}</div>
         ${ch ? `<span class="chg ${lo ? 'neutral' : q}">${Site.changeMark(lo ? '' : q, `${ch.flat ? '– No change' : `${ch.delta > 0 ? '▲' : '▼'} ${ch.text}`} ${P.vs(S.days)}`)}</span>` : ''}`;
       t.querySelector('.tile-top').append(Site.infoButton(k));
       const pick = () => { if (S.metric === m) return; S.metric = m; go(); };
@@ -353,7 +353,7 @@
     arrows(s, '.hit');
     for (const [e, n, ex] of marks) { const q = el('g', { class: 'ev', transform: `translate(${ex},${M.t - 14})`, tabindex: 0, role: 'img', 'aria-label': `${e.name}, ${fmt.date(e.start)}` }, s); el('circle', { r: 12, style: 'fill:transparent;stroke:none' }, q); el('circle', { r: 8 }, q); text(q, 0, 3.5, n); tip(q, () => `<b>${n}. ${esc(e.name)}</b><br>${fmt.date(e.start)}${e.end !== e.start ? ' – ' + fmt.date(e.end) : ''}<br><span class="muted">${esc(e.description)}</span>`); }
     Site.eventKey(host, marks.map(([e, n]) => ({ n, e })));
-    $('lg-day').innerHTML = !fc && !tg.length && !pts.some((q) => q.low) && !closed.length && !short.size && !openHol.length && !avg.size ? '' : leg([['<line class="l1" x2="20" y1="7" y2="7"/>', k.short], ...(avg.size ? [['<line class="l3" x2="20" y1="7" y2="7"/>', 'Weekly average']] : []), ...(fc ? [['<line class="l2" x2="20" y1="7" y2="7"/>', 'Forecast']] : []), ...(tg.length ? [['<line class="tg" x2="20" y1="7" y2="7"/>', 'Target'], ['<rect class="wb" style="fill-opacity:.35" width="20" height="14"/>', 'Watch range']] : []), ...(pts.some((q) => q.low) ? [['<circle class="pt low" cx="10" cy="7" r="4"/>', 'Too few to rate']] : []), ...(closed.length ? [['<rect class="closed" style="fill-opacity:.3" width="20" height="14"/>', 'Closed']] : []), ...(short.size ? [['<defs><pattern id="sh-key" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="sh-ln" x2="0" y2="6" style="stroke-opacity:.6"/></pattern></defs><rect width="20" height="14" fill="url(#sh-key)"/>', 'Short hours']] : []), ...(openHol.length ? [['<line class="hol" x1="10" x2="10" y1="1" y2="13"/>', 'Holiday, open']] : [])]);
+    $('lg-day').innerHTML = !fc && !tg.length && !pts.some((q) => q.low) && !closed.length && !short.size && !openHol.length && !avg.size ? '' : leg([['<line class="l1" x2="20" y1="7" y2="7"/>', k.short], ...(avg.size ? [['<line class="l3" x2="20" y1="7" y2="7"/>', 'Weekly average']] : []), ...(fc ? [['<line class="l2" x2="20" y1="7" y2="7"/>', 'Forecast']] : []), ...(tg.length ? [['<line class="tg" x2="20" y1="7" y2="7"/>', 'Target'], ['<rect class="wb" style="fill-opacity:.35" width="20" height="14"/>', 'Watch range']] : []), ...(pts.some((q) => q.low) ? [['<circle class="pt low" cx="10" cy="7" r="4"/>', 'Low volume']] : []), ...(closed.length ? [['<rect class="closed" style="fill-opacity:.3" width="20" height="14"/>', 'Closed']] : []), ...(short.size ? [['<defs><pattern id="sh-key" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="sh-ln" x2="0" y2="6" style="stroke-opacity:.6"/></pattern></defs><rect width="20" height="14" fill="url(#sh-key)"/>', 'Short hours']] : []), ...(openHol.length ? [['<line class="hol" x1="10" x2="10" y1="1" y2="13"/>', 'Holiday, open']] : [])]);
   }
   // one Tab stop per chart; arrows move between marks
   function arrows(svg, sel) {
@@ -399,7 +399,7 @@
     const ring = el('rect', { class: 'cell-cur', width: cw, height: ch, visibility: 'hidden' }, s);
     const hm = el('rect', { class: 'hm', x: lw, y: 0, width: w - lw - 4, height: order.length * ch, fill: 'transparent', tabindex: 0, role: 'application', 'data-k': 'heat', 'aria-label': 'Heatmap. Arrow keys move, Enter filters to the cell' }, s); hm.style.cursor = 'pointer';
     let sel = null;
-    const info = (c) => `<b>${DOW[c.dow]}s, ${slot(c.i)}</b><br>${esc(name)}: <b>${show(c.v)}</b>${c.low ? ` (n = ${fmt.count(SV.n(m, c.p))}, below ${k.minN})` : ''}<br>${esc(k.name)}: ${V(m, SV.value(m, c.p), true)}<br>${detail(m, c.p)}`;
+    const info = (c) => `<b>${DOW[c.dow]}s, ${slot(c.i)}</b><br>${esc(name)}: <b>${show(c.v)}</b>${c.low ? ` (low volume: ${fmt.count(SV.n(m, c.p))} of the ${k.minN} needed to rate)` : ''}<br>${esc(k.name)}: ${V(m, SV.value(m, c.p), true)}<br>${detail(m, c.p)}`;
     const focus = (c, cx, cy) => { sel = c; ring.setAttribute('x', c.x); ring.setAttribute('y', c.y); ring.setAttribute('visibility', 'visible'); showTip(info(c), cx, cy); };
     const pick = (c) => { const same = S.iv === c.i && S.dow.length === 1 && S.dow[0] === c.dow; S.iv = same ? null : c.i; S.dow = same ? [] : [c.dow]; go(); };
     const from = (e) => { const b = s.getBoundingClientRect(), px = (e.clientX - b.left) * w / b.width, py = (e.clientY - b.top) * H / b.height; return at.get(order[Math.floor(py / ch)] * 100 + i0 + Math.floor((px - lw) / cw)); };
@@ -412,10 +412,15 @@
       const d = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key]; if (!d) return; e.preventDefault();
       let r = sel ? order.indexOf(sel.dow) : 0, i = sel ? sel.i : i0 - 1, c = null;
       for (let g = 0; g < 100 && !c; g++) { r += d[0]; i += d[1]; if (r < 0 || r >= order.length || i < i0 || i > i1) break; c = at.get(order[r] * 100 + i); }
-      if (!c) return; const b = s.getBoundingClientRect(); focus(c, b.left + (c.x + cw) * b.width / w, b.top + c.y); $('live').textContent = `${DOW[c.dow]}, ${slot(c.i)}: ${name} ${show(c.v)}${c.low ? ', too few to rate' : ''}`;
+      if (!c) return; const b = s.getBoundingClientRect(); focus(c, b.left + (c.x + cw) * b.width / w, b.top + c.y); $('live').textContent = `${DOW[c.dow]}, ${slot(c.i)}: ${name} ${show(c.v)}${c.low ? ', low volume' : ''}`;
     });
-    $('lg-heat').innerHTML = `<span>${show(0)}</span><svg width="140" height="14" aria-hidden="true">${[...Array(7)].map((_, i) => `<rect class="cell0" x="${i * 20}" width="20" height="14"/><rect class="cell" x="${i * 20}" width="20" height="14" fill-opacity="${op(top * i / 6).toFixed(2)}"/>`).join('')}</svg><span>${show(top)} or more</span>${cells.some((c) => c.low) ? leg([['<rect class="cell-low" x="1" y="1" width="18" height="12"/>', 'Too few to rate']]) : ''}`;
+    $('lg-heat').innerHTML = `<span>${show(0)}</span><svg width="140" height="14" aria-hidden="true">${[...Array(7)].map((_, i) => `<rect class="cell0" x="${i * 20}" width="20" height="14"/><rect class="cell" x="${i * 20}" width="20" height="14" fill-opacity="${op(top * i / 6).toFixed(2)}"/>`).join('')}</svg><span>${show(top)} or more</span>${cells.some((c) => c.low) ? leg([['<rect class="cell-low" x="1" y="1" width="18" height="12"/>', 'Low volume']]) : ''}`;
   }
+  // Below a KPI's minimum sample: the value in gray, "(low volume)", and a hover or focus note with the actual count
+  const LOWN = { sl: 'contacts', abandon: 'contacts offered', asa: 'answered', staffing: 'required staff intervals', forecast: 'forecast contacts' };
+  const lowNote = (m, p) => { const k = kpi(m), n = SV.n(m, p), u = m === 'asa' ? (live() && chan().id === 2 ? 'chats answered' : 'calls answered') : LOWN[m];
+    return Site.lowNote(n, k.minN, u); };
+  const lowCell = (m, p) => Site.lowVol(V(m, SV.value(m, p), true), lowNote(m, p));
   // the weekly time slots where the most customers missed the threshold
   function worst(cells) {
     // The heatmap shows every day, but this list follows a picked day (from a day name or a cell), and marks a picked time.
@@ -431,7 +436,7 @@
     const nDays = (d) => new Set(B.filter((b) => b.dow === d && (!S.day || b.day === S.day)).map((b) => b.day)).size, ex = shown[0];
     const how = ex ? `Each row adds up the same weekday and 15 minutes across the period: ${DOW[ex.dow]}, ${slot(ex.i)} covers ${nDays(ex.dow)} ${DOW[ex.dow]}${nDays(ex.dow) === 1 ? '' : 's'}. Service level and the other rates are for all contacts in the slot, not only those past the threshold.` : '';
     $('s-worst').textContent = [how, (days ? `${dayNames} only; the heatmap still shows every day · ` : '') + cur.worstBy.charAt(0).toUpperCase() + cur.worstBy.slice(1)].filter(Boolean).join(' ');
-    $('tbl-worst').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Day and<br>time</th><th scope="col">Contacts<br>past threshold</th><th scope="col">Contacts<br>in slot</th><th scope="col">Share of all<br>past threshold</th><th scope="col">Service<br>level</th>${L ? '<th scope="col">Average speed<br>of answer</th><th scope="col">Abandon<br>rate</th><th scope="col">Staffing<br>gap</th>' : ''}<th scope="col">Versus<br>forecast</th></tr></thead><tbody>${shown.map((c) => { const i = rows.indexOf(c), on = picked(c); return `<tr class="${on ? 'sel' : ''}"><td><button type="button" class="name" data-k="worst|${c.dow}|${c.i}" data-i="${i}" aria-pressed="${on}">${DOW[c.dow]}, ${slot(c.i)}${i >= 10 ? ` <span class="muted">(${ord(i + 1)})</span>` : ''}</button></td><td>${fmt.count(c.miss)}</td><td>${fmt.count(SV.eligible(c.p))}</td><td>${(c.miss / tot * 100).toFixed(1)}%</td>${['sl', ...(L ? ['asa', 'abandon', 'staffing'] : []), 'forecast'].map((m) => `<td class="${low(m, c.p) ? 'low' : ''}">${V(m, SV.value(m, c.p), true)}${low(m, c.p) ? ' (too few)' : ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">No contacts past the threshold${days ? ' on ' + dayNames : ''} for these filters.</p>`;
+    $('tbl-worst').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Day and<br>time</th><th scope="col">Contacts<br>past threshold</th><th scope="col">Contacts<br>in slot</th><th scope="col">Share of all<br>past threshold</th><th scope="col">Service<br>level</th>${L ? '<th scope="col">Average speed<br>of answer</th><th scope="col">Abandon<br>rate</th><th scope="col">Staffing<br>gap</th>' : ''}<th scope="col">Versus<br>forecast</th></tr></thead><tbody>${shown.map((c) => { const i = rows.indexOf(c), on = picked(c); return `<tr class="${on ? 'sel' : ''}"><td><button type="button" class="name" data-k="worst|${c.dow}|${c.i}" data-i="${i}" aria-pressed="${on}">${DOW[c.dow]}, ${slot(c.i)}${i >= 10 ? ` <span class="muted">(${ord(i + 1)})</span>` : ''}</button></td><td>${fmt.count(c.miss)}</td><td>${fmt.count(SV.eligible(c.p))}</td><td>${(c.miss / tot * 100).toFixed(1)}%</td>${['sl', ...(L ? ['asa', 'abandon', 'staffing'] : []), 'forecast'].map((m) => `<td class="${low(m, c.p) ? 'low' : ''}">${low(m, c.p) ? lowCell(m, c.p) : V(m, SV.value(m, c.p), true)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">No contacts past the threshold${days ? ' on ' + dayNames : ''} for these filters.</p>`;
     const top = rows.slice(0, 10), pickNote = S.iv == null ? '' : at >= 0 ? ` The selected time, ${slot(S.iv)}${days ? '' : ' (every day)'}, is outlined${at >= 10 ? ` and ranks ${ord(at + 1)}, shown last` : ''}.` : ` ${slot(S.iv)} has no contacts past the threshold${days ? ' on ' + dayNames : ''}.`;
     $('n-worst').textContent = rows.length ? `The ${top.length} shown, of ${rows.length} ${days ? dayNames + ' ' : ''}slots, hold ${(top.reduce((s, c) => s + c.miss, 0) / tot * 100).toFixed(1)}% of the ${fmt.count(tot)} contacts past the threshold${days ? ' on all days' : ''}.${pickNote} Abandons over 5 seconds count as past it; contacts in slot leaves out calls abandoned within 5 seconds, as service level does.` : pickNote.trim();
   }
@@ -473,7 +478,7 @@
     const rows = queues().map((q) => { const p = map.get(q.id) || SV.empty(), days = [...byDay].filter(([k]) => k.startsWith(q.id + '|')).map(([, d]) => d).filter((d) => !low('sl', d)); return { q, p, w: was.get(q.id), days: days.length, miss: days.filter((d) => stat('sl', d) !== 'good').length }; }).sort((a, b) => b.p.o - a.p.o);
     cur.q = rows; $('t-q').textContent = withDay(`Queues, ${chan().name.toLowerCase()}`);
     $('tbl-q').innerHTML = `<table><thead><tr><th scope="col">Queue</th><th scope="col">Threshold</th><th scope="col">Service level</th><th scope="col">Status</th>${cmp ? `<th scope="col">${P.vs(S.days)}</th>` : ''}<th scope="col">Days below target</th>${L ? '<th scope="col">ASA</th><th scope="col">Abandon rate</th><th scope="col">Staffing gap</th>' : ''}<th scope="col">Offered</th><th scope="col">vs forecast</th></tr></thead><tbody>${rows.map((r) => {
-      const ch = cmp && r.w ? fmt.change(SV.value('sl', r.p), SV.value('sl', r.w), 'pct') : null, q = ch && !low('sl', r.p) ? changeQuality(kpi('sl'), SV.value('sl', r.p), SV.value('sl', r.w), ch) : 'neutral', on = S.q.includes(r.q.id), cell = (m) => `<td class="${low(m, r.p) ? 'low' : ''}">${V(m, SV.value(m, r.p), true)}${m !== 'forecast' && m !== 'staffing' && low(m, r.p) ? ' (too few)' : ''}</td>`;
+      const ch = cmp && r.w ? fmt.change(SV.value('sl', r.p), SV.value('sl', r.w), 'pct') : null, q = ch && !low('sl', r.p) ? changeQuality(kpi('sl'), SV.value('sl', r.p), SV.value('sl', r.w), ch) : 'neutral', on = S.q.includes(r.q.id), cell = (m) => `<td class="${low(m, r.p) ? 'low' : ''}">${m !== 'forecast' && m !== 'staffing' && low(m, r.p) ? lowCell(m, r.p) : V(m, SV.value(m, r.p), true)}</td>`;
       return `<tr class="${S.q.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="q|${r.q.id}" data-id="${r.q.id}" aria-pressed="${on}">${esc(r.q.name)}</button></td><td>${kpi('sl').target}% in ${secs(r.q.sec)}</td>${cell('sl')}<td>${badge('sl', r.p)}</td>${cmp ? `<td>${ch ? `<span class="chg ${q}">${Site.changeMark(q, ch.flat ? '– No change' : (ch.delta > 0 ? '▲ ' : '▼ ') + ch.text)}</span>` : '–'}</td>` : ''}<td>${r.days ? `${r.miss} of ${r.days}` : '–'}</td>${L ? cell('asa') + cell('abandon') + cell('staffing') : ''}<td>${fmt.count(r.p.o)}</td>${cell('forecast')}</tr>`; }).join('')}</tbody></table>`;
     $('n-q').textContent = `Days below target counts days with at least ${kpi('sl').minN} contacts to rate.`;
   }
