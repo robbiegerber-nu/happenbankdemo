@@ -66,7 +66,7 @@
   .cell-sel { fill: none; stroke: var(--text-primary); stroke-width: 2.5; } .cell-cur { fill: none; stroke: var(--off-ink); stroke-width: 2; }
   .dow { fill: var(--text-secondary); font-size: 12.5px; font-family: var(--font); cursor: pointer; } .dow.sel { font-weight: 700; fill: var(--brand-blue); }
   .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; } .bar { fill: var(--brand-blue); } .bar.low { fill: var(--text-muted); fill-opacity: .35; } .tick0 { stroke: var(--text-primary); stroke-width: 2; } .bar.unpl { fill: url(#shr-hatch); stroke: var(--brand-blue); stroke-width: 1; } .hatch-bg { fill: var(--brand-blue); fill-opacity: .22; } .hatch-ln { stroke: var(--brand-blue); stroke-width: 3; } text.grp { fill: var(--text-primary); font-weight: 600; } text.hd { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; } .hd-rule { stroke: var(--border-strong, var(--text-muted)); stroke-opacity: .6; } text.muted { fill: var(--text-muted); }
-  .sm-h { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-top: 10px; }
+  .sm-h { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-top: 10px; } .vd.up { fill: var(--brand-purple); } .vd.down { fill: var(--brand-blue); } .zl { stroke: var(--text-primary); stroke-width: 1.5; }
   .gap { fill: var(--off-wash); fill-opacity: .18; }
   @media (max-width: 767px) {
     .phone-f { display: inline-flex; align-items: center; }
@@ -111,7 +111,7 @@
     </section>
     <section class="card" aria-labelledby="t-prof">
       <div class="head"><div><h2 id="t-prof"></h2><div class="sub" id="s-prof"></div></div><div class="tools"><button class="btn" id="csv-prof" type="button" hidden>Download CSV</button><button class="btn" id="tb-prof" type="button">View as table</button></div></div>
-      <div id="prof-box"><div class="chart" id="c-prof"></div><div class="legend" id="lg-prof"></div><h3 id="h-off">Staff not available, by reason</h3><p class="note">Same time axis and the same vertical scale for every reason. Scheduled breaks and lunches are outlined; filled is what happened.</p><div id="c-off"></div></div>
+      <div id="prof-box"><div class="chart" id="c-prof"></div><div class="legend" id="lg-prof"></div><h3 id="h-off"></h3><p class="note" id="s-off"></p><div id="c-off"></div><div class="legend" id="lg-off"></div><p class="note" id="n-off"></p></div>
       <div class="tbl" id="tbl-prof" tabindex="0" role="region" aria-label="Values by time of day" hidden></div>
     </section>
     <section class="card" id="sec-slots" aria-labelledby="t-slots">
@@ -173,7 +173,7 @@
     if (p.get('iv') != null && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Workforce management v1.13`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Workforce management v1.14`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The workforce data could not be loaded. ' + e.message; }
@@ -331,8 +331,8 @@
     $('t-prof').textContent = `${S.day ? dayName() + ':' : 'Average day:'} ${R ? 'required, scheduled and available staff' : 'scheduled and available staff'}, ${G().name.toLowerCase()} agents`;
     $('s-prof').textContent = S.day ? `Staff (FTE) per 15 minutes on ${dayName()}` : `Staff (FTE) per 15 minutes, averaged over ${nd} ${nd === 1 ? 'day' : 'days'}${!S.dow.length && !S.day && S.ch !== '3' ? '. Saturdays have shorter hours; pick a day to separate them' : ''}`;
     $('prof-box').hidden = tblProf; $('tbl-prof').hidden = $('csv-prof').hidden = !tblProf; $('tb-prof').textContent = tblProf ? 'View as chart' : 'View as table'; $('tb-prof').setAttribute('aria-pressed', tblProf);
-    if (tblProf) { $('tbl-prof').innerHTML = `<table><thead><tr><th scope="col">Time</th>${R ? '<th scope="col">Required</th>' : ''}<th scope="col">Scheduled</th><th scope="col">Available</th>${OFF.map((o) => `<th scope="col">${o[0]}</th>`).join('')}</tr></thead><tbody>${pts.map((x) => `<tr><td>${slot(x.i)}</td>${R ? `<td>${fte(x.p.req).toFixed(1)}</td>` : ''}<td>${fte(x.p.open).toFixed(1)}</td><td>${fte(x.p.avail).toFixed(1)}</td>${OFF.map((o) => `<td>${fte(o[1](x.p)).toFixed(1)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; return; }
-    const host = $('c-prof'), off = $('c-off'); host.innerHTML = ''; off.innerHTML = ''; $('lg-prof').innerHTML = ''; $('h-off').textContent = `Staff not available, by reason${S.day ? ', ' + dayName() : ''}`; if (!pts.length) { host.textContent = S.day ? noOne() : 'No data for these filters.'; return; }
+    if (tblProf) { $('tbl-prof').innerHTML = `<table><thead><tr><th scope="col">Time</th>${R ? '<th scope="col">Required</th>' : ''}<th scope="col">Scheduled</th><th scope="col">Available</th>${OFF.map((o) => `<th scope="col">${o[0]}${o[2] ? ' taken' : ''}</th>${o[2] ? `<th scope="col">${o[0]} scheduled</th>` : ''}`).join('')}</tr></thead><tbody>${pts.map((x) => `<tr><td>${slot(x.i)}</td>${R ? `<td>${fte(x.p.req).toFixed(1)}</td>` : ''}<td>${fte(x.p.open).toFixed(1)}</td><td>${fte(x.p.avail).toFixed(1)}</td>${OFF.map((o) => `<td>${fte(o[1](x.p)).toFixed(1)}</td>${o[2] ? `<td>${fte(o[2](x.p)).toFixed(1)}</td>` : ''}`).join('')}</tr>`).join('')}</tbody></table>`; return; }
+    const host = $('c-prof'), off = $('c-off'); host.innerHTML = ''; off.innerHTML = ''; $('lg-prof').innerHTML = ''; $('h-off').textContent = `Breaks, lunches and coaching: taken vs scheduled${S.day ? ', ' + dayName() : ''}`; $('s-off').textContent = 'Staff off the queue minus staff scheduled to be off, per 15 minutes, on the same time axis and scale for each. Above the line, more people were off than scheduled; below it, fewer.'; $('lg-off').innerHTML = ''; $('n-off').textContent = ''; if (!pts.length) { host.textContent = S.day ? noOne() : 'No data for these filters.'; return; }
     const w = host.clientWidth || 800, M = { l: 56, r: 12 }, iw = w - M.l - M.r, i0 = pts[0].i, n = pts[pts.length - 1].i - i0 + 1, x = (i) => M.l + (i - i0 + .5) / n * iw, bw = iw / n;
     const base = (box, H, top, b, label, role) => { const t = 8, ih = H - t - 24, y = (v) => t + (b - v) / b * ih, s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role, 'aria-label': label }, box), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s); for (const q of ticks(0, b, top)) { el('line', { x1: M.l, x2: M.l + iw, y1: y(q), y2: y(q) }, g); text(ax, M.l - 8, y(q) + 4, String(q), '', 'end'); } let lx = -99; for (let i = Math.ceil(i0 / 4) * 4; i < i0 + n; i += 4) { if (x(i) - lx < 46) continue; text(ax, x(i), H - 6, `${Math.floor(i / 4) % 12 || 12} ${i < 48 ? 'am' : 'pm'}`, '', 'middle'); lx = x(i); } return { s, y, t, ih }; };
     const b = Math.max(...pts.flatMap((q) => [fte(q.p.req), fte(q.p.open), fte(q.p.avail)])) * 1.06 || 1, { s, y, t, ih } = base(host, 250, 5, b, 'Staff by time of day. Use View as table for values.', 'group');
@@ -343,9 +343,28 @@
       tip(h, () => `<b>${slot(q.i)}</b>${R ? `<br>Required: ${fte(p.req).toFixed(1)}` : ''}<br>Scheduled: ${fte(p.open).toFixed(1)}<br>Available: <b>${fte(p.avail).toFixed(1)}</b>${R ? `<br>${gap < 0 ? 'Short' : 'Over'} by ${Math.abs(gap).toFixed(1)}` : ''}<br>${OFF.map((o) => `${o[0]}: ${fte(o[1](p)).toFixed(1)}`).join('<br>')}`, () => { S.iv = S.iv === q.i ? null : q.i; go(); }); });
     arrows(s); if (S.iv != null) el('rect', { class: 'cell-sel', x: x(S.iv) - bw / 2, y: t, width: bw, height: ih }, s);
     $('lg-prof').innerHTML = leg([...(R ? [['<line class="l2" x2="20" y1="7" y2="7"/>', 'Required']] : []), ['<line class="l3" x2="20" y1="7" y2="7"/>', 'Scheduled (open shift)'], ['<line class="l1" x2="20" y1="7" y2="7"/>', 'Available'], ...(R ? [['<rect class="gap" style="fill-opacity:.4" width="20" height="14"/>', 'Fewer available than required']] : [])]);
-    const ob = Math.max(...pts.flatMap((q) => OFF.flatMap((o) => [fte(o[1](q.p)), o[2] ? fte(o[2](q.p)) : 0]))) * 1.08 || 1;
-    OFF.forEach((o) => { const d = document.createElement('div'); d.className = 'sm-h'; d.textContent = o[0]; off.append(d); const box = document.createElement('div'); box.className = 'chart'; box.style.marginTop = '0'; off.append(box);
-      const c = base(box, 92, 2, ob, `${o[0]} by time of day`, 'img'); pts.forEach((q) => { const v = fte(o[1](q.p)); el('rect', { class: 'bar', x: x(q.i) - bw * .4, y: c.y(v), width: bw * .8, height: Math.max(0, c.y(0) - c.y(v)) }, c.s); if (o[2]) { const z = fte(o[2](q.p)); if (z > 0) el('rect', { fill: 'none', style: 'stroke:var(--text-primary);stroke-width:1', x: x(q.i) - bw * .4, y: c.y(z), width: bw * .8, height: Math.max(0, c.y(0) - c.y(z)) }, c.s); } }); });
+    // Taken vs scheduled: for each planned reason, staff off minus staff scheduled to be off, per 15 minutes, one shared scale.
+    // Above the line more people were off than planned, below fewer. Unplanned time and absence have no plan, so they're summed in a line under it.
+    const PL = OFF.filter((o) => o[2]), dif = (o, p) => fte(o[1](p)) - fte(o[2](p)), sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+    const big = Math.max(1, ...pts.flatMap((q) => PL.map((o) => Math.abs(dif(o, q.p))))), stp = big > 10 ? 5 : big > 4 ? 2 : 1, lim = Math.ceil(big * 1.05 / stp) * stp;
+    PL.forEach((o) => {
+      const d = document.createElement('div'); d.className = 'sm-h'; d.textContent = o[0]; off.append(d); const box = document.createElement('div'); box.className = 'chart'; box.style.marginTop = '0'; off.append(box);
+      const ds = pts.map((q) => ({ q, v: dif(o, q.p) })), hi = ds.reduce((a, b) => (b.v > a.v ? b : a), ds[0]), lo = ds.reduce((a, b) => (b.v < a.v ? b : a), ds[0]);
+      const H = 132, t = 6, ih = H - t - 24, mid = t + ih / 2, y = (v) => mid - v / lim * (ih / 2);
+      const sv = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': `${o[0]}, taken minus scheduled. ${hi.v > 0.05 ? `Most over: ${sg(hi.v)} at ${slot(hi.q.i)}. ` : ''}${lo.v < -0.05 ? `Most under: ${sg(lo.v)} at ${slot(lo.q.i)}. ` : ''}Use View as table for values.` }, box), g = el('g', { class: 'g' }, sv), ax = el('g', { class: 'ax' }, sv);
+      const every = lim / stp > 2 ? 2 : 1; for (let k = 1; k * stp <= lim + 1e-9; k++) for (const z of [k * stp, -k * stp]) { el('line', { x1: M.l, x2: M.l + iw, y1: y(z), y2: y(z) }, g); if (k % every === 0) text(ax, M.l - 8, y(z) + 4, (z > 0 ? '+' : '−') + Math.abs(z), '', 'end'); }
+      text(ax, M.l - 8, mid + 4, '0', '', 'end');
+      let lx = -99; for (let i = Math.ceil(i0 / 4) * 4; i < i0 + n; i += 4) { if (x(i) - lx < 46) continue; text(ax, x(i), H - 6, `${Math.floor(i / 4) % 12 || 12} ${i < 48 ? 'am' : 'pm'}`, '', 'middle'); lx = x(i); }
+      for (const { q, v } of ds) {
+        if (Math.abs(v) >= 0.05) el('rect', { class: 'vd ' + (v > 0 ? 'up' : 'down'), x: x(q.i) - bw * .4, y: Math.min(mid, y(v)), width: bw * .8, height: Math.abs(y(v) - mid) }, sv);
+        const h = el('rect', { class: 'hit', x: x(q.i) - bw / 2, y: t, width: bw, height: ih }, sv), tk = fte(o[1](q.p)), sc = fte(o[2](q.p));
+        tip(h, () => `<b>${slot(q.i)}</b><br>${esc(o[0])}<br>Off: <b>${tk.toFixed(1)}</b> · scheduled: ${sc.toFixed(1)}<br>${Math.abs(v) < 0.05 ? 'As scheduled' : `${Math.abs(v).toFixed(1)} ${v > 0 ? 'more' : 'fewer'} off than scheduled`}`);
+      }
+      el('line', { class: 'zl', x1: M.l, x2: M.l + iw, y1: mid, y2: mid }, sv);
+    });
+    $('lg-off').innerHTML = leg([['<rect class="vd up" x="4" y="2" width="12" height="10" rx="1"/>', 'More off than scheduled'], ['<rect class="vd down" x="4" y="2" width="12" height="10" rx="1"/>', 'Fewer off than scheduled']]);
+    const sumUp = (f) => { const v = pts.map((q) => ({ q, v: fte(f(q.p)) })), top = v.reduce((a, b) => (b.v > a.v ? b : a), v[0]); return `averaged ${(v.reduce((a, b) => a + b.v, 0) / v.length).toFixed(1)} staff, most at ${slot(top.q.i)} (${top.v.toFixed(1)})`; };
+    $('n-off').textContent = `Not on the schedule, so not shown above: unplanned unavailable ${sumUp(OFF[3][1])}; absent ${sumUp(OFF[4][1])}. Values are staff (FTE) per 15 minutes${S.day ? '' : ', averaged over the days shown'}.`;
   }
 
   // ---------- Weekly time slots that run short ----------
@@ -427,7 +446,7 @@
   const about = (w) => `Workforce management · ${G().name} agents · ${w} · ${iso(W.s)} to ${iso(W.e)} · filters: ${[...(S.site ? ['site=' + S.site] : []), ...S.team.map((x) => 'team=' + tName(x)), ...S.dow.map((x) => 'day=' + DOW[x]), ...(S.iv != null ? ['time=' + slot(S.iv)] : []), ...(S.day ? ['date=' + S.day] : [])].join('; ') || 'none'} · data through ${IDX.data_through}`;
   const csv = (n, w, h, r) => Site.downloadCsv(`workforce_${n}_${G().name.toLowerCase()}`, IDX.data_through, about(w), h, r);
   $('csv-day').addEventListener('click', () => csv('by-day', kpi(S.metric).name + ' by day', ['date', S.metric, 'n'], cur.day.slice().reverse().map((x) => [x.d, x.v, WF.n(S.metric, x.p)])));
-  $('csv-prof').addEventListener('click', () => csv('average-day', 'average day, FTE', ['time', 'required', 'scheduled', 'available', ...OFF.map((o) => o[0])], cur.prof.map((x) => [slot(x.i), ...[x.p.req, x.p.open, x.p.avail, ...OFF.map((o) => o[1](x.p))].map((v) => (v || 0) / 15 / cur.nd)])));
+  $('csv-prof').addEventListener('click', () => csv('average-day', 'average day, FTE', ['time', 'required', 'scheduled', 'available', ...OFF.flatMap((o) => (o[2] ? [o[0] + ' taken', o[0] + ' scheduled'] : [o[0]]))], cur.prof.map((x) => [slot(x.i), ...[x.p.req, x.p.open, x.p.avail, ...OFF.flatMap((o) => (o[2] ? [o[1](x.p), o[2](x.p)] : [o[1](x.p)]))].map((v) => (v || 0) / 15 / cur.nd)])));
   $('csv-slots').addEventListener('click', () => csv('short-slots', 'slots short of staff, FTE, ' + cur.slotsBy, ['day_of_week', 'time', 'required', 'scheduled', 'available', 'gap', 'on_scheduled_break_lunch_meeting', 'unplanned', 'absent'], cur.slots.map((r) => [DOW[r.dow], slot(r.i), r.req, r.open, r.av, r.gap, r.off, r.aux, r.abs])));
   $('csv-shr').addEventListener('click', () => csv('shrinkage', 'shrinkage by reason', ['reason', 'planned', 'minutes', 'share_of_scheduled_pct', 'prior_pct'], cur.shr.map((r) => [r.n, r.planned ? 'planned' : 'unplanned', r.m, r.v, r.w])));
   $('csv-team').addEventListener('click', () => csv('teams', 'teams', ['team', 'site', 'supervisor', 'adherence', 'conformance', 'shrinkage', 'occupancy', ...WF.DAY], cur.team.map(({ t, p }) => [t.name, t.site, t.sup, val('adherence', p), val('conformance', p), val('shrinkage', p), val('occupancy', p), ...WF.DAY.map((k) => p[k])])));
