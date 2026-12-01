@@ -14,7 +14,7 @@ if ([...new URLSearchParams(location.search).keys()].some((k) => /^(run|tab|rang
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.15">
-<script src="assets/site.js?v=4.3"></script>
+<script src="assets/site.js?v=4.4"></script>
 <style>
   main.wrap { padding-top: 40px; padding-bottom: 8px; }
   h1 { font-size: 36px; text-wrap: balance; }
@@ -90,7 +90,8 @@ if ([...new URLSearchParams(location.search).keys()].some((k) => /^(run|tab|rang
       ['personas', 'Customer & persona insights', 'Who contacts us most, and who has the worst experience?', 'Compare customer groups by persona, segment, age and digital enrollment.', 'Metrics include', ['Contact rate', 'Customers who contacted', 'Digital share', 'Customer satisfaction', 'Net promoter score', 'Repeat contact rate']],
       ['launch', 'Product launch impact', 'What happens after a launch, and for how long?', 'See how many extra contacts each launch brought, which customers were affected, and when things returned to normal.', 'Metrics include', ['Contacts against expected', 'Average handle time', 'First contact resolution', 'Customer satisfaction', 'Repeat contact rate', 'Service level']],
       ['selfservice', 'Self-service & channel shift', 'Are phone menus and digital channels absorbing demand?', 'Follow the move from phone calls to phone menus and digital channels, and find where customers still need an agent.', 'Metrics include', ['IVR containment', 'Handled without an agent', 'Digital share', 'Phone contacts', 'Agent hours avoided', 'Contacted within 7 days']]]],
-    ['Data', 'Check the numbers behind every dashboard.', 'two', [
+    ['Data', 'See how the numbers are built, and check them.', 'two', [
+      ['forecast', 'Forecasting & staffing', 'How many agents do we need, and why?', 'Follow the chain step by step, from the call forecast to handle time, Erlang C and shrinkage. Change any input and see what it does to the schedule.', 'What’s inside', ['Forecast accuracy', 'Average handle time', 'Workload (Erlangs)', 'Service level', 'Shrinkage', 'Agents to schedule']],
       ['quality', 'Data quality', 'Can we trust the data?', 'Automated checks run on every daily load. See the overall health score, what changed since the last run, and any incident and how it was fixed.', 'What’s inside', ['Health score', 'Columns', 'Daily volume', 'Rules', 'Incidents']]]]
   ];
   // What each metric means, in plain words. The exact definitions are in data/dashboards/kpis.json and behind the info icons on each dashboard.
@@ -131,6 +132,9 @@ if ([...new URLSearchParams(location.search).keys()].some((k) => /^(run|tab|rang
     'Customers': 'Ask which customer groups contact us most and how they feel about it.',
     'Launches': 'Ask how a product launch changed contacts and satisfaction.',
     'Self-service': 'Ask how many customers get things done without an agent.',
+    'Forecast accuracy': 'How close each forecasting method came to the calls that really came in, and whether it ran high or low.',
+    'Workload (Erlangs)': 'The work in a half hour, in agents’ worth of nonstop talk time: calls × handle time ÷ 30 minutes.',
+    'Agents to schedule': 'Agents needed on the phones, plus enough extra to cover breaks, training, absence and other time away.',
     'Health score': 'One score out of 100 for how well the data passes its checks.',
     'Columns': 'A closer look at each piece of data we store: what is in it and how complete it is.',
     'Daily volume': 'How much data arrived each day, so missing or unusual days stand out.',
@@ -142,7 +146,7 @@ if ([...new URLSearchParams(location.search).keys()].some((k) => /^(run|tab|rang
     <div class="body"><h3><a class="go" href="${f}.html">${esc(name)}</a></h3><p class="q">${esc(q)}</p><p class="d">${esc(d)}</p>
       <p class="inc" id="i-${f}">${label}</p><ul class="links" aria-labelledby="i-${f}">${links.map(metric(f)).join('')}</ul>
       <p class="open" aria-hidden="true">Open ${f === 'chat' ? name : 'dashboard'} →</p></div>
-    <div class="shot"><img src="${IMG}${f}.jpg?v=2.18" alt="" width="1120" height="664"${f === 'executive' || f === 'chat' ? '' : ' loading="lazy"'}></div></article>`;
+    <div class="shot"><img src="${IMG}${f}.jpg?v=2.19" alt="" width="1120" height="664"${f === 'executive' || f === 'chat' ? '' : ' loading="lazy"'}></div></article>`;
   document.getElementById('groups').innerHTML = G.map(([g, sub, cls, items]) => `<section class="group" aria-labelledby="g-${g}"><h2 id="g-${g}">${g}</h2><p>${esc(sub)}</p><div class="cards ${cls}">${items.map(card).join('')}</div></section>`).join('');
 
   // Explanation on hover, keyboard focus or tap. It stays while the pointer is on it; Esc closes it.

@@ -15,6 +15,7 @@ const P={ // viewport width, clip width, anchor, offset above
  selfservice:[1280,1248,"document.querySelector('#t-mix').closest('section')",6],
  quality:[1280,1248,"document.querySelector('.tile')",8],
  workforce:[1280,1248,"[...document.querySelectorAll('h2,h3')].find(h=>/^Average day/.test(h.textContent)).closest('section,.card')",6],
+ forecast:[1280,1248,"document.querySelector('#out3')",14,30],
  chat:[1280,880,"document.querySelector('main h1')",8,24]};
 const p=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',['--headless=new','--disable-gpu','--remote-debugging-port=9333','--user-data-dir='+S+'/../edge-profile','about:blank'],{stdio:'ignore'});
 const sl=ms=>new Promise(r=>setTimeout(r,ms));let t;for(let i=0;i<40&&!t;i++){await sl(500);try{t=(await(await fetch('http://127.0.0.1:9333/json')).json()).find(x=>x.type==='page')}catch{}}

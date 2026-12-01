@@ -19,6 +19,8 @@ export const LINKS = {
   "selfservice": SITE + "selfservice.html",
   "self-service": SITE + "selfservice.html",
   "quality": SITE + "quality.html",
+  "forecast": SITE + "forecast.html",
+  "staffing": SITE + "forecast.html",
   "coaching": SITE + "coaching.html",
   "cx": SITE + "cx.html",
   "drivers": SITE + "drivers.html",

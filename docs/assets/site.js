@@ -15,7 +15,7 @@
     { group: 'Customers', items: [
       { name: 'Customer experience', href: 'cx.html', id: 'cx' }, { name: 'Customer & persona insights', href: 'personas.html', id: 'personas' },
       { name: 'Product launch impact', href: 'launch.html', id: 'launch' }, { name: 'Self-service & channel shift', href: 'selfservice.html', id: 'selfservice' }] },
-    { group: 'Data', items: [{ name: 'Data quality', href: 'quality.html', id: 'quality' }] }
+    { group: 'Data', items: [{ name: 'Forecasting & staffing', href: 'forecast.html', id: 'forecast' }, { name: 'Data quality', href: 'quality.html', id: 'quality' }] }
   ];
 
   // ---------- Theme ----------

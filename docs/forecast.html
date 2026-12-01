@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecasting & staffing · Happen Bank Contact Center (demo)</title>
+<meta name="description" content="Simulated phone forecast, handle time, Erlang C and shrinkage, step by step, for demonstration only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css?v=1.15">
+<script src="assets/site.js?v=4.4"></script>
+<script src="assets/workforce.js?v=1.0"></script>
+<script src="assets/forecast.js?v=1.0"></script>
+<style>
+  main.wrap { padding-top: 28px; }
+  .sub { margin: 6px 0 0; color: var(--text-muted); font-size: 14px; }
+  .note { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
+  .card { margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; scroll-margin-top: 130px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+  .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand-blue); color: var(--on-ink); font-size: 14px; font-weight: 700; flex: none; }
+  .why { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--brand-blue); background: color-mix(in srgb, var(--brand-blue) 5%, var(--surface)); font-size: 14px; color: var(--text-secondary); }
+  .why b { color: var(--text-primary); }
+  h3 { margin: 22px 0 0; font-size: 15px; color: var(--text-primary); }
+
+  /* the chain in the sticky bar: each step's result, and how far it moved from the starting values */
+  .chain { display: flex; align-items: stretch; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+  .link { display: flex; flex-direction: column; justify-content: center; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; color: var(--text-secondary); min-width: 0; background: var(--surface); }
+  .link:hover { border-color: var(--brand-blue); color: var(--text-secondary); }
+  .link .k { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+  .link .v { font-size: 17px; font-weight: 800; color: var(--text-primary); line-height: 1.2; white-space: nowrap; }
+  .link .d { font-size: 11.5px; white-space: nowrap; min-height: 15px; }
+  .link.end { border-color: var(--brand-blue); box-shadow: 0 0 0 1px var(--brand-blue); }
+  .arrow { align-self: center; color: var(--text-muted); font-size: 14px; }
+  .link .short { display: none; }
+  .d.up { color: var(--brand-purple); } .d.down { color: var(--brand-blue-hover); } .d.same { color: var(--text-muted); }
+
+  /* inputs */
+  .inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; margin-top: 14px; }
+  .inp { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-secondary); }
+  .inp .lab { display: flex; justify-content: space-between; gap: 8px; }
+  .inp .lab b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .inp input[type=range] { width: 100%; accent-color: var(--brand-blue); min-height: 28px; }
+  .inp .hint { font-size: 12.5px; color: var(--text-muted); }
+  .inp select { font: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface); min-height: 40px; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .seg button { font: inherit; font-size: 13.5px; border: 1px solid var(--control); background: var(--surface); color: var(--text-primary); border-radius: 999px; padding: 6px 14px; min-height: 38px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { border: 2px solid var(--brand-blue); color: var(--brand-blue-hover); background: color-mix(in srgb, var(--brand-blue) 10%, var(--surface)); font-weight: 600; }
+  .seg-note { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+
+  /* results */
+  .out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+  .o { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; background: var(--surface-warm); }
+  .o .k { font-size: 12.5px; color: var(--text-muted); }
+  .o .v { font-size: 22px; font-weight: 800; color: var(--text-primary); line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .o .m { font-size: 12.5px; color: var(--text-muted); }
+  .o.key { border-color: var(--brand-blue); }
+  .good { color: var(--good-ink); } .off { color: var(--off-ink); }
+  .say { margin: 12px 0 0; font-size: 14.5px; color: var(--text-secondary); }
+  .say b { color: var(--text-primary); }
+
+  /* charts */
+  .chart { margin-top: 10px; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .legend { display: flex; gap: 8px 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-muted); margin-top: 6px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .ax text { fill: var(--text-muted); font-size: 12px; font-family: var(--font); }
+  .g line { stroke: var(--grid); } .base { stroke: var(--text-muted); }
+  .act { fill: none; stroke: var(--text-muted); stroke-width: 2; stroke-linejoin: round; }
+  .fc { fill: none; stroke: var(--brand-blue); stroke-width: 2.25; stroke-dasharray: 6 4; stroke-linejoin: round; }
+  .curve { fill: none; stroke: var(--text-muted); stroke-opacity: .6; stroke-width: 2; }
+  .dot { fill: var(--text-muted); } .dot.me { fill: var(--brand-blue); stroke: var(--surface); stroke-width: 2; }
+  .tgt { stroke: var(--text-primary); stroke-opacity: .6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .lab { fill: var(--text-secondary); font-size: 12.5px; font-family: var(--font); } .lab.me { fill: var(--brand-blue-hover); font-weight: 700; } .lab.mut { fill: var(--text-muted); }
+  .bar { fill: var(--brand-blue); fill-opacity: .35; } .bar.me { fill-opacity: 1; }
+  .hit { fill: transparent; cursor: pointer; }
+  .hit:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+  .x { overflow-x: auto; }
+
+  /* tables */
+  .tbl { overflow: auto; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-muted); font-weight: 600; background: var(--surface-warm); }
+  tr.me td { background: color-mix(in srgb, var(--brand-blue) 7%, transparent); }
+  tr.me td:first-child { box-shadow: inset 3px 0 0 var(--brand-blue); font-weight: 600; color: var(--text-primary); }
+  tr.tot td { font-weight: 700; color: var(--text-primary); border-bottom: 0; }
+  td .best { font-size: 11.5px; font-weight: 600; color: var(--good-ink); border: 1px solid var(--good-ink); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+  td.wrap { white-space: normal; text-align: left; color: var(--text-muted); font-size: 12.5px; min-width: 220px; }
+
+  /* shrinkage bar and what-if bars */
+  .stack { display: flex; height: 40px; border-radius: 6px; overflow: hidden; margin-top: 14px; border: 1px solid var(--border); }
+  .stack div { display: flex; align-items: center; padding: 0 10px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .stack .on { background: var(--brand-blue); color: var(--on-ink); }
+  .stack .sh { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--brand-purple) 22%, var(--surface)) 0 6px, color-mix(in srgb, var(--brand-purple) 10%, var(--surface)) 6px 12px); color: var(--text-primary); }
+  .wi td.bar-c { width: 34%; min-width: 160px; }
+  .wb { position: relative; height: 18px; }
+  .wb .z { position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1.5px solid var(--text-primary); }
+  .wb .b { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+  .wb .b.up { background: var(--brand-purple); } .wb .b.down { background: var(--brand-blue); }
+  ol.steps { margin: 12px 0 0; padding-left: 22px; font-size: 14px; } ol.steps li { margin: 6px 0; } ol.steps b { color: var(--text-primary); }
+  details.more { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+  details.more > summary { cursor: pointer; font-weight: 600; color: var(--brand-blue-hover); font-size: 14px; min-height: 32px; display: flex; align-items: center; }
+  details.more p, details.more li { font-size: 14px; }
+  .formula { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--surface-warm); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; color: var(--text-primary); white-space: nowrap; }
+
+  @media (max-width: 767px) {
+    .chain { gap: 3px; flex-wrap: nowrap; flex-basis: 100%; } .link { padding: 3px 5px; flex: 1 1 0; } .arrow { display: none; }
+    .link .v { font-size: 14px; } .link .k { font-size: 10.5px; white-space: normal; line-height: 1.2; } .link .d { font-size: 10.5px; }
+    .link .long { display: none; } .link .short { display: inline; }
+    .card { padding: 14px; scroll-margin-top: 220px; }
+    .seg button { min-height: 44px; }
+    .inp input[type=range] { min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<div class="filter-bar" role="region" aria-label="Results of each step"><div class="wrap">
+  <div class="chain" id="chain" aria-live="polite"></div>
+  <button class="link-btn" id="f-reset" type="button">Reset</button>
+  <button class="btn" id="copy-link" type="button">Copy link</button>
+</div></div>
+<main class="wrap" id="main">
+  <h1>Forecasting & staffing</h1>
+  <p class="sub" id="s-page">How many phone agents do we need, and what changes that number? Each step below feeds the next. Change any input and watch the bar at the top: it shows each step’s result and how far it moved from where it started.</p>
+  <p class="note" id="loading">Loading forecast data…</p>
+  <div id="content" hidden>
+
+    <section class="card" id="step1" aria-labelledby="t1">
+      <div class="head"><div><h2 id="t1"><span class="num">1</span>Forecast the calls</h2><div class="sub" id="s1"></div></div><div class="tools"><button class="btn" id="tb-day" type="button">View as table</button></div></div>
+      <p class="why"><b>Why it matters:</b> every other number starts here. If the forecast is 10% low, the schedule is short all day, before anyone has picked up a phone.</p>
+      <div class="inputs">
+        <label class="inp"><span class="lab">Month to forecast</span><select id="f-month"></select><span class="hint">Each method only sees the days before this month, then we check it against what really came in.</span></label>
+        <label class="inp"><span class="lab"><span>Extra calls from planned events</span><b id="v-ev"></b></span><input type="range" id="f-ev" min="0" max="30" step="1"><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year.</span></label>
+      </div>
+      <div class="seg" id="f-meth" role="group" aria-label="Forecast method"></div>
+      <p class="seg-note" id="n-meth"></p>
+      <div class="axnote" id="ax-day" hidden></div>
+      <div class="chart" id="c-day"></div>
+      <div class="legend" id="lg-day"></div>
+      <div class="tbl" id="tbl-day" hidden></div>
+      <h3 id="h-acc">How accurate was each method?</h3>
+      <p class="note" id="s-acc"></p>
+      <div class="tbl" id="tbl-acc"></div>
+      <p class="note">Lower is better for both errors. A good forecast lands within about ±5% for the month and ±10% for a single day; a single half hour is harder. Bias matters more than the size of the error: a forecast that is always low leaves you short every day.</p>
+      <h3 id="h-iv">Spread the day across half hours</h3>
+      <p class="note" id="s-iv"></p>
+      <div class="chart x" id="c-iv"></div>
+      <div class="tbl" id="tbl-iv" hidden></div>
+      <p class="say" id="say1"></p>
+      <details class="more"><summary>More advanced forecasting methods</summary>
+        <ul>
+          <li><b>ARIMA / SARIMA:</b> a statistical model of how each day relates to the days before it. It can add outside drivers, such as mailings.</li>
+          <li><b>Prophet or machine learning (for example, gradient boosting):</b> handles holidays, events and many drivers at once. Needs more data and care to explain.</li>
+          <li><b>Driver-based (regression):</b> calls = rate × driver, such as calls per 1,000 members, per loan funded or per marketing email. It tells leaders <i>why</i> volume will move, not just how much. When originations grow 26%, the forecast grows with them.</li>
+        </ul>
+        <p class="note">Every method should beat “same day last week”. If it doesn’t, the simpler method wins.</p>
+      </details>
+    </section>
+
+    <section class="card" id="step2" aria-labelledby="t2">
+      <div class="head"><div><h2 id="t2"><span class="num">2</span>Forecast how long each call takes</h2><div class="sub" id="s2"></div></div></div>
+      <p class="why"><b>Why it matters:</b> the work to staff is calls × handle time. Calls that run 10% longer need about as many extra agents as 10% more calls. Each reason for calling takes a different time, so a change in the mix changes the average.</p>
+      <div class="tbl" id="tbl-aht"></div>
+      <div class="inputs">
+        <label class="inp"><span class="lab"><span>More fraud & dispute calls</span><b id="v-fr"></b></span><input type="range" id="f-fr" min="0" max="100" step="5"><span class="hint">For example, after a card breach. These are some of the longest calls, so they raise both calls and the average handle time.</span></label>
+        <label class="inp"><span class="lab"><span>Change in handle time</span><b id="v-aht"></b></span><input type="range" id="f-aht" min="-20" max="20" step="1"><span class="hint">For example, a new agent-assist tool that cuts handle time by 10%. Measure it against a control group before you count on it.</span></label>
+      </div>
+      <p class="say" id="say2"></p>
+    </section>
+
+    <section class="card" id="step3" aria-labelledby="t3">
+      <div class="head"><div><h2 id="t3"><span class="num">3</span>Turn the work into agents (Erlang C)</h2><div class="sub" id="s3"></div></div></div>
+      <p class="why"><b>Why it matters:</b> you always need more agents than the work, or the queue grows without end. The curve is steep: a few agents short in one half hour turns into a big service level miss.</p>
+      <div class="inputs">
+        <label class="inp"><span class="lab"><span>Service level target: share answered</span><b id="v-sl"></b></span><input type="range" id="f-sl" min="60" max="95" step="5"></label>
+        <label class="inp"><span class="lab">…within</span><select id="f-sec"><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+      </div>
+      <div class="out" id="out3"></div>
+      <h3 id="h-curve"></h3>
+      <p class="note" id="s-curve"></p>
+      <div class="chart" id="c-curve"></div>
+      <p class="say" id="say3"></p>
+      <details class="more"><summary>What Erlang C assumes, and other models</summary>
+        <p>Erlang C assumes calls arrive at random, callers never hang up, every agent can take every call, and there is one queue, first come first served. Because it ignores callers who hang up, it tends to <b>overstaff</b> a little. Check abandons and digital channels before trusting it.</p>
+        <ul>
+          <li><b>Erlang A</b> adds caller patience (abandons). It is more realistic when abandon rates matter, and usually needs fewer agents for the same target.</li>
+          <li><b>Erlang B</b> gives the chance a call is blocked when there is no queue. It sizes phone lines, rarely agents.</li>
+          <li><b>Little’s Law</b> covers back-office queues: work waiting ÷ work done per day = days to finish. For example, 1,200 applications ÷ 400 a day = 3 days.</li>
+        </ul>
+        <h3>Why bigger teams are more efficient</h3>
+        <p class="note" id="s-pool"></p>
+        <div class="tbl" id="tbl-pool"></div>
+        <p class="note">Bigger queues absorb random spikes better, so they run busier at the same target. That is why merging queues or cross-training agents saves staff, and small specialist queues cost more per call. Busy time above about 85–90% for long stretches drives burnout, so leaders often cap it.</p>
+      </details>
+    </section>
+
+    <section class="card" id="step4" aria-labelledby="t4">
+      <div class="head"><div><h2 id="t4"><span class="num">4</span>Add shrinkage</h2><div class="sub" id="s4"></div></div></div>
+      <p class="why"><b>Why it matters:</b> agents are paid for time they can’t spend on calls: breaks, lunch, training, coaching, meetings, sick time and time off. You schedule more people than you need on the phones so that enough are left to answer. Unplanned shrinkage, such as sick calls, is a common hidden cause of service level misses.</p>
+      <div class="inputs">
+        <label class="inp"><span class="lab"><span>Shrinkage</span><b id="v-shr"></b></span><input type="range" id="f-shr" min="10" max="45" step="0.5"><span class="hint" id="n-shr"></span></label>
+      </div>
+      <div class="stack" id="stack" role="img"></div>
+      <p class="say" id="say4"></p>
+    </section>
+
+    <section class="card" id="step5" aria-labelledby="t5">
+      <div class="head"><div><h2 id="t5"><span class="num">5</span>See what moves the answer most</h2><div class="sub" id="s5"></div></div></div>
+      <p class="why"><b>Why it matters:</b> the inputs are linked. Each one multiplies the others, so a small change in any of them moves the schedule. Every second of handle time is money.</p>
+      <div class="tbl wi" id="tbl-wi"></div>
+      <p class="note" id="n-wi"></p>
+    </section>
+
+    <section class="card" id="step6" aria-labelledby="t6">
+      <div class="head"><div><h2 id="t6"><span class="num">6</span>Build schedules and manage the day</h2></div></div>
+      <p class="why"><b>Why it matters:</b> the steps above give the agents needed for one half hour. Shifts and breaks must fit every half hour of the day, and the day rarely goes to plan.</p>
+      <h3>When service level misses, check these in order</h3>
+      <ol class="steps">
+        <li><b>Forecast error:</b> did more calls come in than forecast? Re-forecast the rest of the day when the morning runs off.</li>
+        <li><b>Handle time:</b> were calls longer than planned, or was the mix different?</li>
+        <li><b>Shrinkage:</b> did more people than planned call in sick, or did training run long?</li>
+        <li><b>Schedule fit:</b> staffed minus required, half hour by half hour. A day can be fully staffed and still short at 10 am.</li>
+        <li><b>Adherence:</b> were agents doing what the schedule said, when it said?</li>
+      </ol>
+      <h3>Levers during the day</h3>
+      <ul>
+        <li>Move breaks and training out of the busiest half hours.</li>
+        <li>Offer overtime when volume runs high, or voluntary time off when it’s light.</li>
+        <li>Track real-time adherence, and staff to the target rather than past it.</li>
+      </ul>
+      <p class="note">The <a href="workforce.html">Workforce management</a> and <a href="service.html">Service & access</a> dashboards show these for each day and half hour.</p>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  const { fmt, esc, showTip, hideTip } = Site, $ = (id) => document.getElementById(id), F = Forecast, MINUS = '−';
+  Site.renderChrome('forecast');
+  const DAY = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10), ts = (s) => Date.parse(s + 'T00:00:00Z'), WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const METH = [
+    ['lastweek', 'Same day last week', 'The simplest baseline: each day gets the calls of the same weekday a week earlier. Every other method should beat it.'],
+    ['lastmonth', 'Average of the last 4 weeks', 'A moving average: each day gets the average of the same weekday over the last 4 weeks, which smooths out one-off days.'],
+    ['lastyear', 'Same day last year, plus growth', 'Each day gets the same weekday 52 weeks earlier, scaled by how much busier the last 8 weeks were than a year before. It catches yearly patterns, but holidays move.'],
+    ['holtwinters', 'Holt-Winters (exponential smoothing)', 'The industry workhorse. It learns the current level, the trend and the weekly pattern, giving recent days more weight.']];
+  const INTERVAL = 1800, FRAUD = 'Fraud/Dispute';
+  let V, A, SVC, WFX, months = [], files = {}, DEF, S, base = null, tblDay = false, shares = {}, mix = [], measured = null, M = {};
+
+  const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ': ' + r.status); const b = new Uint8Array(await r.arrayBuffer()); return JSON.parse(b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b)); };
+  const file = (u) => (files[u] ??= get(u).catch((e) => { delete files[u]; throw e; }));
+  const addM = (m, k) => iso(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)).slice(0, 7);
+  const time = (h) => { const m = h * 30, H = Math.floor(m / 60); return `${H % 12 || 12}:${String(m % 60).padStart(2, '0')} ${H < 12 ? 'am' : 'pm'}`; };
+  const halfHour = (h) => `${time(h)} – ${time(h + 1)}`;
+  const hourMark = (h) => { const H = h / 2; return `${H % 12 || 12} ${H < 12 ? 'am' : 'pm'}`; };
+  const pct = (v, d = 1) => (v * 100).toFixed(d) + '%';
+  const signed = (v, d = 0, unit = '') => { const r = +v.toFixed(d); return (r > 0 ? '+' : r < 0 ? MINUS : '') + Math.abs(r).toFixed(d) + unit; };
+  const dur = (s) => fmt.value(s, 'duration'), wait = (s) => (Number.isFinite(s) ? fmt.value(s, 'wait') : 'no limit');
+  const n = (v) => fmt.count(Math.round(v));
+
+  Promise.all([file('data/dashboards/stability/volume.json'), file('data/dashboards/stability/aht_phone.json'), file('data/dashboards/service/index.json'), file('data/dashboards/workforce/index.json.gz')]).then(([v, a, s, w]) => {
+    V = v; A = a; SVC = s; WFX = w;
+    const t0 = ts(v.start), ph = v.dims.Channel.Phone.n;
+    M.days = ph.map((x, i) => ({ d: iso(t0 + i * DAY), v: x }));
+    const last = Site.period.lastFullMonth(v.end);
+    for (let m = last; months.length < 6; m = addM(m, -1)) months.push(m);
+    $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
+    $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
+    Site.setDataThrough(v.end);
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.0`;
+    DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, fr: 0, aht: 0, sl: 80, sec: 30, shr: null };
+    const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
+    S = { ...DEF };
+    if (months.includes(p.get('m'))) S.m = p.get('m');
+    if (METH.some((x) => x[0] === p.get('meth'))) S.meth = p.get('meth');
+    S.ev = num('ev', 0, 30) ?? 0; S.fr = num('fr', 0, 100) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 60, 95) ?? 80; S.sec = [20, 30, 60].includes(num('sec', 20, 60)) ? num('sec', 20, 60) : 30;
+    S.shr = num('shr', 10, 45); S.iv = num('iv', 0, 47);
+    if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '') && p.get('day').startsWith(S.m)) S.day = p.get('day');
+    return load(true);
+  }).catch(fail);
+  function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The forecast data could not be loaded. ' + e.message; }
+
+  // The month's own inputs: half-hour pattern and handle time mix from the 2 months before it, shrinkage from the month before
+  async function load(first) {
+    const prev = [addM(S.m, -2), addM(S.m, -1)], qs = new Set(SVC.queues.filter((q) => q.channel === 1).map((q) => q.id));
+    const sv = await Promise.all(prev.map((m) => file(`data/dashboards/service/${m}.json.gz`)));
+    const by = {};
+    sv.forEach((x) => { const c = x.cols; for (let j = 0; j < c.d.length; j++) { if (!qs.has(c.q[j])) continue; const wd = new Date(Date.UTC(+x.m.slice(0, 4), +x.m.slice(5, 7) - 1, c.d[j])).getUTCDay(), h = c.i[j] >> 1; (by[wd] ??= new Array(48).fill(0))[h] += c.o[j]; } });
+    shares = {}; for (const wd in by) { const t = by[wd].reduce((s, x) => s + x, 0); shares[wd] = by[wd].map((x) => (t ? x / t : 0)); }
+    // handle time by reason: phone calls answered in the 2 months before
+    const t0 = ts(A.start), a = ts(prev[0] + '-01'), b = ts(S.m + '-01'), R = A.dims['Contact reason'];
+    mix = Object.keys(R).map((k) => { let cn = 0, x = 0; R[k].n.forEach((q, i) => { const t = t0 + i * DAY; if (t >= a && t < b && q) { cn += q; x += R[k].x[i] || 0; } }); return { k, n: cn, aht: cn ? x / cn : 0 }; }).filter((r) => r.n > 0).sort((p, q) => q.n - p.n);
+    const tot = mix.reduce((s, r) => s + r.n, 0); mix.forEach((r) => (r.share = r.n / tot));
+    // shrinkage of phone agents in the month before
+    const ph = new Set(WFX.teams.filter((t) => t.ch === 1).map((t) => t.id)), sum = {}, m1 = prev[1];
+    for (const r of WFX.days) { const o = Object.fromEntries(WFX.keys.map((k, j) => [k, r[j]])); if (o.d.startsWith(m1) && ph.has(o.t)) Workforce.add(sum, o, Workforce.DAY); }
+    measured = Workforce.value('shrinkage', sum);
+    DEF.shr = Math.round(measured * 2) / 2; if (S.shr == null) S.shr = DEF.shr;
+    // forecasts by every method, for the accuracy table
+    const hist = M.days.filter((r) => r.d < S.m + '-01'), test = M.days.filter((r) => r.d.startsWith(S.m));
+    M.hist = hist; M.test = test; M.fc = {}; M.acc = {};
+    for (const [k] of METH) { M.fc[k] = F.METHODS[k](hist, test.map((r) => r.d)).map((x, i) => (test[i].v == null ? null : x)); M.acc[k] = F.accuracy(test.map((r) => r.v), M.fc[k]); }
+    $('loading').hidden = true; $('content').hidden = false;
+    if (first) base = null;
+    draw();
+  }
+
+  // ---------- The chain: from the forecast to agents to schedule ----------
+  function compute(o) {
+    const fc = M.fc[o.meth], test = M.test;
+    // the day: the one picked, or the busiest forecast day of the month
+    let di = o.day ? test.findIndex((r) => r.d === o.day) : -1;
+    if (di < 0 || fc[di] == null) { di = 0; fc.forEach((x, i) => { if (x != null && x > (fc[di] ?? -1)) di = i; }); }
+    const d = test[di].d, wd = F.dow(d), sh = shares[wd] || new Array(48).fill(0);
+    let h = o.iv; if (h == null || !(sh[h] > 0)) { h = 0; sh.forEach((x, i) => { if (x > sh[h]) h = i; }); }
+    const dayCalls = fc[di] * (1 + o.ev / 100), baseCalls = dayCalls * sh[h];
+    // the mix: fraud & dispute calls grow by o.fr %
+    const w = mix.map((r) => ({ ...r, w: r.share * (r.k === FRAUD ? 1 + o.fr / 100 : 1) })), wt = w.reduce((s, r) => s + r.w, 0);
+    const aht0 = w.reduce((s, r) => s + r.w * r.aht, 0) / wt, aht = aht0 * (1 + o.aht / 100), calls = baseCalls * wt;
+    const c = F.chain({ calls, aht, interval: INTERVAL, target: o.sl / 100, secs: o.sec, shrink: o.shr / 100 });
+    return { di, d, wd, h, sh, dayCalls, baseCalls, calls, aht0, aht, mixAht: mix.reduce((s, r) => s + r.share * r.aht, 0), ...c };
+  }
+
+  function draw() {
+    const R = compute(S);
+    if (!base) base = compute(DEF);
+    // inputs show their values
+    $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-fr').value = S.fr; $('f-aht').value = S.aht; $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
+    $('v-ev').textContent = S.ev ? `+${S.ev}%` : 'None'; $('v-fr').textContent = S.fr ? `+${S.fr}%` : 'None';
+    $('v-aht').textContent = S.aht ? signed(S.aht, 0, '%') : 'No change'; $('v-sl').textContent = `${S.sl}%`; $('v-shr').textContent = `${S.shr.toFixed(1)}%`;
+    $('f-meth').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.meth));
+    $('n-meth').textContent = METH.find((x) => x[0] === S.meth)[2];
+    drawChain(R); step1(R); step2(R); step3(R); step4(R); step5(R);
+    const p = new URLSearchParams();
+    for (const k of ['m', 'meth', 'ev', 'day', 'iv', 'fr', 'aht', 'sl', 'sec', 'shr']) if (S[k] != null && S[k] !== DEF[k]) p.set(k, S[k]);
+    history.replaceState(null, '', p.toString() ? '?' + p : location.pathname);
+  }
+
+  function delta(now, was, kind) {
+    const d = now - was, tiny = kind === 'aht' ? Math.abs(d) < 0.5 : kind === 'erl' ? Math.abs(d) < 0.05 : Math.round(d) === 0;
+    if (tiny) return '<span class="d same"><span class="long">no change from start</span><span class="short">no change</span></span>';
+    const txt = kind === 'aht' ? signed(d, 0, ' s') : kind === 'erl' ? signed(d, 1) : signed(d, 0);
+    return `<span class="d ${d > 0 ? 'up' : 'down'}">${txt}<span class="long"> from start</span></span>`;
+  }
+  function drawChain(R) {
+    const items = [['step1', 'Calls in the half hour', n(R.calls), delta(R.calls, base.calls)], ['step2', 'Average handle time', dur(R.aht), delta(R.aht, base.aht, 'aht')],
+      ['step3', 'Workload (Erlangs)', R.erl.toFixed(1), delta(R.erl, base.erl, 'erl')], ['step3', 'Agents on the phones', n(R.need), delta(R.need, base.need)], ['step4', 'Agents to schedule', n(R.sched), delta(R.sched, base.sched)]];
+    $('chain').innerHTML = items.map(([to, k, v, d], i) => `${i ? '<span class="arrow" aria-hidden="true">→</span>' : ''}<a class="link${i === 4 ? ' end' : ''}" href="#${to}"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>${d}</a>`).join('');
+  }
+
+  // ---------- Step 1 ----------
+  const W = (id) => Math.max(300, $(id).clientWidth || 800);
+  function step1(R) {
+    const test = M.test, fc = M.fc[S.meth].map((x) => (x == null ? null : x * (1 + S.ev / 100))), act = test.map((r) => r.v), name = METH.find((x) => x[0] === S.meth)[1];
+    $('s1').textContent = `Phone calls each day in ${fmt.month(S.m)}: what really came in, and what “${name}” forecast from the days before. Click a day to staff it.`;
+    // daily chart: zoomed line trend with a note (Style Guide)
+    const w = W('c-day'), h = 240, L = 52, Rm = 12, T = 12, B = 30, iw = w - L - Rm, ih = h - T - B, nD = test.length, x = (i) => L + (i + 0.5) * (iw / nD);
+    const ax = Site.trendAxis([...act, ...fc], 'count', S.scale === 'zero'), y = (v) => T + ih - ((v - ax.a) / (ax.b - ax.a)) * ih;
+    Site.axisNote($('ax-day'), { edge: ax.edge, zero: S.scale === 'zero', show: (v) => fmt.count(v), set: (z) => { S.scale = z ? 'zero' : null; draw(); } });
+    const tk = Site.ticks(ax.a, ax.b, 4, 'count'), pts = (arr) => { let k = 0; return arr.map((v, i) => (v == null || test[i].v == null ? null : { k: k++, x: x(i), y: y(v) })).filter(Boolean); };   // closed Sundays are skipped, so Saturday joins Monday
+    let svg = `<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="${esc(`Daily phone calls in ${fmt.month(S.m)}, actual and forecast. ${dayLine(R)}`)}">`;
+    svg += `<g class="g">${tk.map((t) => `<line x1="${L}" x2="${w - Rm}" y1="${y(t)}" y2="${y(t)}"/>`).join('')}</g>`;
+    svg += `<g class="ax">${tk.map((t) => `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${fmt.count(t)}</text>`).join('')}`;
+    test.forEach((r, i) => { if (F.dow(r.d) === 0 || i === 0) svg += `<text x="${x(i)}" y="${h - 8}" text-anchor="middle">${fmt.axisDay(r.d)}</text>`; });
+    svg += `</g><path class="act" d="${Site.linePath(pts(act))}"/><path class="fc" d="${Site.linePath(pts(fc))}"/>`;
+    const sx = x(R.di) - iw / nD / 2; svg += `<rect class="selbox" x="${sx}" y="${T - 4}" width="${iw / nD}" height="${ih + 8}" rx="3"/>`;
+    test.forEach((r, i) => { if (r.v == null) return; svg += `<rect class="hit" data-i="${i}" x="${x(i) - iw / nD / 2}" y="${T}" width="${iw / nD}" height="${ih}" tabindex="0" role="button" aria-label="${esc(`${Site.dayName(r.d)}: ${n(r.v)} calls, forecast ${n(fc[i])}. Staff this day.`)}"/>`; });
+    $('c-day').innerHTML = svg + '</svg>';
+    $('lg-day').innerHTML = `<span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" class="act"/></svg>Actual calls</span><span><svg width="22" height="8"><line x1="0" x2="22" y1="4" y2="4" class="fc"/></svg>Forecast${S.ev ? `, including +${S.ev}% for events` : ''}</span><span>Phones are closed on Sundays.</span>`;
+    $('c-day').querySelectorAll('.hit').forEach((e) => {
+      const i = +e.dataset.i, tip = () => { const r = test[i], er = fc[i] ? ((r.v - fc[i]) / fc[i]) * 100 : null; return `<b>${esc(Site.dayName(r.d))}</b><br>Actual: ${n(r.v)} calls<br>Forecast: ${n(fc[i])}${er != null ? `<br>Calls vs forecast: ${signed(er, 1, '%')}` : ''}`; };
+      e.addEventListener('mousemove', (ev) => showTip(tip(), ev.clientX, ev.clientY)); e.addEventListener('mouseleave', hideTip);
+      e.addEventListener('focus', () => { const b = e.getBoundingClientRect(); showTip(tip(), b.left + b.width / 2, b.top); }); e.addEventListener('blur', hideTip);
+      const go = () => { S.day = test[i].d; S.iv = null; draw(); const again = $('c-day').querySelector(`.hit[data-i="${i}"]`); if (again && document.activeElement === document.body) again.focus({ preventScroll: true }); };
+      e.addEventListener('click', go); e.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+    });
+    $('tbl-day').hidden = !tblDay; $('tb-day').textContent = tblDay ? 'View as chart' : 'View as table'; $('c-day').hidden = $('lg-day').hidden = tblDay;
+    if (tblDay) $('tbl-day').innerHTML = `<table><thead><tr><th>Day</th><th>Actual calls</th><th>Forecast</th><th>Calls vs forecast</th></tr></thead><tbody>${test.filter((r) => r.v != null).map((r) => { const i = test.indexOf(r); return `<tr${i === R.di ? ' class="me"' : ''}><td>${esc(Site.dayName(r.d))}</td><td>${n(r.v)}</td><td>${n(fc[i])}</td><td>${signed(((r.v - fc[i]) / fc[i]) * 100, 1, '%')}</td></tr>`; }).join('')}</tbody></table>`;
+
+    // accuracy: methods in order from simplest to most advanced
+    const best = METH.reduce((b, [k]) => (M.acc[k] && (!b || M.acc[k].wape < M.acc[b].wape) ? k : b), null);
+    $('s-acc').textContent = `Every method forecast ${fmt.month(S.m)} using only the days before it. Methods run from simplest to most advanced. Click one to use it.`;
+    $('tbl-acc').innerHTML = `<table><thead><tr><th>Method</th><th>Daily error, % of volume (WAPE)</th><th>Average daily error (MAPE)</th><th>Bias: month forecast vs actual</th></tr></thead><tbody>${METH.map(([k, name]) => { const a = M.acc[k]; return `<tr${k === S.meth ? ' class="me"' : ''} data-m="${k}" style="cursor:pointer"><td><button class="link-btn" type="button" data-m="${k}" style="padding:0;min-height:28px;color:inherit;font-weight:inherit">${esc(name)}</button>${k === best ? '<span class="best">Most accurate</span>' : ''}</td><td>${a ? a.wape.toFixed(1) + '%' : '–'}</td><td>${a ? a.mape.toFixed(1) + '%' : '–'}</td><td>${a ? signed(a.bias, 1, '%') + (Math.abs(a.bias) < 0.05 ? '' : a.bias > 0 ? ' (too high)' : ' (too low)') : '–'}</td></tr>`; }).join('')}</tbody></table>`;
+
+    // the half hours of the picked day
+    const sh = R.sh, open = sh.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), h0 = open[0], h1 = open[open.length - 1], nb = h1 - h0 + 1;
+    $('s-iv').textContent = `Planners forecast the day, then split it into half hours using the share each half hour usually gets on that weekday. This is ${Site.dayName(R.d)}, using the pattern of ${WD[R.wd]}s in the 2 months before. Click a half hour to staff it.`;
+    const w2 = Math.max(W('c-iv'), nb * 18), h2 = 200, L2 = 44, B2 = 30, T2 = 22, iw2 = w2 - L2 - 8, ih2 = h2 - T2 - B2, bw = iw2 / nb;
+    const vals = open.map((i) => R.dayCalls * sh[i]), top = Site.zeroAxis(vals, 'count')[1], tk2 = Site.ticks(0, top, 4, 'count'), y2 = (v) => T2 + ih2 - (v / top) * ih2;
+    let s2 = `<svg viewBox="0 0 ${w2} ${h2}" height="${h2}" style="min-width:${w2}px" role="img" aria-label="${esc(`Forecast calls by half hour on ${Site.dayName(R.d)}. The picked half hour, ${halfHour(R.h)}, has ${n(R.baseCalls)} calls.`)}">`;
+    s2 += `<g class="g">${tk2.map((t) => `<line x1="${L2}" x2="${w2 - 8}" y1="${y2(t)}" y2="${y2(t)}"/>`).join('')}</g><g class="ax">${tk2.map((t) => `<text x="${L2 - 6}" y="${y2(t) + 4}" text-anchor="end">${fmt.count(t)}</text>`).join('')}`;
+    for (let i = h0; i <= h1; i++) if (i % 4 === 0) s2 += `<text x="${L2 + (i - h0) * bw}" y="${h2 - 8}" text-anchor="middle">${hourMark(i)}</text>`;
+    s2 += '</g>';
+    for (let i = h0; i <= h1; i++) { const v = R.dayCalls * sh[i], bx = L2 + (i - h0) * bw; s2 += `<rect class="bar${i === R.h ? ' me' : ''}" x="${bx + 1}" y="${y2(v)}" width="${Math.max(1, bw - 2)}" height="${T2 + ih2 - y2(v)}"/>`; if (i === R.h) s2 += `<text class="lab me" x="${bx + bw / 2}" y="${y2(v) - 6}" text-anchor="middle">${n(v)}</text>`; }
+    s2 += `<line class="base" x1="${L2}" x2="${w2 - 8}" y1="${T2 + ih2}" y2="${T2 + ih2}"/>`;
+    for (let i = h0; i <= h1; i++) s2 += `<rect class="hit" data-h="${i}" x="${L2 + (i - h0) * bw}" y="${T2}" width="${bw}" height="${ih2}" tabindex="0" role="button" aria-label="${esc(`${halfHour(i)}: ${n(R.dayCalls * sh[i])} calls. Staff this half hour.`)}"/>`;
+    $('c-iv').innerHTML = s2 + '</svg>';
+    $('c-iv').querySelectorAll('.hit').forEach((e) => {
+      const i = +e.dataset.h, tip = () => `<b>${esc(halfHour(i))}</b><br>${n(R.dayCalls * sh[i])} calls (${(sh[i] * 100).toFixed(1)}% of the day)`;
+      e.addEventListener('mousemove', (ev) => showTip(tip(), ev.clientX, ev.clientY)); e.addEventListener('mouseleave', hideTip);
+      e.addEventListener('focus', () => { const b = e.getBoundingClientRect(); showTip(tip(), b.left + b.width / 2, b.top); }); e.addEventListener('blur', hideTip);
+      const go = () => { S.iv = i; draw(); const again = $('c-iv').querySelector(`.hit[data-h="${i}"]`); if (again) again.focus({ preventScroll: true }); };
+      e.addEventListener('click', go); e.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+    });
+    $('say1').innerHTML = dayLine(R, true);
+  }
+  function dayLine(R, html) {
+    const b = (t) => (html ? `<b>${esc(t)}</b>` : t), peak = R.sh.indexOf(Math.max(...R.sh)) === R.h;
+    return `The forecast for ${b(Site.dayName(R.d))} is ${b(n(R.dayCalls) + ' calls')}. The ${peak ? 'busiest ' : ''}half hour ${b(halfHour(R.h))} usually gets ${(R.sh[R.h] * 100).toFixed(1)}% of a ${WD[R.wd]}’s calls: ${b(n(R.baseCalls) + ' calls')}. The next steps staff that half hour.`;
+  }
+
+  // ---------- Step 2 ----------
+  function step2(R) {
+    $('s2').textContent = `Phone calls answered by reason for calling, ${fmt.month(addM(S.m, -2))} and ${fmt.month(addM(S.m, -1))}, largest first.`;
+    const w = mix.map((r) => ({ ...r, w: r.share * (r.k === FRAUD ? 1 + S.fr / 100 : 1) })), wt = w.reduce((s, r) => s + r.w, 0);
+    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Average handle time</th>${S.fr ? '<th>Share with more fraud calls</th>' : ''}</tr></thead><tbody>${w.map((r) => `<tr${r.k === FRAUD && S.fr ? ' class="me"' : ''}><td>${esc(r.k)}</td><td>${(r.share * 100).toFixed(1)}%</td><td>${dur(r.aht)}</td>${S.fr ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}</tr>`).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${dur(R.mixAht)}</td>${S.fr ? `<td>${dur(R.aht0)}</td>` : ''}</tr></tbody></table>`;
+    const parts = [];
+    if (S.fr) parts.push(`With ${S.fr}% more fraud & dispute calls, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}, because these calls run long.`);
+    if (S.aht) parts.push(`A ${signed(S.aht, 0, '%')} change in handle time makes the average <b>${dur(R.aht)}</b>.`);
+    if (!parts.length) parts.push(`The average call takes <b>${dur(R.aht)}</b>. Try the sliders: more of a long call type raises the average even when nothing else changes.`);
+    $('say2').innerHTML = parts.join(' ');
+  }
+
+  // ---------- Step 3 ----------
+  function step3(R) {
+    const t = S.sl / 100;
+    $('s3').textContent = `${n(R.calls)} calls × ${dur(R.aht)} ÷ 30 minutes = ${R.erl.toFixed(1)} Erlangs of work: ${R.erl.toFixed(1)} agents’ worth of nonstop talk time.`;
+    const ok = R.sl >= t;
+    $('out3').innerHTML = [
+      ['Workload', `${R.erl.toFixed(1)}`, 'Erlangs: calls × handle time ÷ interval', false],
+      ['Agents on the phones', n(R.need), `Fewest that meet ${S.sl}% in ${S.sec} seconds`, true],
+      ['Service level', `<span class="${ok ? 'good' : 'off'}">${pct(R.sl)}</span>`, `Answered within ${S.sec} seconds`, false],
+      ['Average wait', wait(R.asa), 'Average speed of answer', false],
+      ['Occupancy', pct(R.occ), 'Share of time agents are on calls', false]].map(([k, v, m, key]) => `<div class="o${key ? ' key' : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="m">${esc(m)}</div></div>`).join('');
+    $('h-curve').textContent = 'Service level climbs steeply, then flattens, as agents are added';
+    $('s-curve').textContent = `Share of the ${n(R.calls)} calls answered within ${S.sec} seconds, by agents on the phones. Hover over a point for its average wait.`;
+    const lo = Math.max(Math.floor(R.erl) + 1, R.need - 5), hi = R.need + 6, xs = []; for (let k = lo; k <= hi; k++) xs.push(k);
+    const w = W('c-curve'), h = 280, L = 48, Rm = 20, T = 14, B = 44, iw = w - L - Rm, ih = h - T - B, x = (k) => L + ((k - lo) / (hi - lo)) * iw, y = (v) => T + ih - v * ih;
+    const sl = (k) => F.serviceLevel(R.erl, k, R.aht, S.sec);
+    let svg = `<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="${esc(curveLine(R))}"><g class="g">${[0, .2, .4, .6, .8, 1].map((v) => `<line x1="${L}" x2="${w - Rm}" y1="${y(v)}" y2="${y(v)}"/>`).join('')}</g>`;
+    svg += `<g class="ax">${[0, .2, .4, .6, .8, 1].map((v) => `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('')}${xs.map((k) => `<text x="${x(k)}" y="${T + ih + 18}" text-anchor="middle">${k}</text>`).join('')}<text x="${L + iw / 2}" y="${h - 4}" text-anchor="middle">Agents on the phones in the half hour</text></g>`;
+    svg += `<line class="tgt" x1="${L}" x2="${w - Rm}" y1="${y(t)}" y2="${y(t)}"/><text class="lab mut" x="${w - Rm}" y="${y(t) + 16}" text-anchor="end">Target: ${S.sl}% in ${S.sec} s</text>`;
+    svg += `<path class="curve" d="${xs.map((k, i) => `${i ? 'L' : 'M'}${x(k).toFixed(1)},${y(sl(k)).toFixed(1)}`).join('')}"/>`;
+    xs.forEach((k) => { svg += `<circle class="dot${k === R.need ? ' me' : ''}" cx="${x(k)}" cy="${y(sl(k))}" r="${k === R.need ? 7 : 4}"/>`; });
+    // labels: the target point below and to the right; fewer agents below the curve; more agents above it, ending at the point
+    const labelAt = (k, cls) => { const v = sl(k), tx = `${k} agents: ${pct(v)} · average wait ${wait(F.asa(R.erl, k, R.aht))}`, X = x(k), Y = y(v), more = k > R.need;
+      return `<text class="lab ${cls}" x="${more ? X - 8 : X + 10}" y="${more ? Y - 12 : Y + 22}" text-anchor="${more ? 'end' : 'start'}">${esc(tx)}</text>`; };
+    // a narrow chart has room for one label, above and to the left of the target point; the sentence below gives the rest
+    if (w < 640) svg += `<text class="lab me" x="${x(R.need) - 10}" y="${y(R.sl) - 12}" text-anchor="end">${esc(`${R.need} agents: ${pct(R.sl)}`)}</text>`;
+    else { if (R.need - 4 >= lo) svg += labelAt(R.need - 4, ''); svg += labelAt(R.need, 'me'); if (R.need + 4 <= hi) svg += labelAt(R.need + 4, ''); }
+    xs.forEach((k) => { svg += `<circle class="hit" data-k="${k}" cx="${x(k)}" cy="${y(sl(k))}" r="12" tabindex="0" aria-label="${esc(`${k} agents: ${pct(sl(k))} answered within ${S.sec} seconds, average wait ${wait(F.asa(R.erl, k, R.aht))}, occupancy ${pct(F.occupancy(R.erl, k))}`)}"/>`; });
+    $('c-curve').innerHTML = svg + '</svg>';
+    $('c-curve').querySelectorAll('.hit').forEach((e) => {
+      const k = +e.dataset.k, tip = () => `<b>${k} agents</b><br>Service level: ${pct(sl(k))}<br>Average wait: ${wait(F.asa(R.erl, k, R.aht))}<br>Occupancy: ${pct(F.occupancy(R.erl, k))}`;
+      e.addEventListener('mousemove', (ev) => showTip(tip(), ev.clientX, ev.clientY)); e.addEventListener('mouseleave', hideTip);
+      e.addEventListener('focus', () => { const b = e.getBoundingClientRect(); showTip(tip(), b.left + b.width / 2, b.top); }); e.addEventListener('blur', hideTip);
+    });
+    $('say3').innerHTML = curveLine(R, true);
+    // pooling: same handle time and target, different queue sizes
+    $('s-pool').textContent = `At the same ${dur(R.aht)} handle time and ${S.sl}% in ${S.sec} seconds target, by calls in a half hour.`;
+    $('tbl-pool').innerHTML = `<table><thead><tr><th>Calls in the half hour</th><th>Agents on the phones</th><th>Calls per agent</th><th>Occupancy</th></tr></thead><tbody>${[25, 100, 300, 800].map((c) => { const q = F.chain({ calls: c, aht: R.aht, interval: INTERVAL, target: t, secs: S.sec, shrink: 0 }); return `<tr><td>${n(c)}</td><td>${n(q.need)}</td><td>${(c / q.need).toFixed(1)}</td><td>${pct(q.occ)}</td></tr>`; }).join('')}</tbody></table>`;
+  }
+  function curveLine(R, html) {
+    const b = (t) => (html ? `<b>${esc(t)}</b>` : t), k = R.need, lo = F.serviceLevel(R.erl, k - 4, R.aht, S.sec), hi = F.serviceLevel(R.erl, k + 4, R.aht, S.sec);
+    return `${k} agents meet the target, at ${pct(R.sl)} and an average wait of ${wait(R.asa)}. Take away just 4 agents (${signed(-400 / k, 0, '%')}) and service level falls to ${b(pct(lo))}, with the average wait at ${b(wait(F.asa(R.erl, k - 4, R.aht)))}. Add 4 and it gains only ${((hi - R.sl) * 100).toFixed(1)} points. That’s why planners staff to the target, not past it.`;
+  }
+
+  // ---------- Step 4 ----------
+  function step4(R) {
+    $('s4').textContent = `Agents to schedule = agents on the phones ÷ (1 − shrinkage).`;
+    $('n-shr').textContent = measured == null ? '' : `Phone agents lost ${measured.toFixed(1)}% of scheduled time in ${fmt.month(addM(S.m, -1))}. This dataset leaves paid time off out of scheduled time; centers that count it usually land at 30–35%.`;
+    const off = R.sched - R.need, wOn = (R.need / R.sched) * 100;
+    $('stack').innerHTML = `<div class="on" style="width:${wOn}%">${n(R.need)} on the phones</div><div class="sh" style="width:${100 - wOn}%">${n(off)} away</div>`;
+    $('stack').setAttribute('aria-label', `${n(R.sched)} agents scheduled: ${n(R.need)} on the phones and ${n(off)} away from the phones.`);
+    $('say4').innerHTML = `${n(R.need)} ÷ (1 − ${(S.shr / 100).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}) ≈ <b>${n(R.sched)} agents to schedule</b> for ${halfHour(R.h)} on ${esc(Site.dayName(R.d))}, so that ${n(R.need)} are left to answer calls.`;
+  }
+
+  // ---------- Step 5: what-ifs from the current inputs ----------
+  function step5(R) {
+    $('s5').textContent = `Starting from ${n(R.sched)} agents to schedule for this half hour. Each row changes one thing.`;
+    const run = (o) => compute({ ...S, ...o }), slAt = (erl, k, aht) => F.serviceLevel(erl, k, aht, S.sec);
+    const onPhones = (shr) => Math.floor(R.sched * (1 - shr / 100) + 1e-9);
+    const rows = [
+      ['10% more calls than forecast', run({ ev: (1 + S.ev / 100) * 1.1 * 100 - 100 }), (q) => slAt(q.erl, R.need, q.aht), 'Volume and handle time move the schedule by about the same amount.'],
+      ['Calls take 10% longer', run({ aht: ((1 + S.aht / 100) * 1.1 - 1) * 100 }), (q) => slAt(q.erl, R.need, q.aht), ''],
+      ['Calls take 10% less time (agent assist)', run({ aht: ((1 + S.aht / 100) * 0.9 - 1) * 100 }), null, 'The same math works in reverse: shorter calls free agents.'],
+      ['Shrinkage 5 points higher (sick calls)', run({ shr: S.shr + 5 }), () => slAt(R.erl, onPhones(S.shr + 5), R.aht), ''],
+      [`Target raised to ${Math.min(95, S.sl + 5)}%`, run({ sl: Math.min(95, S.sl + 5) }), null, '']];
+    const ext = Math.max(1, ...rows.map(([, q]) => Math.abs(q.sched - R.sched)));
+    $('tbl-wi').innerHTML = `<table><thead><tr><th>What if…</th><th>Agents to schedule</th><th>Change</th><th class="bar-c" aria-hidden="true"></th><th>Service level if you don’t add them</th></tr></thead><tbody>${rows.map(([k, q, f]) => {
+      const d = q.sched - R.sched, wpx = (Math.abs(d) / ext) * 50, slNo = f ? f(q) : null;
+      return `<tr><td>${esc(k)}</td><td>${n(q.sched)}</td><td>${d === 0 ? '0' : signed(d, 0)}</td><td class="bar-c" aria-hidden="true"><div class="wb"><div class="z"></div>${d ? `<div class="b ${d > 0 ? 'up' : 'down'}" style="${d > 0 ? 'left:50%' : `left:${50 - wpx}%`};width:${wpx}%"></div>` : ''}</div></td><td>${slNo == null ? '–' : `<span class="${slNo >= S.sl / 100 ? 'good' : 'off'}">${pct(slNo)}</span>`}</td></tr>`; }).join('')}</tbody></table>`;
+    const a = rows[1][1], fewer = rows[2][1];
+    $('n-wi').innerHTML = `Purple bars mean more agents; blue bars mean fewer. “Service level if you don’t add them” keeps today’s schedule and shows what the half hour would get. Erlang C assumes no one hangs up, so the real drop is smaller, but still large. Handle time 10% shorter needs <b>${n(R.sched - fewer.sched)} fewer agents</b> to schedule (${signed(((fewer.sched - R.sched) / R.sched) * 100, 0, '%')}), which is why any agent-assist tool should be measured against a control group. A 10% rise in handle time needs ${n(a.sched - R.sched)} more.`;
+  }
+
+  // ---------- Inputs ----------
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
+  on('f-month', 'change', () => { S.m = $('f-month').value; S.day = null; S.iv = null; if (S.shr === DEF.shr) S.shr = null; load(false); });
+  on('f-meth', 'click', (e) => { const b = e.target.closest('button[data-m]'); if (!b) return; S.meth = b.dataset.m; draw(); $('f-meth').querySelector(`[data-m="${S.meth}"]`).focus({ preventScroll: true }); });
+  on('tbl-acc', 'click', (e) => { const r = e.target.closest('[data-m]'); if (!r) return; S.meth = r.dataset.m; draw(); });
+  for (const [id, k] of [['f-ev', 'ev'], ['f-fr', 'fr'], ['f-aht', 'aht'], ['f-sl', 'sl'], ['f-shr', 'shr']]) on(id, 'input', () => { S[k] = +$(id).value; draw(); });
+  on('f-sec', 'change', () => { S.sec = +$('f-sec').value; draw(); });
+  on('tb-day', 'click', () => { tblDay = !tblDay; draw(); });
+  on('f-reset', 'click', () => { const m = S.m; S = { ...DEF }; if (m !== DEF.m) { S.shr = null; load(false); } else draw(); });
+  on('copy-link', 'click', (e) => Site.copyLink(e.currentTarget));
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => S && M.test && draw(), 150); });
+})();
+</script>
+</body>
+</html>
