@@ -270,7 +270,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.0`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.1`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, fr: 0, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF };
@@ -354,6 +354,8 @@
   // ---------- Step 1 ----------
   const W = (id) => Math.max(300, $(id).clientWidth || 800);
   function step1(R) {
+    // show or hide the chart first: a hidden chart has no width to measure, and would be drawn at a guessed one
+    $('tbl-day').hidden = !tblDay; $('tb-day').textContent = tblDay ? 'View as chart' : 'View as table'; $('c-day').hidden = $('lg-day').hidden = tblDay;
     const test = M.test, fc = M.fc[S.meth].map((x) => (x == null ? null : x * (1 + S.ev / 100))), act = test.map((r) => r.v), name = METH.find((x) => x[0] === S.meth)[1];
     $('s1').textContent = `Phone calls each day in ${fmt.month(S.m)}: what really came in, and what “${name}” forecast from the days before. Click a day to staff it.`;
     // daily chart: zoomed line trend with a note (Style Guide)
@@ -377,7 +379,6 @@
       const go = () => { S.day = test[i].d; S.iv = null; draw(); const again = $('c-day').querySelector(`.hit[data-i="${i}"]`); if (again && document.activeElement === document.body) again.focus({ preventScroll: true }); };
       e.addEventListener('click', go); e.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
     });
-    $('tbl-day').hidden = !tblDay; $('tb-day').textContent = tblDay ? 'View as chart' : 'View as table'; $('c-day').hidden = $('lg-day').hidden = tblDay;
     if (tblDay) $('tbl-day').innerHTML = `<table><thead><tr><th>Day</th><th>Actual calls</th><th>Forecast</th><th>Calls vs forecast</th></tr></thead><tbody>${test.filter((r) => r.v != null).map((r) => { const i = test.indexOf(r); return `<tr${i === R.di ? ' class="me"' : ''}><td>${esc(Site.dayName(r.d))}</td><td>${n(r.v)}</td><td>${n(fc[i])}</td><td>${signed(((r.v - fc[i]) / fc[i]) * 100, 1, '%')}</td></tr>`; }).join('')}</tbody></table>`;
 
     // accuracy: methods in order from simplest to most advanced
