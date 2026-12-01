@@ -154,7 +154,7 @@
       <p class="why"><b>Why it matters:</b> every other number starts here. If the forecast is 10% low, the schedule is short all day, before anyone has picked up a phone.</p>
       <div class="inputs">
         <label class="inp"><span class="lab">Month to forecast</span><select id="f-month"></select><span class="hint">Each method only sees the days before this month, then we check it against what really came in.</span></label>
-        <label class="inp"><span class="lab"><span>Extra calls from planned events</span><b id="v-ev"></b></span><input type="range" id="f-ev" min="0" max="30" step="1"><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year.</span></label>
+        <label class="inp"><span class="lab"><span>Extra calls from planned events</span><b id="v-ev"></b></span><input type="range" id="f-ev" min="0" max="30" step="1"><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year. This is the simplest form of a driver-based forecast: calls = rate × driver, such as 12 calls per 1,000 letters mailed.</span></label>
       </div>
       <div class="seg" id="f-meth" role="group" aria-label="Forecast method"></div>
       <p class="seg-note" id="n-meth"></p>
@@ -172,15 +172,6 @@
       <div class="chart x" id="c-iv"></div>
       <div class="tbl" id="tbl-iv" hidden></div>
       <p class="say" id="say1"></p>
-      <details class="more"><summary>More advanced methods (not used on this page)</summary>
-        <p id="n-more"></p>
-        <ul>
-          <li><b>ARIMA / SARIMA:</b> a statistical model of how each day relates to the days before it. It can add outside drivers, such as mailings.</li>
-          <li><b>Prophet or machine learning (for example, gradient boosting):</b> handles holidays, events and many drivers at once. Needs more data and care to explain.</li>
-          <li><b>Driver-based (regression):</b> calls = rate × driver, such as calls per 1,000 members, per loan funded or per marketing email. It tells leaders <i>why</i> volume will move, not just how much. When originations grow 26%, the forecast grows with them.</li>
-        </ul>
-        <p class="note">Every method should beat “same day last week”. If it doesn’t, the simpler method wins.</p>
-      </details>
     </section>
 
     <section class="card" id="step2" aria-labelledby="t2">
@@ -295,7 +286,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.4`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.5`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, fr: 0, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF };
@@ -422,7 +413,6 @@
     // the half hours of the picked day
     const sh = R.sh, open = sh.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), h0 = open[0], h1 = open[open.length - 1], nb = h1 - h0 + 1;
     $('s-iv').textContent = `Planners forecast the day, then split it into half hours using the share each half hour usually gets on that weekday. This is the “${mName()}” forecast for ${Site.dayName(R.d)}, split using the pattern of ${WD[R.wd]}s in the 2 months before. Click a half hour to staff it.`;
-    $('n-more').innerHTML = `The charts above use the method you picked: <b>“${esc(mName())}”</b>, one of the four buttons above the daily chart. The methods below aren’t built into this page. They are what planners turn to when those four aren’t accurate enough.`;
     const w2 = Math.max(W('c-iv'), nb * 18), h2 = 200, L2 = 44, B2 = 30, T2 = 22, iw2 = w2 - L2 - 8, ih2 = h2 - T2 - B2, bw = iw2 / nb;
     const vals = open.map((i) => R.dayCalls * sh[i]), top = Site.zeroAxis(vals, 'count')[1], tk2 = Site.ticks(0, top, 4, 'count'), y2 = (v) => T2 + ih2 - (v / top) * ih2;
     let s2 = `<svg viewBox="0 0 ${w2} ${h2}" height="${h2}" style="min-width:${w2}px" role="img" aria-label="${esc(`Forecast calls by half hour on ${Site.dayName(R.d)}. The picked half hour, ${halfHour(R.h)}, has ${n(R.baseCalls)} calls.`)}">`;
