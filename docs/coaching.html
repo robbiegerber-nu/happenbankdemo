@@ -72,7 +72,7 @@
     .tile .v { font-size: 22px; }
     .name, .chip { min-height: 44px; }
   }
-  .seen-note { white-space: normal; font-size: 12px; line-height: 1.35; width: 150px; margin-left: auto; }
+  .look { font-size: 12.5px; color: var(--text-secondary); }
   .how { margin-top: 12px; font-size: 14px; } .how ul { margin: 10px 0 0; padding-left: 20px; max-width: 900px; } .how li { margin: 4px 0; }
   .sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; margin-top: 8px; } .sm > div { min-width: 0; } .sm svg { display: block; width: 100%; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
@@ -182,7 +182,7 @@
     S.team = p.getAll('team').map(Number).filter((x) => teams().some((t) => t.id === x));
     if (AG.has(+p.get('agent')) && String(AG.get(+p.get('agent')).ch) === S.ch) S.agent = +p.get('agent');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.10`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Agent & team coaching v1.11`;
     update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The coaching data could not be loaded. ' + e.message; }
@@ -318,14 +318,16 @@
     } catch (e) { if (r === req) $('n-reasons').textContent = 'Contact reasons could not be loaded. ' + e.message; }
   }
   const TIME = [['late', 'Late start'], ['early', 'Early finish'], ['ext', 'Long breaks'], ['aux', 'Unplanned unavailable']], PARTS = [['tk', 'etk', 'Talk'], ['hd', 'ehd', 'Hold'], ['wr', 'ewr', 'Wrap-up']];
+  // where to look first: [what to look at, how big it is in words]
   function behind(m, x) {
-    const p = x.p, g = cur.group;
-    if (m === 'adherence') { const o = TIME.map(([k, n]) => [n, p[k] / p.n - g[k] / g.n]).sort((a, b) => b[1] - a[1])[0]; return o[1] > 0.05 ? `${o[0]} +${o[1].toFixed(1)} min a day` : 'Breaks and lunches off schedule'; }
-    if (m === 'aht') { const o = PARTS.map(([k, e, n]) => [n, (p[k] - p[e]) / p.ans]).sort((a, b) => b[1] - a[1])[0]; return `${o[0]} +${Math.round(o[1])} s a contact`; }
-    if (m === 'fcr' && x.s.transfer === 'worse') return `Transfers ${GT('transfer', p)}`;
-    if (m === 'csat' && x.s.fcr === 'worse') return `FCR ${GT('fcr', p)}`;
-    return m === 'quality' ? 'Review recent evaluations' : 'Open the agent for contact reasons';
+    const p = x.p, g = cur.group, mag = (k) => GT(k, p).replace(/^[+−]/, '');
+    if (m === 'adherence') { const o = TIME.map(([k, n]) => [n, p[k] / p.n - g[k] / g.n]).sort((a, b) => b[1] - a[1])[0]; return o[1] > 0.05 ? [o[0], `${o[1].toFixed(1)} min a day more than the group`] : ['Breaks and lunches', 'Taken at different times from the schedule']; }
+    if (m === 'aht') { const o = PARTS.map(([k, e, n]) => [n, (p[k] - p[e]) / p.ans]).sort((a, b) => b[1] - a[1])[0]; return [`${o[0]} time`, `${Math.round(o[1])} s longer a contact than the group`]; }
+    if (m === 'fcr' && x.s.transfer === 'worse') return ['Transfers', `${mag('transfer')} more than the group`];
+    if (m === 'csat' && x.s.fcr === 'worse') return ['First contact resolution', `${mag('fcr')} lower than the group`];
+    return m === 'quality' ? ['Recent evaluations', 'Quality comes from evaluator scores'] : ['Contact reasons', 'No single part stands out; see their detail'];
   }
+  const SEEN = (x, m, c) => (c ? 'Yes' : seasoned(x, m) ? 'No, new this period' : 'Agent too new to check');
   const agentBtn = (x, k) => `<button type="button" class="name" data-k="${k}|${x.a.id}" data-g="${x.a.id}">${esc(x.a.name)}</button>`;
   const coa = (x) => (x.p.coa || 0) / 60;
   // ---------- Coaching focus ----------
@@ -333,7 +335,7 @@
     const inc = $('t-new').checked, rows = []; for (const x of cur.people) for (const m of METRICS) { const c = consistent(x, m); if (c || (inc && fresh(x, m))) rows.push({ x, m, c }); } cur.focus = rows;
     const nA = new Set(rows.map((r) => r.x.a.id)).size, all = cur.people.filter(eligible).length;
     $('t-focus').textContent = `Where coaching could help, ${lc()} agents`; $('s-focus').textContent = `${nameM(W.ms)} · ${nA} of ${all} agents have ${inc ? 'a clear gap' : 'a consistent gap'} on at least one measure · by name · click an agent to see their detail`;
-    $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Seen</th><th scope="col">What's behind it</th><th scope="col">Coaching</th></tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${c ? 'Consistent' : seasoned(x, m) ? 'New this period' : 'New this period<div class="muted seen-note">Too new to compare with the 3 months before</div>'}</td><td>${esc(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
+    $('tbl-focus').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Agent</th><th scope="col">Team</th><th scope="col">Measure</th><th scope="col">Agent</th><th scope="col">Group</th><th scope="col">Gap</th><th scope="col">Where to look first</th><th scope="col">Coaching</th>${inc ? '<th scope="col">In the 3 months before?</th>' : ''}</tr></thead><tbody>${rows.map(({ x, m, c }, i) => { const p = x.part(m); return `<tr><td>${agentBtn(x, 'foc' + i)}</td><td>${esc(tName(x.a.t))}</td><td>${esc(kpi(m).name)}${m === 'quality' ? ' (3 months)' : ''}</td><td>${V(m, C.value(m, p))}</td><td>${V(m, C.expected(m, p))}</td><td><b>${GT(m, p)}</b></td><td>${((w) => `<b>${esc(w[0])}</b><div class="look">${esc(w[1])}</div>`)(behind(m, x))}</td><td>${coa(x).toFixed(1)} h</td>${inc ? `<td>${SEEN(x, m, c)}</td>` : ''}</tr>`; }).join('')}</tbody></table>` : `<p class="note" style="padding:12px">${W.base.length < 3 ? 'There are not 3 earlier months to confirm a consistent gap. Include new this period to see gaps in this period alone.' : `No ${inc ? 'clear' : 'consistent'} gaps for these filters.`}</p>`;
     const rp = cur.people.filter((x) => x.ramp && !x.left).length;
     $('n-focus').textContent = `Group is what the same queues and reasons took the group${'; for adherence and quality, the whole group'}. Coaching is the coaching time taken in the period.${rp ? ` ${rp} ${rp === 1 ? 'agent is' : 'agents are'} ramping up and not listed.` : ''}`;
   }
@@ -410,7 +412,7 @@
   const about = (w) => `Agent and team coaching · ${GROUPS[S.ch]} agents · ${w} · ${W.ms[0]} to ${S.end} · filters: ${[...(S.site ? ['site=' + S.site] : []), ...S.team.map((x) => 'team=' + tName(x)), ...(S.ten ? ['tenure=' + S.ten] : [])].join('; ') || 'none'} · data through ${IDX.data_through}`;
   const csv = (n, w, h, r) => Site.downloadCsv(`coaching_${n}_${lc()}`, IDX.data_through, about(w), h, r), who = (x) => [x.a.name, x.a.no, tName(x.a.t)];
   const trio = (m, p) => [C.value(m, p), C.expected(m, p), C.n(m, p)], H3 = METRICS.flatMap((m) => [m, m + '_group', m + '_n']);
-  $('csv-focus').addEventListener('click', () => csv('focus', 'coaching focus', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n', 'seen', 'behind_it', 'coaching_hours'], cur.focus.map(({ x, m, c }) => [...who(x), m, ...trio(m, x.part(m)), c ? 'consistent' : seasoned(x, m) ? 'new' : 'new, too new to compare', behind(m, x), coa(x)])));
+  $('csv-focus').addEventListener('click', () => csv('focus', 'coaching focus', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n', 'where_to_look_first', 'coaching_hours', 'in_3_months_before'], cur.focus.map(({ x, m, c }) => [...who(x), m, ...trio(m, x.part(m)), behind(m, x).join(': '), coa(x), SEEN(x, m, c).toLowerCase()])));
   $('csv-str').addEventListener('click', () => csv('strengths', 'strong practice', ['agent', 'employee_number', 'team', 'measure', 'value', 'group', 'n'], cur.strong.map(({ x, m }) => [...who(x), m, ...trio(m, x.part(m))])));
   $('csv-team').addEventListener('click', () => csv('teams', 'teams', ['team', 'site', 'supervisor', ...H3], cur.teams.map(({ t, p }) => [t.name, t.site, t.sup, ...METRICS.flatMap((m) => trio(m, p))])));
   $('csv-all').addEventListener('click', () => csv('agents', 'all agents', ['agent', 'employee_number', 'team', 'tenure_days', 'days_worked', 'contacts', ...H3, ...METRICS.map((m) => m + '_reading')], cur.people.map((x) => [...who(x), days(x.a), x.p.n, x.p.ans, ...METRICS.flatMap((m) => trio(m, x.part(m))), ...METRICS.map((m) => x.s[m])])));
