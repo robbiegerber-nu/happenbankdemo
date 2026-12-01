@@ -466,11 +466,12 @@
   // line saying where × goes back to, so it stays in view while scrolling. pick = { label, hint, clear } or null.
   const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const dayName = (d) => `${WEEKDAY[new Date(d + 'T00:00:00Z').getUTCDay()]}, ${fmt.date(d)}`;   // "Thursday, Oct 8, 2026"
-  function pickChip(pick) {
+  // key names the chip ("date" by default, "team" …), so a page can show several, each with its own line; they keep the order first shown.
+  function pickChip(pick, key = 'date') {
     const bar = document.querySelector('.filter-bar .wrap'); if (!bar) return;
-    let b = bar.querySelector('.chip.pick'), h = bar.querySelector('.pickhint');
+    let b = bar.querySelector(`.chip.pick[data-pick="${key}"]`), h = bar.querySelector(`.pickhint[data-pick="${key}"]`);
     if (!b) {
-      b = el('button', { class: 'chip pick', type: 'button' }); h = el('span', { class: 'pickhint' });
+      b = el('button', { class: 'chip pick', type: 'button', 'data-pick': key }); h = el('span', { class: 'pickhint', 'data-pick': key });
       const sp = bar.querySelector('.spacer'); bar.insertBefore(b, sp); bar.insertBefore(h, sp);
       b.addEventListener('click', () => { if (b.clear) b.clear(); });
     }

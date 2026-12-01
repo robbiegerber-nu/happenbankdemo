@@ -78,7 +78,7 @@ svg :focus:not(:focus-visible) { outline: none; }
 .filter-bar .chip.pick { border: 2px solid var(--brand-blue); border-radius: 999px; color: var(--brand-blue-hover); background: color-mix(in srgb, var(--brand-blue) 12%, var(--surface)); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; min-height: 40px; cursor: pointer; }
 .filter-bar .chip.pick:hover { background: color-mix(in srgb, var(--brand-blue) 20%, var(--surface)); }
 .filter-bar .pickhint { font-size: 13px; color: var(--text-secondary); }
-@media (max-width: 767px) { .filter-bar .chip.pick { order: 5; flex: 1 1 100%; min-height: 44px; } .filter-bar .pickhint { order: 6; flex: 1 1 100%; font-size: 12px; margin-top: -4px; } }
+@media (max-width: 767px) { .filter-bar .chip.pick { order: 5; flex: 1 1 100%; min-height: 44px; } .filter-bar .pickhint { order: 5; flex: 1 1 100%; font-size: 12px; margin-top: -4px; } }
 h1, h2, h3 { color: var(--text-primary); line-height: 1.2; margin: 0; }
 h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
 h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }

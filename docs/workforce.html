@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=1.12">
-<script src="assets/site.js?v=4.0"></script>
+<link rel="stylesheet" href="assets/site.css?v=1.13">
+<script src="assets/site.js?v=4.1"></script>
 <script src="assets/workforce.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -46,6 +46,7 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--text-muted); font-weight: 600; background: var(--surface-warm); position: sticky; top: 0; z-index: 1; }
   td.low { color: var(--text-muted); }
+  #tbl-team tbody tr { cursor: pointer; } #tbl-team tbody tr:hover td { background: color-mix(in srgb, var(--brand-blue) 6%, transparent); }
   tr.sel td { box-shadow: inset 0 2px 0 var(--brand-blue), inset 0 -2px 0 var(--brand-blue); }
   tr.faded td, tr.faded .name { color: var(--text-muted); font-weight: 400; }
   .name { border: 0; background: none; padding: 4px 0; min-height: 28px; cursor: pointer; color: var(--text-primary); font-weight: 600; text-align: left; }
@@ -123,7 +124,7 @@
       <div class="chart" id="c-shr"></div><div class="legend" id="lg-shr"></div><p class="note" id="n-shr"></p>
     </section>
     <section class="card" aria-labelledby="t-team">
-      <div class="head"><div><h2 id="t-team"></h2><div class="sub">Click a name to filter; Ctrl + click adds. Minutes are per agent-day worked.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
+      <div class="head"><div><h2 id="t-team"></h2><div class="sub">Click a team to filter the whole page; Ctrl + click adds. Minutes are per agent-day worked.</div></div><div class="tools"><button class="btn" id="csv-team" type="button">Download CSV</button></div></div>
       <div class="tbl" id="tbl-team"></div>
     </section>
   </div>
@@ -173,7 +174,7 @@
     if (p.get('iv') != null && +p.get('iv') >= 0 && +p.get('iv') < 96) S.iv = +p.get('iv');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '')) S.day = p.get('day');
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Workforce management v1.16`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Workforce management v1.17`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The workforce data could not be loaded. ' + e.message; }
@@ -229,7 +230,9 @@
     $('f-dow').innerHTML = `<option value="">All</option>` + many(S.dow) + DOW.map((d, i) => `<option value="${i}"${S.dow.length === 1 && S.dow[0] === i ? ' selected' : ''}>${d}</option>`).join('');
     const c = [...(S.site ? [['site', S.site, 'Site: ' + S.site]] : []), ...S.team.map((x) => ['team', x, 'Team: ' + tName(x)]), ...S.dow.map((x) => ['dow', x, 'Day: ' + DOW[x]]), ...(S.iv != null ? [['iv', S.iv, 'Time: ' + slot(S.iv)]] : []), ...(S.day ? [['day', S.day, 'Date: ' + fmt.date(S.day)]] : [])];
     Site.pickChip(S.day ? { label: `Day picked: ${dayName()}`, hint: `Click × to see all of ${periodName()} again`, clear: () => { S.day = null; go(); } } : null);
-    $('chips').innerHTML = c.filter(([k]) => k !== 'day').map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
+    const tShort = (id) => tName(id).replace(/^[^-]+ - /, '');   // "Team Compass", without the channel
+    Site.pickChip(S.team.length ? { label: S.team.length === 1 ? `Team picked: ${tShort(S.team[0])}` : `${S.team.length} teams picked: ${S.team.map(tShort).join(', ')}`, hint: `Click × to see all ${G().name.toLowerCase()} teams again`, clear: () => { S.team = []; go(); } } : null, 'team');
+    $('chips').innerHTML = c.filter(([k]) => k !== 'day' && k !== 'team').map(([k, v, t]) => `<button type="button" class="chip" data-q="${k}" data-v="${esc(v)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
     const n = c.length + ['days', 'end', 'ch'].filter((x) => S[x] !== DEF[x]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
     $('s-page').textContent = `${G().name} agents (${G().serves}) · ${fmt.date(iso(W.s))} – ${fmt.date(iso(W.e))} · ${W.cmp ? P.compare(S.days, W.s0, W.e0) : 'no full earlier period to compare'}`;
   }
@@ -434,7 +437,7 @@
     $('t-team').textContent = `Teams, ${G().name.toLowerCase()} agents${S.day ? ', ' + dayName() : ''}`;
     const c = (m, p) => `<td class="${low(m, p) ? 'low' : ''}">${low(m, p) ? Site.lowVol(V(m, val(m, p), true), Site.lowNote(WF.n(m, p), kpi(m).minN)) : V(m, val(m, p), true)}</td>`, per = (v, p) => (p.n > 0 ? (v / p.n).toFixed(1) + ' min' : '–');
     if (!rows.length) { $('tbl-team').innerHTML = `<p class="note" style="padding:12px">${dayOff() ? noOne() : 'No data for these filters.'}</p>`; return; }
-    $('tbl-team').innerHTML = `<table><thead><tr><th scope="col">Team</th><th scope="col">Site</th><th scope="col">Adherence</th><th scope="col">Status</th><th scope="col">Conformance</th><th scope="col">Shrinkage</th><th scope="col">Occupancy</th><th scope="col">Absence</th><th scope="col">Unplanned</th><th scope="col">Long breaks</th><th scope="col">Late start</th><th scope="col">Early finish</th><th scope="col">Agent-days</th></tr></thead><tbody>${rows.map(({ t, p }) => { const on = S.team.includes(t.id); return `<tr class="${S.team.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="team|${t.id}" data-id="${t.id}" aria-pressed="${on}">${esc(t.name)}</button>${t.sup ? `<div class="muted">Supervisor: ${esc(t.sup)}</div>` : ''}</td><td>${esc(t.site)}</td>${c('adherence', p)}<td>${badge('adherence', p)}</td>${c('conformance', p)}${c('shrinkage', p)}${c('occupancy', p)}<td>${p.sched > 0 ? (p.abs / p.sched * 100).toFixed(1) + '%' : '–'}</td><td>${per(p.aux, p)}</td><td>${per(p.ext, p)}</td><td>${per(p.late, p)}</td><td>${per(p.early, p)}</td><td>${fmt.count(p.n || 0)}</td></tr>`; }).join('')}</tbody></table>`;
+    $('tbl-team').innerHTML = `<table><thead><tr><th scope="col">Team</th><th scope="col">Site</th><th scope="col">Adherence</th><th scope="col">Status</th><th scope="col">Conformance</th><th scope="col">Shrinkage</th><th scope="col">Occupancy</th><th scope="col">Absence</th><th scope="col">Unplanned</th><th scope="col">Long breaks</th><th scope="col">Late start</th><th scope="col">Early finish</th><th scope="col">Agent-days</th></tr></thead><tbody>${rows.map(({ t, p }) => { const on = S.team.includes(t.id); return `<tr data-id="${t.id}" class="${S.team.length ? (on ? 'sel' : 'faded') : ''}"><td><button type="button" class="name" data-k="team|${t.id}" data-id="${t.id}" aria-pressed="${on}">${esc(t.name)}</button>${t.sup ? `<div class="muted">Supervisor: ${esc(t.sup)}</div>` : ''}</td><td>${esc(t.site)}</td>${c('adherence', p)}<td>${badge('adherence', p)}</td>${c('conformance', p)}${c('shrinkage', p)}${c('occupancy', p)}<td>${p.sched > 0 ? (p.abs / p.sched * 100).toFixed(1) + '%' : '–'}</td><td>${per(p.aux, p)}</td><td>${per(p.ext, p)}</td><td>${per(p.late, p)}</td><td>${per(p.early, p)}</td><td>${fmt.count(p.n || 0)}</td></tr>`; }).join('')}</tbody></table>`;
   }
 
   // ---------- Events ----------
