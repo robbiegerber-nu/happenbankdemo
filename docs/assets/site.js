@@ -251,6 +251,20 @@
   // ---------- KPI definition popover (Style Guide: KPI definitions) ----------
   let openPop = null;
   function closePopover() { if (openPop) { openPop.pop.remove(); openPop.btn.setAttribute('aria-expanded', 'false'); openPop.btn.focus(); openPop = null; } }
+  // Watch and Off target ranges for the info popover, with exact edges. Status is judged on the shown value (statusOf),
+  // so a phone service level of 79.9% is Watch and 80.0% is On target: "77.0–79.9%", "Below 77.0%".
+  function bands(kpi) {
+    if (kpi.target == null || kpi.watch == null) return {};
+    const f = kpi.format, step = { pct: 0.1, signedpct: 0.1, rate: 0.1, rate2: 0.01 }[f] || 1, v = (x) => fmt.value(Math.round(x / step) * step, f);
+    const range = (a, b) => { const A = v(a), B = v(b), unit = (t) => (t.match(/[^\d.]+$/) || [''])[0];
+      return a >= 0 && !/^[+−-]/.test(A) && unit(A) === unit(B) ? A.slice(0, A.length - unit(A).length) + '–' + B : `${A} to ${B}`; };
+    if (kpi.better === 'range') {
+      const [lo, hi] = kpi.target, [wlo, whi] = kpi.watch;
+      return { watch: `${range(wlo, lo - step)} or ${range(hi + step, whi)}`, off: `Below ${v(wlo)} or over ${v(whi)}` };
+    }
+    return kpi.better === 'higher' ? { watch: range(kpi.watch, kpi.target - step), off: `Below ${v(kpi.watch)}` }
+      : { watch: range(kpi.target + step, kpi.watch), off: `Over ${v(kpi.watch)}` };
+  }
   function infoButton(kpi) {
     const b = el('button', { class: 'info-btn', type: 'button', 'aria-label': 'About ' + kpi.name, 'aria-expanded': 'false' }, 'ⓘ');
     b.addEventListener('click', (e) => {
@@ -258,15 +272,12 @@
       const wasThis = openPop && openPop.btn === b;
       closePopover();
       if (wasThis) return;
-      const tgt = kpi.target == null ? 'No target' : kpi.targetLabel;
-      const watch = kpi.target == null ? null
-        : kpi.better === 'range' ? `${kpi.watch[0].toFixed(1)}–${kpi.target[0].toFixed(1)}% or ${kpi.target[1].toFixed(1)}–${kpi.watch[1].toFixed(1)}%`
-        : kpi.better === 'higher' ? `${fmt.value(kpi.watch, kpi.format)} to just under ${fmt.value(kpi.target, kpi.format)}`
-        : `just over ${fmt.value(kpi.target, kpi.format)} to ${fmt.value(kpi.watch, kpi.format)}`;
+      const tgt = kpi.target == null ? 'No target' : kpi.targetLabel.charAt(0).toUpperCase() + kpi.targetLabel.slice(1);   // every popover line starts with a capital or a number
+      const { watch, off } = bands(kpi);
       const pop = el('div', { class: 'popover', role: 'dialog', 'aria-label': kpi.name }, `
         <h4>${esc(kpi.name)}</h4><div>${esc(kpi.definition)}</div>
         <dl><dt>Formula</dt><dd>${esc(kpi.formula)}</dd><dt>Target</dt><dd>${esc(tgt)}</dd>
-        ${watch ? `<dt>Watch</dt><dd>${esc(watch)}</dd>` : ''}
+        ${watch ? `<dt>Watch</dt><dd>${esc(watch)}</dd><dt>Off target</dt><dd>${esc(off)}</dd>` : ''}
         ${kpi.exclusions ? `<dt>Excludes</dt><dd>${esc(kpi.exclusions.replace(/^Excludes /, ''))}</dd>` : ''}</dl>
         <a href="${WIKI}/Data-Dictionary-KPI-Definitions#${kpi.wiki}" target="_blank" rel="noopener">Full definition ↗</a>`);
       document.body.append(pop);

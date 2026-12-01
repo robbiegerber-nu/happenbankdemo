@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.8"></script>
+<script src="assets/site.js?v=3.9"></script>
 <script src="assets/personas.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -145,7 +145,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.3`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.4`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }

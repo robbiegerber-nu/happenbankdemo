@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=1.11">
-<script src="assets/site.js?v=3.8"></script>
+<script src="assets/site.js?v=3.9"></script>
 <script src="assets/selfservice.js?v=1.0"></script>
 <style>
   main.wrap { padding-top: 28px; }
@@ -152,7 +152,7 @@
     const full = i.months.filter((m) => lastDay(m) <= i.data_through); DEF.m = S.m = full[full.length - 1]; $('f-m').innerHTML = [...full].reverse().map((m) => `<option value="${m}">${fmt.month(m)}</option>`).join('');
     $('f-p').innerHTML = '<option value="">All</option>' + i.personas.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); $('f-c').innerHTML = i.channels.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
     const p = new URLSearchParams(location.search), one = (id, v) => v && [...$(id).options].some((o) => o.value === v); if (one('f-m', p.get('m'))) S.m = p.get('m'); else if (one('f-m', carried())) S.m = carried(); base = S.m; for (const k in SORT) $('f-' + k).innerHTML = Object.entries(SORT[k]).map(([v, o]) => `<option value="${v}">${o[0]}</option>`).join(''); for (const key of ['cmp', 'p', 'c', 'by', 'sh', 'tk', 'op']) if (one('f-' + key, p.get(key))) S[key] = p.get(key); if (p.get('scale') === 'zero') S.scale = 'zero'; if (METRICS.includes(p.get('metric'))) S.metric = p.get('metric');
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Self-service & channel shift v1.8`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Self-service & channel shift v1.10`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The self-service data could not be loaded. ' + e.message; }
