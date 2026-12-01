@@ -41,6 +41,12 @@
   .link.flash { animation: flash 1.2s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--brand-blue) 22%, var(--surface)); border-color: var(--brand-blue); } to { background: var(--surface); } }
   @media (prefers-reduced-motion: reduce) { .link.flash { animation: none; } }
+  /* medium widths: the boxes share the row and their labels wrap, so Reset and Copy link stay on the same line */
+  @media (min-width: 768px) and (max-width: 1240px) {
+    .chain { flex: 1 1 0; flex-wrap: nowrap; } .link { flex: 1 1 0; min-width: 0; padding: 4px 8px; } .arrow { display: none; }
+    .link .k { white-space: normal; line-height: 1.25; } .link .long { display: none; } .link .short { display: inline; }
+    .chain-lead { max-width: 112px; font-size: 12px; }
+  }
   .step-hint { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
   .arrow { align-self: center; color: var(--text-muted); font-size: 14px; }
   .link .short { display: none; }
@@ -166,7 +172,8 @@
       <div class="chart x" id="c-iv"></div>
       <div class="tbl" id="tbl-iv" hidden></div>
       <p class="say" id="say1"></p>
-      <details class="more"><summary>More advanced forecasting methods</summary>
+      <details class="more"><summary>More advanced methods (not used on this page)</summary>
+        <p id="n-more"></p>
         <ul>
           <li><b>ARIMA / SARIMA:</b> a statistical model of how each day relates to the days before it. It can add outside drivers, such as mailings.</li>
           <li><b>Prophet or machine learning (for example, gradient boosting):</b> handles holidays, events and many drivers at once. Needs more data and care to explain.</li>
@@ -288,7 +295,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.3`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.4`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, fr: 0, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF };
@@ -414,7 +421,8 @@
 
     // the half hours of the picked day
     const sh = R.sh, open = sh.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), h0 = open[0], h1 = open[open.length - 1], nb = h1 - h0 + 1;
-    $('s-iv').textContent = `Planners forecast the day, then split it into half hours using the share each half hour usually gets on that weekday. This is ${Site.dayName(R.d)}, using the pattern of ${WD[R.wd]}s in the 2 months before. Click a half hour to staff it.`;
+    $('s-iv').textContent = `Planners forecast the day, then split it into half hours using the share each half hour usually gets on that weekday. This is the “${mName()}” forecast for ${Site.dayName(R.d)}, split using the pattern of ${WD[R.wd]}s in the 2 months before. Click a half hour to staff it.`;
+    $('n-more').innerHTML = `The charts above use the method you picked: <b>“${esc(mName())}”</b>, one of the four buttons above the daily chart. The methods below aren’t built into this page. They are what planners turn to when those four aren’t accurate enough.`;
     const w2 = Math.max(W('c-iv'), nb * 18), h2 = 200, L2 = 44, B2 = 30, T2 = 22, iw2 = w2 - L2 - 8, ih2 = h2 - T2 - B2, bw = iw2 / nb;
     const vals = open.map((i) => R.dayCalls * sh[i]), top = Site.zeroAxis(vals, 'count')[1], tk2 = Site.ticks(0, top, 4, 'count'), y2 = (v) => T2 + ih2 - (v / top) * ih2;
     let s2 = `<svg viewBox="0 0 ${w2} ${h2}" height="${h2}" style="min-width:${w2}px" role="img" aria-label="${esc(`Forecast calls by half hour on ${Site.dayName(R.d)}. The picked half hour, ${halfHour(R.h)}, has ${n(R.baseCalls)} calls.`)}">`;
@@ -434,9 +442,10 @@
     });
     $('say1').innerHTML = dayLine(R, true);
   }
+  const mName = () => METH.find((x) => x[0] === S.meth)[1];
   function dayLine(R, html) {
     const b = (t) => (html ? `<b>${esc(t)}</b>` : t), peak = R.sh.indexOf(Math.max(...R.sh)) === R.h;
-    return `The forecast for ${b(Site.dayName(R.d))} is ${b(n(R.dayCalls) + ' calls')}. The ${peak ? 'busiest ' : ''}half hour ${b(halfHour(R.h))} usually gets ${(R.sh[R.h] * 100).toFixed(1)}% of a ${WD[R.wd]}’s calls: ${b(n(R.baseCalls) + ' calls')}. The next steps staff that half hour.`;
+    return `The “${mName()}” forecast for ${b(Site.dayName(R.d))}${S.ev ? `, with +${S.ev}% for events,` : ''} is ${b(n(R.dayCalls) + ' calls')}. The ${peak ? 'busiest ' : ''}half hour ${b(halfHour(R.h))} usually gets ${(R.sh[R.h] * 100).toFixed(1)}% of a ${WD[R.wd]}’s calls: ${b(n(R.baseCalls) + ' calls')}. The next steps staff that half hour.`;
   }
 
   // ---------- Step 2 ----------
