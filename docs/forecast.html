@@ -59,7 +59,12 @@
   .inp .lab b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
   /* sliders: − and + either side; every slider starts in the middle, at its starting value, marked by a line;
      the bar fills from the middle, purple for more and blue for less; the handle is blue */
-  .inp .row { display: flex; align-items: center; gap: 10px; }
+  .inp .row { display: flex; align-items: center; gap: 10px; padding-top: 30px; }
+  /* the value rides above the handle, so it's clear which slider (and which reason) it belongs to */
+  .bub { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-secondary); background: var(--surface); border: 1.5px solid var(--border); border-radius: 999px; padding: 1px 9px; pointer-events: none; box-shadow: var(--shadow); }
+  .bub::after { content: ""; position: absolute; left: var(--tip, 50%); top: 100%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--border); }
+  .bub.up { color: var(--brand-purple); border-color: var(--brand-purple); } .bub.up::after { border-top-color: var(--brand-purple); }
+  .bub.down { color: var(--brand-blue-hover); border-color: var(--brand-blue); } .bub.down::after { border-top-color: var(--brand-blue); }
   .pm { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--control); background: var(--surface); color: var(--text-primary); font: inherit; font-size: 20px; font-weight: 600; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
   .pm:hover:not(:disabled) { border-color: var(--brand-blue); color: var(--brand-blue-hover); }
   .pm:disabled { opacity: .35; cursor: default; }
@@ -78,7 +83,7 @@
   .pick-r { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .pick-r select { min-height: 34px; padding: 4px 8px; }
   #tbl-aht tbody tr:not(.tot) { cursor: pointer; } #tbl-aht tbody tr:not(.tot):hover td { background: color-mix(in srgb, var(--brand-blue) 6%, transparent); }
   #tbl-aht td.up { color: var(--brand-purple); font-weight: 600; } #tbl-aht td.down { color: var(--brand-blue-hover); font-weight: 600; }
-  .inp .lab b.up { color: var(--brand-purple); } .inp .lab b.down { color: var(--brand-blue-hover); }
+  .inp .lab b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* shown in the bubble instead */
   .inp .hint { font-size: 12.5px; color: var(--text-muted); }
   .inp select { font: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface); min-height: 40px; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -175,7 +180,7 @@
       <p class="why"><b>Why it matters:</b> every other number starts here. If the forecast is 10% low, the schedule is short all day, before anyone has picked up a phone.</p>
       <div class="inputs">
         <label class="inp"><span class="lab">Month to forecast</span><select id="f-month"></select><span class="hint">Each method only sees the days before this month, then we check it against what really came in.</span></label>
-        <div class="inp"><span class="lab"><label for="f-ev">Calls from planned events</label><b id="v-ev"></b></span><div class="row"><button class="pm" type="button" data-for="f-ev" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-ev" min="-30" max="30" step="1"></div><button class="pm" type="button" data-for="f-ev" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year. This is the simplest form of a driver-based forecast: calls = rate × driver, such as 12 calls per 1,000 letters mailed.</span></div>
+        <div class="inp"><span class="lab"><label for="f-ev">Calls from planned events</label><b id="v-ev"></b></span><div class="row"><button class="pm" type="button" data-for="f-ev" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-ev" min="-30" max="30" step="1"></div><button class="pm" type="button" data-for="f-ev" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint">Add what the history can’t know: a mailing, a rate change or a launch. Planners model these as add-ons, then take them out of the history so they don’t distort next year. This is the simplest form of a driver-based forecast: calls = rate × driver, such as 12 calls per 1,000 letters mailed.</span></div>
       </div>
       <div class="seg" id="f-meth" role="group" aria-label="Forecast method"></div>
       <p class="seg-note" id="n-meth"></p>
@@ -200,8 +205,8 @@
       <p class="why"><b>Why it matters:</b> the work to staff is calls × handle time. Calls that run 10% longer need about as many extra agents as 10% more calls. Each reason for calling takes a different time, so a change in the mix changes the average.</p>
       <div class="tbl" id="tbl-aht"></div>
       <div class="inputs">
-        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-fr">Calls for</label> <select id="f-rsn" aria-label="Reason for calling to change"></select></span><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-fr" min="-50" max="50" step="1"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint" id="h-fr"></span></div>
-        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-aht">Handle time for</label> <select id="f-arsn" aria-label="Reason for calling whose handle time to change"></select></span><b id="v-aht"></b></span><div class="row"><button class="pm" type="button" data-for="f-aht" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-aht" min="-20" max="20" step="1"></div><button class="pm" type="button" data-for="f-aht" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Shorter</span><span>Start</span><span>Longer</span></div><span class="hint" id="h-aht"></span></div>
+        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-fr">Calls for</label> <select id="f-rsn" aria-label="Reason for calling to change"></select></span><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-fr" min="-50" max="50" step="1"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint" id="h-fr"></span></div>
+        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-aht">Handle time for</label> <select id="f-arsn" aria-label="Reason for calling whose handle time to change"></select></span><b id="v-aht"></b></span><div class="row"><button class="pm" type="button" data-for="f-aht" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-aht" min="-20" max="20" step="1"></div><button class="pm" type="button" data-for="f-aht" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Shorter</span><span>Start</span><span>Longer</span></div><span class="hint" id="h-aht"></span></div>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
       <p class="say" id="say2"></p>
@@ -211,7 +216,7 @@
       <div class="head"><div><h2 id="t3"><span class="num">3</span>Turn the work into agents (Erlang C)</h2><div class="sub" id="s3"></div></div></div>
       <p class="why"><b>Why it matters:</b> you always need more agents than the work, or the queue grows without end. The curve is steep: a few agents short in one half hour turns into a big service level miss.</p>
       <div class="inputs">
-        <div class="inp"><span class="lab"><label for="f-sl">Service level target: share answered</label><b id="v-sl"></b></span><div class="row"><button class="pm" type="button" data-for="f-sl" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-sl" min="65" max="95" step="5"></div><button class="pm" type="button" data-for="f-sl" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div></div>
+        <div class="inp"><span class="lab"><label for="f-sl">Service level target: share answered</label><b id="v-sl"></b></span><div class="row"><button class="pm" type="button" data-for="f-sl" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-sl" min="65" max="95" step="5"></div><button class="pm" type="button" data-for="f-sl" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div></div>
         <label class="inp"><span class="lab">…within</span><select id="f-sec"><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
@@ -238,7 +243,7 @@
       <div class="head"><div><h2 id="t4"><span class="num">4</span>Add shrinkage</h2><div class="sub" id="s4"></div></div></div>
       <p class="why"><b>Why it matters:</b> agents are paid for time they can’t spend on calls: breaks, lunch, training, coaching, meetings, sick time and time off. You schedule more people than you need on the phones so that enough are left to answer. Unplanned shrinkage, such as sick calls, is a common hidden cause of service level misses.</p>
       <div class="inputs">
-        <div class="inp"><span class="lab"><label for="f-shr">Shrinkage</label><b id="v-shr"></b></span><div class="row"><button class="pm" type="button" data-for="f-shr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-shr" min="5" max="35" step="0.5"></div><button class="pm" type="button" data-for="f-shr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div><span class="hint" id="n-shr"></span></div>
+        <div class="inp"><span class="lab"><label for="f-shr">Shrinkage</label><b id="v-shr"></b></span><div class="row"><button class="pm" type="button" data-for="f-shr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-shr" min="5" max="35" step="0.5"></div><button class="pm" type="button" data-for="f-shr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div><span class="hint" id="n-shr"></span></div>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
       <div class="stack" id="stack" role="img"></div>
@@ -307,7 +312,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.12`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.13`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
@@ -383,6 +388,11 @@
     const r = $('f-' + k), lo = +r.min, hi = +r.max, at = ((v - lo) / (hi - lo)) * 100, d = v - start, box = r.closest('.inp'), f = box.querySelector('.fill'), b = $('v-' + k);
     const sel = box.querySelector('.lab select'), name = box.querySelector('.lab label').textContent + (sel ? ' ' + sel.value : ''), ends = box.querySelectorAll('.ends span');
     b.textContent = text; b.className = d > 0 ? 'up' : d < 0 ? 'down' : '';
+    // the bubble's center follows the handle's center (the handle is 22px wide), kept inside the track at the ends; its point stays on the handle
+    const bub = box.querySelector('.bub'), tw = bub.parentElement.clientWidth, hx = (at / 100) * (tw - 22) + 11;
+    bub.textContent = text; bub.className = 'bub ' + b.className;
+    const bw = bub.offsetWidth, cx = Math.min(Math.max(hx, bw / 2), tw - bw / 2);
+    bub.style.left = cx + 'px'; bub.style.setProperty('--tip', `${(bw / 2 + hx - cx).toFixed(1)}px`);
     f.hidden = !d; f.className = 'fill ' + (d > 0 ? 'up' : 'down'); f.style.left = Math.min(50, at) + '%'; f.style.width = Math.abs(at - 50) + '%';
     box.querySelectorAll('.pm').forEach((p) => { const down = +p.dataset.s < 0; p.disabled = down ? v <= lo + 1e-9 : v >= hi - 1e-9; p.setAttribute('aria-label', `${name}: one notch ${(down ? ends[0] : ends[2]).textContent.toLowerCase()}`); });
     r.setAttribute('aria-valuetext', text);
