@@ -75,6 +75,9 @@
   .fill { position: absolute; top: 11px; height: 6px; border-radius: 3px; pointer-events: none; }
   .fill.up { background: var(--brand-purple); } .fill.down { background: var(--brand-blue); }
   .ends { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 11.5px; color: var(--text-muted); padding: 0 46px; } .ends span:last-child { text-align: right; }
+  .pick-r { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .pick-r select { min-height: 34px; padding: 4px 8px; }
+  #tbl-aht tbody tr:not(.tot) { cursor: pointer; } #tbl-aht tbody tr:not(.tot):hover td { background: color-mix(in srgb, var(--brand-blue) 6%, transparent); }
+  #tbl-aht td.up { color: var(--brand-purple); font-weight: 600; } #tbl-aht td.down { color: var(--brand-blue-hover); font-weight: 600; }
   .inp .lab b.up { color: var(--brand-purple); } .inp .lab b.down { color: var(--brand-blue-hover); }
   .inp .hint { font-size: 12.5px; color: var(--text-muted); }
   .inp select { font: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface); min-height: 40px; border: 1px solid var(--control); border-radius: 8px; padding: 6px 10px; }
@@ -197,7 +200,7 @@
       <p class="why"><b>Why it matters:</b> the work to staff is calls × handle time. Calls that run 10% longer need about as many extra agents as 10% more calls. Each reason for calling takes a different time, so a change in the mix changes the average.</p>
       <div class="tbl" id="tbl-aht"></div>
       <div class="inputs">
-        <div class="inp"><span class="lab"><label for="f-fr">Fraud & dispute calls</label><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-fr" min="-50" max="50" step="5"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint">For example, more after a card breach. These are some of the longest calls, so more of them raise both calls and the average handle time.</span></div>
+        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-fr">Calls for</label> <select id="f-rsn" aria-label="Reason for calling to change"></select></span><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-fr" min="-50" max="50" step="5"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint" id="h-fr"></span></div>
         <div class="inp"><span class="lab"><label for="f-aht">Handle time</label><b id="v-aht"></b></span><div class="row"><button class="pm" type="button" data-for="f-aht" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-aht" min="-20" max="20" step="1"></div><button class="pm" type="button" data-for="f-aht" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Shorter</span><span>Start</span><span>Longer</span></div><span class="hint">For example, a new agent-assist tool that cuts handle time by 10%. Measure it against a control group before you count on it.</span></div>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
@@ -281,7 +284,7 @@
     ['lastmonth', 'Average of the last 4 weeks', 'A moving average: each day gets the average of the same weekday over the last 4 weeks, which smooths out one-off days.'],
     ['lastyear', 'Same day last year, plus growth', 'Each day gets the same weekday 52 weeks earlier, scaled by how much busier the last 8 weeks were than a year before. It catches yearly patterns, but holidays move.'],
     ['holtwinters', 'Holt-Winters (exponential smoothing)', 'The industry workhorse. It learns the current level, the trend and the weekly pattern, giving recent days more weight.']];
-  const INTERVAL = 1800, FRAUD = 'Fraud/Dispute';
+  const INTERVAL = 1800, FRAUD = 'Fraud/Dispute';   // the reason the slider is on at first
   let V, A, SVC, WFX, months = [], files = {}, DEF, S, base = null, tblDay = false, shares = {}, mix = [], measured = null, M = {};
 
   const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ': ' + r.status); const b = new Uint8Array(await r.arrayBuffer()); return JSON.parse(b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b)); };
@@ -304,14 +307,18 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.6`;
-    DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, fr: 0, aht: 0, sl: 80, sec: 30, shr: null };
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.7`;
+    DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: FRAUD, mx: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
-    S = { ...DEF };
+    S = { ...DEF, mx: {} };
     if (months.includes(p.get('m'))) S.m = p.get('m');
     if (METH.some((x) => x[0] === p.get('meth'))) S.meth = p.get('meth');
-    S.ev = num('ev', -30, 30) ?? 0; S.fr = num('fr', -50, 50) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 65, 95) ?? 80; S.sec = [20, 30, 60].includes(num('sec', 20, 60)) ? num('sec', 20, 60) : 30;
+    S.ev = num('ev', -30, 30) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 65, 95) ?? 80; S.sec = [20, 30, 60].includes(num('sec', 20, 60)) ? num('sec', 20, 60) : 30;
     S.shr = num('shr', 0, 60); S.iv = num('iv', 0, 47);
+    // changes by reason: mx=Card:10 (one per reason); fr= is the older link for fraud & dispute calls
+    for (const x of p.getAll('mx')) { const i = x.lastIndexOf(':'), v = +x.slice(i + 1); if (i > 0 && Number.isFinite(v) && v >= -50 && v <= 50 && v) S.mx[x.slice(0, i)] = v; }
+    if (num('fr', -50, 50)) S.mx[FRAUD] = num('fr', -50, 50);
+    if (p.get('rsn')) S.rsn = p.get('rsn');
     if (/^\d{4}-\d\d-\d\d$/.test(p.get('day') || '') && p.get('day').startsWith(S.m)) S.day = p.get('day');
     return load(true);
   }).catch(fail);
@@ -328,6 +335,9 @@
     const t0 = ts(A.start), a = ts(prev[0] + '-01'), b = ts(S.m + '-01'), R = A.dims['Contact reason'];
     mix = Object.keys(R).map((k) => { let cn = 0, x = 0; R[k].n.forEach((q, i) => { const t = t0 + i * DAY; if (t >= a && t < b && q) { cn += q; x += R[k].x[i] || 0; } }); return { k, n: cn, aht: cn ? x / cn : 0 }; }).filter((r) => r.n > 0).sort((p, q) => q.n - p.n);
     const tot = mix.reduce((s, r) => s + r.n, 0); mix.forEach((r) => (r.share = r.n / tot));
+    for (const k in S.mx) if (!mix.some((r) => r.k === k)) delete S.mx[k];
+    if (!mix.some((r) => r.k === S.rsn)) S.rsn = mix.some((r) => r.k === FRAUD) ? FRAUD : mix[0].k;
+    $('f-rsn').innerHTML = mix.map((r) => `<option value="${esc(r.k)}">${esc(r.k)}</option>`).join('');
     // shrinkage of phone agents in the month before
     const ph = new Set(WFX.teams.filter((t) => t.ch === 1).map((t) => t.id)), sum = {}, m1 = prev[1];
     for (const r of WFX.days) { const o = Object.fromEntries(WFX.keys.map((k, j) => [k, r[j]])); if (o.d.startsWith(m1) && ph.has(o.t)) Workforce.add(sum, o, Workforce.DAY); }
@@ -353,8 +363,8 @@
     const d = test[di].d, wd = F.dow(d), sh = shares[wd] || new Array(48).fill(0);
     let h = o.iv; if (h == null || !(sh[h] > 0)) { h = 0; sh.forEach((x, i) => { if (x > sh[h]) h = i; }); }
     const dayCalls = fc[di] * (1 + o.ev / 100), baseCalls = dayCalls * sh[h];
-    // the mix: fraud & dispute calls grow by o.fr %
-    const w = mix.map((r) => ({ ...r, w: r.share * (r.k === FRAUD ? 1 + o.fr / 100 : 1) })), wt = w.reduce((s, r) => s + r.w, 0);
+    // the mix: each reason's calls change by o.mx[reason] %
+    const w = mix.map((r) => ({ ...r, w: r.share * (1 + (o.mx[r.k] || 0) / 100) })), wt = w.reduce((s, r) => s + r.w, 0);
     const aht0 = w.reduce((s, r) => s + r.w * r.aht, 0) / wt, aht = aht0 * (1 + o.aht / 100), calls = baseCalls * wt;
     const c = F.chain({ calls, aht, interval: INTERVAL, target: o.sl / 100, secs: o.sec, shrink: o.shr / 100 });
     return { di, d, wd, h, sh, dayCalls, baseCalls, calls, aht0, aht, mixAht: mix.reduce((s, r) => s + r.share * r.aht, 0), ...c };
@@ -363,7 +373,7 @@
   // one slider: its value (purple more, blue less than the start), the fill from the middle, and − / + disabled at the ends
   function slider(k, v, start, text) {
     const r = $('f-' + k), lo = +r.min, hi = +r.max, at = ((v - lo) / (hi - lo)) * 100, d = v - start, box = r.closest('.inp'), f = box.querySelector('.fill'), b = $('v-' + k);
-    const name = box.querySelector('.lab label').textContent, ends = box.querySelectorAll('.ends span');
+    const sel = box.querySelector('.lab select'), name = box.querySelector('.lab label').textContent + (sel ? ' ' + sel.value : ''), ends = box.querySelectorAll('.ends span');
     b.textContent = text; b.className = d > 0 ? 'up' : d < 0 ? 'down' : '';
     f.hidden = !d; f.className = 'fill ' + (d > 0 ? 'up' : 'down'); f.style.left = Math.min(50, at) + '%'; f.style.width = Math.abs(at - 50) + '%';
     box.querySelectorAll('.pm').forEach((p) => { const down = +p.dataset.s < 0; p.disabled = down ? v <= lo + 1e-9 : v >= hi - 1e-9; p.setAttribute('aria-label', `${name}: one notch ${(down ? ends[0] : ends[2]).textContent.toLowerCase()}`); });
@@ -373,15 +383,16 @@
     const R = compute(S);
     if (!base) base = compute(DEF);
     // inputs show their values
-    $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-fr').value = S.fr; $('f-aht').value = S.aht; $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
+    $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-rsn').value = S.rsn; $('f-fr').value = S.mx[S.rsn] || 0; $('f-aht').value = S.aht; $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
     const pctChange = (v) => (v ? signed(v, 0, '%') : 'No change'), pts = (v, start, d) => (v === start ? `${v.toFixed(d)}% (start)` : `${v.toFixed(d)}% (${signed(v - start, d, ' pts')})`);
-    slider('ev', S.ev, 0, pctChange(S.ev)); slider('fr', S.fr, 0, pctChange(S.fr)); slider('aht', S.aht, 0, pctChange(S.aht));
+    slider('ev', S.ev, 0, pctChange(S.ev)); slider('fr', S.mx[S.rsn] || 0, 0, pctChange(S.mx[S.rsn] || 0)); slider('aht', S.aht, 0, pctChange(S.aht));
     slider('sl', S.sl, DEF.sl, pts(S.sl, DEF.sl, 0)); slider('shr', S.shr, DEF.shr, pts(S.shr, DEF.shr, 1));
     $('f-meth').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.meth));
     $('n-meth').textContent = METH.find((x) => x[0] === S.meth)[2];
     drawChain(R); step1(R); step2(R); step3(R); step4(R); step5(R);
     const p = new URLSearchParams();
-    for (const k of ['m', 'meth', 'ev', 'day', 'iv', 'fr', 'aht', 'sl', 'sec', 'shr']) if (S[k] != null && S[k] !== DEF[k]) p.set(k, S[k]);
+    for (const k of ['m', 'meth', 'ev', 'day', 'iv', 'rsn', 'aht', 'sl', 'sec', 'shr']) if (S[k] != null && S[k] !== DEF[k]) p.set(k, S[k]);
+    for (const r of mix) if (S.mx[r.k]) p.append('mx', `${r.k}:${S.mx[r.k]}`);
     history.replaceState(null, '', p.toString() ? '?' + p : location.pathname);
   }
 
@@ -471,10 +482,15 @@
   // ---------- Step 2 ----------
   function step2(R) {
     $('s2').textContent = `Phone calls answered by reason for calling, ${fmt.month(addM(S.m, -2))} and ${fmt.month(addM(S.m, -1))}, largest first.`;
-    const w = mix.map((r) => ({ ...r, w: r.share * (r.k === FRAUD ? 1 + S.fr / 100 : 1) })), wt = w.reduce((s, r) => s + r.w, 0);
-    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Average handle time</th>${S.fr ? '<th>Share after the change</th>' : ''}</tr></thead><tbody>${w.map((r) => `<tr${r.k === FRAUD && S.fr ? ' class="me"' : ''}><td>${esc(r.k)}</td><td>${(r.share * 100).toFixed(1)}%</td><td>${dur(r.aht)}</td>${S.fr ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}</tr>`).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${dur(R.mixAht)}</td>${S.fr ? `<td>${dur(R.aht0)}</td>` : ''}</tr></tbody></table>`;
-    const parts = [];
-    if (S.fr) parts.push(`With ${Math.abs(S.fr)}% ${S.fr > 0 ? 'more' : 'fewer'} fraud & dispute calls, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}, because these calls run long.`);
+    const w = mix.map((r) => ({ ...r, w: r.share * (1 + (S.mx[r.k] || 0) / 100) })), wt = w.reduce((s, r) => s + r.w, 0), any = mix.some((r) => S.mx[r.k]);
+    $('s2').textContent += ' Click a reason to change its calls with the slider below.';
+    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Average handle time</th><th>Change in calls</th>${any ? '<th>Share after the change</th>' : ''}</tr></thead><tbody>${w.map((r) => { const c = S.mx[r.k] || 0;
+      return `<tr data-r="${esc(r.k)}"${r.k === S.rsn ? ' class="me"' : ''}><td><button class="link-btn" type="button" data-r="${esc(r.k)}" aria-pressed="${r.k === S.rsn}" style="padding:0;min-height:28px;color:inherit;font-weight:inherit">${esc(r.k)}</button></td><td>${(r.share * 100).toFixed(1)}%</td><td>${dur(r.aht)}</td><td class="${c > 0 ? 'up' : c < 0 ? 'down' : ''}">${c ? signed(c, 0, '%') : '–'}</td>${any ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}</tr>`; }).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${dur(R.mixAht)}${any ? ` → ${dur(R.aht0)}` : ''}</td><td>${any ? signed((wt - 1) * 100, 1, '%') : '–'}</td>${any ? '<td>100.0%</td>' : ''}</tr></tbody></table>`;
+    // the slider's hint says how this reason compares with the average call
+    const cur = mix.find((r) => r.k === S.rsn), longer = cur.aht > R.mixAht;
+    $('h-fr').textContent = `${cur.k} calls take ${dur(cur.aht)}, ${longer ? 'longer' : 'shorter'} than the average call (${dur(R.mixAht)}). More of them add calls and ${longer ? 'raise' : 'lower'} the average handle time; fewer do the opposite. Pick another reason here or in the table.`;
+    const parts = [], ch = mix.filter((r) => S.mx[r.k]).map((r) => `${Math.abs(S.mx[r.k])}% ${S.mx[r.k] > 0 ? 'more' : 'fewer'} ${r.k} calls`);
+    if (ch.length) parts.push(`With ${ch.length > 1 ? ch.slice(0, -1).join(', ') + ' and ' + ch[ch.length - 1] : ch[0]}, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}.`);
     if (S.aht) parts.push(`A ${signed(S.aht, 0, '%')} change in handle time makes the average <b>${dur(R.aht)}</b>.`);
     if (!parts.length) parts.push(`The average call takes <b>${dur(R.aht)}</b>. Try the sliders: more of a long call type raises the average even when nothing else changes.`);
     $('say2').innerHTML = parts.join(' ');
@@ -558,7 +574,10 @@
   on('f-month', 'change', () => { S.m = $('f-month').value; S.day = null; S.iv = null; if (S.shr === DEF.shr) S.shr = null; load(false); });
   on('f-meth', 'click', (e) => { const b = e.target.closest('button[data-m]'); if (!b) return; S.meth = b.dataset.m; draw(); $('f-meth').querySelector(`[data-m="${S.meth}"]`).focus({ preventScroll: true }); });
   on('tbl-acc', 'click', (e) => { const r = e.target.closest('[data-m]'); if (!r) return; S.meth = r.dataset.m; draw(); });
-  for (const [id, k] of [['f-ev', 'ev'], ['f-fr', 'fr'], ['f-aht', 'aht'], ['f-sl', 'sl'], ['f-shr', 'shr']]) on(id, 'input', () => { S[k] = +$(id).value; draw(); });
+  for (const [id, k] of [['f-ev', 'ev'], ['f-aht', 'aht'], ['f-sl', 'sl'], ['f-shr', 'shr']]) on(id, 'input', () => { S[k] = +$(id).value; draw(); });
+  on('f-fr', 'input', () => { const v = +$('f-fr').value; if (v) S.mx[S.rsn] = v; else delete S.mx[S.rsn]; draw(); });
+  on('f-rsn', 'change', () => { S.rsn = $('f-rsn').value; draw(); });
+  on('tbl-aht', 'click', (e) => { const r = e.target.closest('[data-r]'); if (!r) return; S.rsn = r.dataset.r; draw(); const b = $('tbl-aht').querySelector(`button[data-r="${CSS.escape(S.rsn)}"]`); if (b && e.target.closest('button')) b.focus({ preventScroll: true }); });
   // − and + move a slider one notch; at an end, focus moves to the other button
   document.addEventListener('click', (e) => {
     const p = e.target.closest('.pm'); if (!p || p.disabled) return;
@@ -568,7 +587,7 @@
   });
   on('f-sec', 'change', () => { S.sec = +$('f-sec').value; draw(); });
   on('tb-day', 'click', () => { tblDay = !tblDay; draw(); });
-  on('f-reset', 'click', () => { const m = S.m; S = { ...DEF }; if (m !== DEF.m) { S.shr = null; load(false); } else draw(); });
+  on('f-reset', 'click', () => { const m = S.m; S = { ...DEF, mx: {} }; if (m !== DEF.m) { S.shr = null; load(false); } else draw(); });
   on('copy-link', 'click', (e) => Site.copyLink(e.currentTarget));
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => S && M.test && draw(), 150); });
 })();
