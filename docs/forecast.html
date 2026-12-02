@@ -216,8 +216,8 @@
       <div class="head"><div><h2 id="t3"><span class="num">3</span>Turn the work into agents (Erlang C)</h2><div class="sub" id="s3"></div></div></div>
       <p class="why"><b>Why it matters:</b> you always need more agents than the work, or the queue grows without end. The curve is steep: a few agents short in one half hour turns into a big service level miss.</p>
       <div class="inputs">
-        <div class="inp"><span class="lab"><label for="f-sl">Service level target: share answered</label><b id="v-sl"></b></span><div class="row"><button class="pm" type="button" data-for="f-sl" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-sl" min="65" max="95" step="5"></div><button class="pm" type="button" data-for="f-sl" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div></div>
-        <label class="inp"><span class="lab">…within</span><select id="f-sec"><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+        <div class="inp"><span class="lab"><label for="f-sl">Service level target: share answered</label><b id="v-sl"></b></span><div class="row"><button class="pm" type="button" data-for="f-sl" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><output class="bub" aria-hidden="true"></output><input type="range" id="f-sl" min="65" max="95" step="1"></div><button class="pm" type="button" data-for="f-sl" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Lower</span><span>Start</span><span>Higher</span></div></div>
+        <label class="inp"><span class="lab">…within</span><select id="f-sec"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="25">25 seconds</option><option value="30">30 seconds</option><option value="35">35 seconds</option><option value="40">40 seconds</option><option value="45">45 seconds</option><option value="50">50 seconds</option><option value="55">55 seconds</option><option value="60">60 seconds</option></select></label>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
       <div class="out" id="out3"></div>
@@ -312,13 +312,13 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.13`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.14`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
     if (months.includes(p.get('m'))) S.m = p.get('m');
     if (METH.some((x) => x[0] === p.get('meth'))) S.meth = p.get('meth');
-    S.ev = num('ev', -30, 30) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 65, 95) ?? 80; S.sec = [20, 30, 60].includes(num('sec', 20, 60)) ? num('sec', 20, 60) : 30;
+    S.ev = num('ev', -30, 30) ?? 0; S.aht = num('aht', -20, 20) ?? 0; S.sl = num('sl', 65, 95) ?? 80; const sec = num('sec', 5, 60); S.sec = sec && sec % 5 === 0 ? sec : 30;   // 5 to 60 seconds, in steps of 5
     S.shr = num('shr', 0, 60); S.iv = num('iv', 0, 47);
     // changes by reason: mx=Card:10 (one per reason); fr= is the older link for fraud & dispute calls
     for (const x of p.getAll('mx')) { const i = x.lastIndexOf(':'), v = +x.slice(i + 1); if (i > 0 && Number.isFinite(v) && v >= -50 && v <= 50 && v) S.mx[x.slice(0, i)] = v; }
@@ -402,7 +402,7 @@
     if (!base) base = compute(DEF);
     // inputs show their values
     $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-rsn').value = S.rsn; $('f-fr').value = S.cal + (S.rsn ? S.mx[S.rsn] || 0 : 0); $('f-arsn').value = S.arsn; $('f-aht').value = S.aht + (S.arsn ? S.ah[S.arsn] || 0 : 0); $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
-    const pctChange = (v) => (v ? signed(v, 0, '%') : 'No change'), pts = (v, start, d) => (v === start ? `${v.toFixed(d)}% (start)` : `${v.toFixed(d)}% (${signed(v - start, d, ' pts')})`);
+    const pctChange = (v) => (v ? signed(v, 0, '%') : 'No change'), pts = (v, start, d) => (v === start ? `${v.toFixed(d)}% (start)` : `${v.toFixed(d)}% (${signed(v - start, d, Math.abs(+(v - start).toFixed(d)) === 1 ? ' pt' : ' pts')})`);
     slider('ev', S.ev, 0, pctChange(S.ev)); const cv = S.cal + (S.rsn ? S.mx[S.rsn] || 0 : 0); slider('fr', cv, 0, pctChange(cv)); const ahv = S.aht + (S.arsn ? S.ah[S.arsn] || 0 : 0); slider('aht', ahv, 0, pctChange(ahv));
     slider('sl', S.sl, DEF.sl, pts(S.sl, DEF.sl, 0)); slider('shr', S.shr, DEF.shr, pts(S.shr, DEF.shr, 1));
     $('f-meth').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.meth));
