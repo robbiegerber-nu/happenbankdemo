@@ -307,7 +307,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.11`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.12`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
@@ -370,10 +370,10 @@
     const d = test[di].d, wd = F.dow(d), sh = shares[wd] || new Array(48).fill(0);
     let h = o.iv; if (h == null || !(sh[h] > 0)) { h = 0; sh.forEach((x, i) => { if (x > sh[h]) h = i; }); }
     const dayCalls = fc[di] * (1 + o.ev / 100), baseCalls = dayCalls * sh[h];
-    // the mix: each reason's calls change by o.mx[reason] %, then every call by o.cal %
-    // and each reason's handle time by o.ah[reason] %, then every call's by o.aht %
-    const w = mix.map((r) => ({ ...r, w: r.share * (1 + (o.mx[r.k] || 0) / 100), a: r.aht * (1 + (o.ah[r.k] || 0) / 100) * (1 + o.aht / 100) })), wt = w.reduce((s, r) => s + r.w, 0);
-    const aht0 = w.reduce((s, r) => s + r.w * r.aht, 0) / wt, aht = w.reduce((s, r) => s + r.w * r.a, 0) / wt, calls = baseCalls * wt * (1 + o.cal / 100);
+    // the mix: each reason's calls change by the All calls change plus its own (o.cal + o.mx[reason] %)
+    // and its handle time by o.aht + o.ah[reason] %
+    const w = mix.map((r) => ({ ...r, w: r.share * (1 + (o.cal + (o.mx[r.k] || 0)) / 100), a: r.aht * (1 + (o.aht + (o.ah[r.k] || 0)) / 100) })), wt = w.reduce((s, r) => s + r.w, 0);
+    const aht0 = w.reduce((s, r) => s + r.w * r.aht, 0) / wt, aht = w.reduce((s, r) => s + r.w * r.a, 0) / wt, calls = baseCalls * wt;
     const c = F.chain({ calls, aht, interval: INTERVAL, target: o.sl / 100, secs: o.sec, shrink: o.shr / 100 });
     return { di, d, wd, h, sh, dayCalls, baseCalls, calls, aht0, aht, mixAht: mix.reduce((s, r) => s + r.share * r.aht, 0), ...c };
   }
@@ -391,9 +391,9 @@
     const R = compute(S);
     if (!base) base = compute(DEF);
     // inputs show their values
-    $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-rsn').value = S.rsn; $('f-fr').value = S.rsn ? S.mx[S.rsn] || 0 : S.cal; $('f-arsn').value = S.arsn; $('f-aht').value = S.arsn ? S.ah[S.arsn] || 0 : S.aht; $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
+    $('f-month').value = S.m; $('f-ev').value = S.ev; $('f-rsn').value = S.rsn; $('f-fr').value = S.cal + (S.rsn ? S.mx[S.rsn] || 0 : 0); $('f-arsn').value = S.arsn; $('f-aht').value = S.aht + (S.arsn ? S.ah[S.arsn] || 0 : 0); $('f-sl').value = S.sl; $('f-sec').value = S.sec; $('f-shr').value = S.shr;
     const pctChange = (v) => (v ? signed(v, 0, '%') : 'No change'), pts = (v, start, d) => (v === start ? `${v.toFixed(d)}% (start)` : `${v.toFixed(d)}% (${signed(v - start, d, ' pts')})`);
-    slider('ev', S.ev, 0, pctChange(S.ev)); const cv = S.rsn ? S.mx[S.rsn] || 0 : S.cal; slider('fr', cv, 0, pctChange(cv)); const ahv = S.arsn ? S.ah[S.arsn] || 0 : S.aht; slider('aht', ahv, 0, pctChange(ahv));
+    slider('ev', S.ev, 0, pctChange(S.ev)); const cv = S.cal + (S.rsn ? S.mx[S.rsn] || 0 : 0); slider('fr', cv, 0, pctChange(cv)); const ahv = S.aht + (S.arsn ? S.ah[S.arsn] || 0 : 0); slider('aht', ahv, 0, pctChange(ahv));
     slider('sl', S.sl, DEF.sl, pts(S.sl, DEF.sl, 0)); slider('shr', S.shr, DEF.shr, pts(S.shr, DEF.shr, 1));
     $('f-meth').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === S.meth));
     $('n-meth').textContent = METH.find((x) => x[0] === S.meth)[2];
@@ -492,25 +492,25 @@
   // ---------- Step 2 ----------
   function step2(R) {
     $('s2').textContent = `Phone calls answered by reason for calling, ${fmt.month(addM(S.m, -2))} and ${fmt.month(addM(S.m, -1))}, largest first.`;
-    const w = mix.map((r) => ({ ...r, w: r.share * (1 + (S.mx[r.k] || 0) / 100), a: r.aht * (1 + (S.ah[r.k] || 0) / 100) * (1 + S.aht / 100) })), wt = w.reduce((s, r) => s + r.w, 0), any = mix.some((r) => S.mx[r.k]);
+    const w = mix.map((r) => ({ ...r, w: r.share * (1 + (S.cal + (S.mx[r.k] || 0)) / 100), a: r.aht * (1 + (S.aht + (S.ah[r.k] || 0)) / 100) })), wt = w.reduce((s, r) => s + r.w, 0), any = mix.some((r) => S.mx[r.k]);
     const cls = (c) => (c > 0.05 ? 'up' : c < -0.05 ? 'down' : ''), pc = (c) => (Math.abs(c) < 0.05 ? '–' : signed(c, Math.abs(c - Math.round(c)) < 0.05 ? 0 : 1, '%'));
     // calls on the day picked in step 1, before and after the changes; the half hour staffed below gets its usual share of them
-    const dayShort = `${WD[R.wd].slice(0, 3)}, ${fmt.dateShort(R.d)}`, dayAfter = R.dayCalls * wt * (1 + S.cal / 100);
+    const dayShort = `${WD[R.wd].slice(0, 3)}, ${fmt.dateShort(R.d)}`, dayAfter = R.dayCalls * wt;
     $('s2').textContent += ` Calls are for ${Site.dayName(R.d)}, the day picked in step 1; the half hour staffed below gets ${(R.sh[R.h] * 100).toFixed(1)}% of them. Click a reason to change its calls or handle time with the sliders below.`;
-    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Change in calls</th><th>Calls on ${esc(dayShort)}</th>${any ? '<th>Share after the change</th>' : ''}<th>Change in handle time</th><th>Average handle time</th></tr></thead><tbody>${w.map((r) => { const c = ((1 + (S.mx[r.k] || 0) / 100) * (1 + S.cal / 100) - 1) * 100, ac = (r.a / r.aht - 1) * 100;
-      return `<tr data-r="${esc(r.k)}"${r.k === S.rsn ? ' class="me"' : ''}><td><button class="link-btn" type="button" data-r="${esc(r.k)}" aria-pressed="${r.k === S.rsn}" style="padding:0;min-height:28px;color:inherit;font-weight:inherit">${esc(r.k)}</button></td><td>${(r.share * 100).toFixed(1)}%</td><td class="${cls(c)}">${pc(c)}</td><td class="${cls(c)}">${cls(c) ? `${n(R.dayCalls * r.share)} → ${n(R.dayCalls * r.share * (1 + c / 100))}` : n(R.dayCalls * r.share)}</td>${any ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}<td class="${cls(ac)}">${pc(ac)}</td><td class="${cls(ac)}">${cls(ac) ? `${dur(r.aht)} → ${dur(r.a)}` : dur(r.aht)}</td></tr>`; }).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${any || S.cal ? pc((wt * (1 + S.cal / 100) - 1) * 100) : '–'}</td><td>${Math.round(dayAfter) !== Math.round(R.dayCalls) ? `${n(R.dayCalls)} → ${n(dayAfter)}` : n(R.dayCalls)}</td>${any ? '<td>100.0%</td>' : ''}<td>${pc((R.aht / R.mixAht - 1) * 100)}</td><td>${Math.round(R.aht) !== Math.round(R.mixAht) ? `${dur(R.mixAht)} → ${dur(R.aht)}` : dur(R.mixAht)}</td></tr></tbody></table>`;
+    $('tbl-aht').innerHTML = `<table><thead><tr><th>Reason for calling</th><th>Share of calls</th><th>Change in calls</th><th>Calls on ${esc(dayShort)}</th>${any ? '<th>Share after the change</th>' : ''}<th>Change in handle time</th><th>Average handle time</th></tr></thead><tbody>${w.map((r) => { const c = S.cal + (S.mx[r.k] || 0), ac = (r.a / r.aht - 1) * 100;
+      return `<tr data-r="${esc(r.k)}"${r.k === S.rsn ? ' class="me"' : ''}><td><button class="link-btn" type="button" data-r="${esc(r.k)}" aria-pressed="${r.k === S.rsn}" style="padding:0;min-height:28px;color:inherit;font-weight:inherit">${esc(r.k)}</button></td><td>${(r.share * 100).toFixed(1)}%</td><td class="${cls(c)}">${pc(c)}</td><td class="${cls(c)}">${cls(c) ? `${n(R.dayCalls * r.share)} → ${n(R.dayCalls * r.share * (1 + c / 100))}` : n(R.dayCalls * r.share)}</td>${any ? `<td>${((r.w / wt) * 100).toFixed(1)}%</td>` : ''}<td class="${cls(ac)}">${pc(ac)}</td><td class="${cls(ac)}">${cls(ac) ? `${dur(r.aht)} → ${dur(r.a)}` : dur(r.aht)}</td></tr>`; }).join('')}<tr class="tot"><td>All calls</td><td>100.0%</td><td>${any || S.cal ? pc((wt - 1) * 100) : '–'}</td><td>${Math.round(dayAfter) !== Math.round(R.dayCalls) ? `${n(R.dayCalls)} → ${n(dayAfter)}` : n(R.dayCalls)}</td>${any ? '<td>100.0%</td>' : ''}<td>${pc((R.aht / R.mixAht - 1) * 100)}</td><td>${Math.round(R.aht) !== Math.round(R.mixAht) ? `${dur(R.mixAht)} → ${dur(R.aht)}` : dur(R.mixAht)}</td></tr></tbody></table>`;
     // the slider's hint says how this reason compares with the average call
     const cur = mix.find((r) => r.k === S.rsn), longer = cur && cur.aht > R.mixAht;
-    $('h-fr').textContent = !cur ? 'Changes calls for every reason by the same share, so the mix and the average handle time stay the same. It works like extra calls from planned events in step 1. Pick a reason to change only its calls.' : `${cur.k} calls take ${dur(cur.aht)}, ${longer ? 'longer' : 'shorter'} than the average call (${dur(R.mixAht)}). More of them add calls and ${longer ? 'raise' : 'lower'} the average handle time; fewer do the opposite. Pick another reason here or in the table.`;
+    $('h-fr').textContent = (cur && S.cal ? `This includes ${signed(S.cal, 0, '%')} set for all calls. ` : '') + (!cur ? 'Changes calls for every reason by the same share, so the mix and the average handle time stay the same. It works like extra calls from planned events in step 1. Pick a reason to change only its calls.' : `${cur.k} calls take ${dur(cur.aht)}, ${longer ? 'longer' : 'shorter'} than the average call (${dur(R.mixAht)}). More of them add calls and ${longer ? 'raise' : 'lower'} the average handle time; fewer do the opposite. Pick another reason here or in the table.`);
     const ar = mix.find((r) => r.k === S.arsn);
-    $('h-aht').textContent = ar ? `Changes handle time for ${ar.k} calls only (${dur(ar.aht)} now). For example, a better knowledge article or a system fix for this kind of call. Pick another reason here or in the table.`
-      : 'Changes handle time for every call. For example, a new agent-assist tool that cuts handle time by 10%. Measure it against a control group before you count on it. Pick a reason to change only its calls.';
-    const parts = [], ch = mix.filter((r) => S.mx[r.k]).map((r) => `${Math.abs(S.mx[r.k])}% ${S.mx[r.k] > 0 ? 'more' : 'fewer'} ${r.k} calls`);
-    if (S.cal) ch.push(`${Math.abs(S.cal)}% ${S.cal > 0 ? 'more' : 'fewer'} calls for every reason`);
-    const ah = mix.filter((r) => S.ah[r.k]).map((r) => `${Math.abs(S.ah[r.k])}% ${S.ah[r.k] > 0 ? 'longer' : 'shorter'} for ${r.k} calls`);
-    if (S.aht) ah.push(`${Math.abs(S.aht)}% ${S.aht > 0 ? 'longer' : 'shorter'} for all calls`);
+    $('h-aht').textContent = (ar && S.aht ? `This includes ${signed(S.aht, 0, '%')} set for all calls. ` : '') + (ar ? `Changes handle time for ${ar.k} calls only (${dur(ar.aht)} now). For example, a better knowledge article or a system fix for this kind of call. Pick another reason here or in the table.`
+      : 'Changes handle time for every call. For example, a new agent-assist tool that cuts handle time by 10%. Measure it against a control group before you count on it. Pick a reason to change only its calls.');
+    // all calls first; a reason's own change is "a further" one on top of it
+    const parts = [], ch = S.cal ? [`${Math.abs(S.cal)}% ${S.cal > 0 ? 'more' : 'fewer'} calls for every reason`] : [], ah = S.aht ? [`${Math.abs(S.aht)}% ${S.aht > 0 ? 'longer' : 'shorter'} for all calls`] : [];
+    mix.filter((r) => S.mx[r.k]).forEach((r) => ch.push(`${S.cal ? 'a further ' : ''}${Math.abs(S.mx[r.k])}% ${S.mx[r.k] > 0 ? 'more' : 'fewer'} ${r.k} calls`));
+    mix.filter((r) => S.ah[r.k]).forEach((r) => ah.push(`${S.aht ? 'a further ' : ''}${Math.abs(S.ah[r.k])}% ${S.ah[r.k] > 0 ? 'longer' : 'shorter'} for ${r.k} calls`));
     const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]);
-    if (ch.length) parts.push(`With ${ch.length > 1 ? ch.slice(0, -1).join(', ') + ' and ' + ch[ch.length - 1] : ch[0]}, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}${any ? `, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}` : ''}.`);
+    if (ch.length) parts.push(`With ${ch.length > 1 ? ch.slice(0, -1).join(', ') + ' and ' + ch[ch.length - 1] : ch[0]}, the half hour gets <b>${n(R.calls)} calls</b> instead of ${n(R.baseCalls)}${any && dur(R.aht0) !== dur(R.mixAht) ? `, and the average call takes <b>${dur(R.aht0)}</b> instead of ${dur(R.mixAht)}` : ''}.`);
     if (ah.length) parts.push(`With handle time ${list(ah)}, the average call takes <b>${dur(R.aht)}</b>${ch.length ? '' : ` instead of ${dur(R.mixAht)}`}.`);
     if (!parts.length) parts.push(`The average call takes <b>${dur(R.aht)}</b>. Try the sliders: more of a long call type raises the average even when nothing else changes.`);
     $('say2').innerHTML = parts.join(' ');
@@ -595,9 +595,9 @@
   on('f-meth', 'click', (e) => { const b = e.target.closest('button[data-m]'); if (!b) return; S.meth = b.dataset.m; draw(); $('f-meth').querySelector(`[data-m="${S.meth}"]`).focus({ preventScroll: true }); });
   on('tbl-acc', 'click', (e) => { const r = e.target.closest('[data-m]'); if (!r) return; S.meth = r.dataset.m; draw(); });
   for (const [id, k] of [['f-ev', 'ev'], ['f-sl', 'sl'], ['f-shr', 'shr']]) on(id, 'input', () => { S[k] = +$(id).value; draw(); });
-  on('f-aht', 'input', () => { const v = +$('f-aht').value; if (!S.arsn) S.aht = v; else if (v) S.ah[S.arsn] = v; else delete S.ah[S.arsn]; draw(); });
+  on('f-aht', 'input', () => { const v = +$('f-aht').value; if (!S.arsn) S.aht = v; else if (v - S.aht) S.ah[S.arsn] = v - S.aht; else delete S.ah[S.arsn]; draw(); });
   on('f-arsn', 'change', () => { S.arsn = $('f-arsn').value; draw(); });
-  on('f-fr', 'input', () => { const v = +$('f-fr').value; if (!S.rsn) S.cal = v; else if (v) S.mx[S.rsn] = v; else delete S.mx[S.rsn]; draw(); });
+  on('f-fr', 'input', () => { const v = +$('f-fr').value; if (!S.rsn) S.cal = v; else if (v - S.cal) S.mx[S.rsn] = v - S.cal; else delete S.mx[S.rsn]; draw(); });
   on('f-rsn', 'change', () => { S.rsn = $('f-rsn').value; draw(); });
   on('tbl-aht', 'click', (e) => { const r = e.target.closest('[data-r]'); if (!r) return; S.rsn = S.arsn = r.dataset.r; draw(); const b = $('tbl-aht').querySelector(`button[data-r="${CSS.escape(S.rsn)}"]`); if (b && e.target.closest('button')) b.focus({ preventScroll: true }); });
   // − and + move a slider one notch; at an end, focus moves to the other button
