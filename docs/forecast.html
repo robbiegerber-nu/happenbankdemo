@@ -98,6 +98,11 @@
   .o .v { font-size: 22px; font-weight: 800; color: var(--text-primary); line-height: 1.25; font-variant-numeric: tabular-nums; }
   .o .m { font-size: 12.5px; color: var(--text-muted); }
   .o.key { border-color: var(--brand-blue); }
+  .o .f { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); font-variant-numeric: tabular-nums; }
+  /* what happens to the calls: answered at once, after a short wait, after the target time */
+  .fare .now { background: var(--brand-blue); color: var(--on-ink); } .fare .soon { background: color-mix(in srgb, var(--brand-blue) 35%, var(--surface)); color: var(--text-primary); }
+  .fare .late { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--off-wash) 30%, var(--surface)) 0 6px, color-mix(in srgb, var(--off-wash) 14%, var(--surface)) 6px 12px); color: var(--text-primary); }
+  .sw { display: inline-block; width: 14px; height: 12px; border-radius: 2px; border: 1px solid var(--border); }
   .good { color: var(--good-ink); } .off { color: var(--off-ink); }
   .say { margin: 12px 0 0; font-size: 14.5px; color: var(--text-secondary); }
   .say b { color: var(--text-primary); }
@@ -231,6 +236,11 @@
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
       <div class="out" id="out3"></div>
+      <h3 id="h-fare"></h3>
+      <div class="stack fare" id="fare" role="img"></div>
+      <div class="legend" id="lg-fare"></div>
+      <p class="say" id="say-wait"></p>
+      <p class="say" id="say-occ"></p>
       <h3 id="h-curve"></h3>
       <p class="note" id="s-curve"></p>
       <div class="chart" id="c-curve"></div>
@@ -323,7 +333,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.15`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.16`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
@@ -542,12 +552,23 @@
     const t = S.sl / 100;
     $('s3').textContent = `${n(R.calls)} calls × ${dur(R.aht)} ÷ 30 minutes = ${R.erl.toFixed(1)} Erlangs of work: ${R.erl.toFixed(1)} agents’ worth of nonstop talk time.`;
     const ok = R.sl >= t;
+    // who waits: some callers reach a free agent at once; the rest queue, and some of those wait past the target time
+    const pw = F.pWait(R.erl, R.need), qWait = R.aht / (R.need - R.erl), late = 1 - R.sl;
+    const pNow = Math.round((1 - pw) * 100), pLate = Math.round(late * 100), pSoon = 100 - pNow - pLate, mins = (x) => Math.round(x * 30);
     $('out3').innerHTML = [
-      ['Workload', `${R.erl.toFixed(1)}`, 'Erlangs: calls × handle time ÷ interval', false],
-      ['Agents on the phones', n(R.need), `Fewest that meet ${S.sl}% in ${S.sec} seconds`, true],
-      ['Service level', `<span class="${ok ? 'good' : 'off'}">${pct(R.sl)}</span>`, `Answered within ${S.sec} seconds`, false],
-      ['Average wait', wait(R.asa), 'Average speed of answer', false],
-      ['Occupancy', pct(R.occ), 'Share of time agents are on calls', false]].map(([k, v, m, key]) => `<div class="o${key ? ' key' : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="m">${esc(m)}</div></div>`).join('');
+      ['Workload', `${R.erl.toFixed(1)}`, 'Agents’ worth of nonstop talk time (Erlangs)', `${n(R.calls)} calls × ${dur(R.aht)} ÷ 30 minutes`, false],
+      ['Agents on the phones', n(R.need), `Fewest that meet ${S.sl}% in ${S.sec} seconds`, 'Add agents one at a time until the target is met', true],
+      ['Service level', `<span class="${ok ? 'good' : 'off'}">${pct(R.sl)}</span>`, `Answered within ${S.sec} seconds`, `${pNow}% answered at once + ${pSoon}% after a short wait`, false],
+      ['Average wait', wait(R.asa), 'Average across every caller, including those who don’t wait', `${Math.round(pw * 100)}% wait × about ${wait(qWait)} each`, false],
+      ['Occupancy', pct(R.occ), 'Share of time agents spend on calls', `${R.erl.toFixed(1)} ÷ ${n(R.need)} agents: about ${mins(R.occ)} of every 30 minutes`, false]].map(([k, v, m, f, key]) => `<div class="o${key ? ' key' : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="m">${esc(m)}</div><div class="f">${esc(f)}</div></div>`).join('');
+    // the same numbers as a bar of callers, and in words
+    $('h-fare').textContent = `What happens to the ${n(R.calls)} calls in this half hour`;
+    const fw = $('fare').clientWidth || 600, seg = (c, p, t) => (p > 0 ? `<div class="${c}" style="width:${p}%">${(fw * p) / 100 >= t.length * 8 + 20 ? esc(t) : ''}</div>` : '');   // a label only where it fits
+    $('fare').innerHTML = seg('now', pNow, `${pNow}% at once`) + seg('soon', pSoon, `${pSoon}%`) + seg('late', pLate, `${pLate}%`);
+    $('fare').setAttribute('aria-label', `${pNow}% of calls are answered at once, ${pSoon}% after a wait of up to ${S.sec} seconds, and ${pLate}% wait longer than ${S.sec} seconds.`);
+    $('lg-fare').innerHTML = `<span><i class="sw" style="background:var(--brand-blue)"></i>Answered at once: about ${n(R.calls * pNow / 100)} calls</span><span><i class="sw" style="background:color-mix(in srgb, var(--brand-blue) 35%, var(--surface))"></i>Waited up to ${S.sec} seconds: about ${n(R.calls * pSoon / 100)}</span><span><i class="sw" style="background:color-mix(in srgb, var(--off-wash) 30%, var(--surface))"></i>Waited longer than ${S.sec} seconds: about ${n(R.calls * pLate / 100)}</span>`;
+    $('say-wait').innerHTML = `<b>Why the average wait (${wait(R.asa)}) is shorter than the ${S.sec}-second target:</b> ${pNow}% of callers reach a free agent right away and wait no time at all. The other ${Math.round(pw * 100)}% wait in line, about ${wait(qWait)} on average, and some of them much longer. Spread across everyone, that comes to ${wait(R.asa)}. The service level only counts who was answered within ${S.sec} seconds, so the two numbers tell different stories: the average can look good while ${pLate}% of callers wait more than ${S.sec} seconds.`;
+    $('say-occ').innerHTML = `<b>How occupancy is worked out:</b> the calls in this half hour add up to ${R.erl.toFixed(1)} agents’ worth of talking. Shared across ${n(R.need)} agents, each one is on calls about ${pct(R.occ)} of the time, roughly ${mins(R.occ)} of every 30 minutes, with the rest spent waiting for the next call. It counts only agents on the phones, not those on breaks or in training. Adding agents shortens waits but lowers occupancy; above about 85–90% for long stretches, agents tire and are more likely to leave.`;
     $('h-curve').textContent = 'Service level climbs steeply, then flattens, as agents are added';
     $('s-curve').textContent = `Share of the ${n(R.calls)} calls answered within ${S.sec} seconds, by agents on the phones. Hover over a point for its average wait.`;
     const lo = Math.max(Math.floor(R.erl) + 1, R.need - 5), hi = R.need + 6, xs = []; for (let k = lo; k <= hi; k++) xs.push(k);
