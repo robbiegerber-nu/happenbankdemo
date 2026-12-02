@@ -44,6 +44,7 @@
   .line { margin-top: 10px; font-size: 14px; }
   .sigline { margin-top: 8px; font-size: 13.5px; color: var(--text-secondary); }
   .sigline b { color: var(--text-primary); }
+  .sigline[hidden] { display: none; }
   .sigline .link-btn { font-size: 13.5px; padding: 2px 0; white-space: nowrap; }
   .filter.ctl.flash { animation: flash 1.4s ease-out; border-radius: 8px; }
   @keyframes flash { from { background: color-mix(in srgb, var(--brand-blue) 22%, var(--surface)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-blue) 22%, var(--surface)); } to { background: transparent; box-shadow: 0 0 0 4px transparent; } }
@@ -129,6 +130,7 @@
         <div class="tools"><label class="toggle"><input type="checkbox" id="t-events" checked> Show events</label>
           <button class="btn" type="button" id="csv-main" hidden>Download CSV</button><button class="btn" type="button" id="tb-main">View as table</button></div></div>
       <p class="sigline"><span id="sg-main"></span> <button class="link-btn" type="button" id="go-sigma">Change the limits ↑</button></p>
+      <p class="sigline" id="vs-main" hidden></p>
       <div class="line" id="l-main" aria-live="polite"></div>
       <div class="axnote" id="ax-main" hidden></div>
       <div class="chart" id="c-main"></div><div class="sr-only" id="live" aria-live="polite"></div><div class="legend" id="lg-main"></div><div class="tbl" id="tbl-main" tabindex="0" role="region" aria-label="Values over time" hidden></div>
@@ -143,7 +145,7 @@
     </section>
     <details class="how card"><summary>How the limits and signals work</summary><ul>
       <li><b>Center line:</b> the metric's level in the baseline period (shaded). <b>Limits:</b> the center plus or minus the number of standard deviations (σ) you choose with the Limits slider. 3σ, the default, is the industry standard. Lower settings catch smaller changes but raise more false alarms.</li>
-      <li><b>Percentages</b> such as service level use a Laney p′ chart. Its limits move with each day's volume and with the day-to-day variation seen in the baseline.</li>
+      <li><b>Percentages</b> such as service level use a Laney p′ chart. Its limits step in and out with each week's or day's volume: fewer contacts make a percentage swing more by chance, so the limits widen. They also allow for the extra variation seen in the baseline.</li>
       <li><b>Times, counts, NPS, adherence, occupancy and staffing</b> use an individuals (XmR) chart, with limits from the average change between neighboring points.</li>
       <li><b>Outside the limits</b> (red-orange diamond): a sharp break. <b>Run rules</b> (amber ring): 8 points in a row on one side of the center, 6 in a row rising or falling, or 2 of 3 beyond 2σ on the same side. The ring marks the point that completes a pattern and any that continue it.</li>
       <li><b>By category</b> asks whether each category's result for the whole period is further from the whole-center result than its own day-to-day variation explains. A real, lasting difference will show as a signal.</li>
@@ -186,7 +188,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.8`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.9`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -295,6 +297,9 @@
     $('t-main').textContent = `${M.k.name}, ${grainWord()}, ${+S.sigma}σ limits`;
     $('t-main').append(Site.infoButton(M.k));
     $('sg-main').innerHTML = SIGMA_TEXT[S.sigma];
+    const stepping = M.k.spc.chart === 'p' && r.lim && BASE[S.metric];
+    $('vs-main').hidden = !stepping;
+    if (stepping) $('vs-main').innerHTML = STEP_TEXT[S.grain].replaceAll('{base}', esc(BASE[S.metric][1]));
     $('s-main').textContent = `${r.name} · ${range(r.w.s, r.w.e)} · baseline ${S.base === 'self' ? 'is the period itself' : range(r.bs, r.be)} · ${M.k.spc.chart === 'p' ? 'Laney p′ chart' : 'individuals (XmR) chart'}`;
     const last = [...r.out, ...r.run].sort((a, b) => b.t - a.t)[0];
     $('l-main').innerHTML = !r.lim ? `<b>No limits.</b> Fewer than ${SPC.MIN_BASELINE} ${unit()}s in the baseline have enough data. Try ${isWeek() ? 'a longer baseline' : 'the weekly grain or a longer baseline'}.`
@@ -304,8 +309,8 @@
     $('n-main').textContent = [r.extended && r.lim ? `The baseline was extended back to ${fmt.date(iso(r.bs))}; control limits need at least ${SPC.MIN_BASELINE} points.` : '', sunday ? 'Sundays have few contacts, all by email or secure message, which widens the daily limits. Use the weekly grain for this metric.' : weekday ? 'This metric changes by day of the week. The weekly grain removes that pattern.' : ''].filter(Boolean).join(' ');
     $('ax-main').hidden = true; $('c-main').hidden = $('lg-main').hidden = tblMain; $('tbl-main').hidden = $('csv-main').hidden = !tblMain;
     $('tb-main').textContent = tblMain ? 'View as chart' : 'View as table'; $('tb-main').setAttribute('aria-pressed', tblMain);
-    if (tblMain) $('tbl-main').innerHTML = `<table><thead><tr><th scope="col">${isWeek() ? 'Week' : 'Day'}</th><th scope="col">${esc(M.k.short)}</th><th scope="col">Center</th><th scope="col">LCL</th><th scope="col">UCL</th><th scope="col" class="l">Signal</th></tr></thead><tbody>` +
-      r.pts.slice().reverse().map((p) => `<tr><td>${dateName(p.t)}${p.inPeriod ? '' : ' (baseline)'}</td><td class="${p.low ? 'low' : ''}">${p.low ? Site.lowVol(V(p.v, true), Site.lowNote(p.k, M.k.minN)) : V(p.v, true)}</td>${r.lim ? [r.lim.center, p.l.lcl, p.l.ucl].map((v) => `<td>${V(v, true)}</td>`).join('') : '<td>–</td><td>–</td><td>–</td>'}<td class="l">${sigHtml(p)}</td></tr>`).join('') + '</tbody></table>';
+    if (tblMain) $('tbl-main').innerHTML = `<table><thead><tr><th scope="col">${isWeek() ? 'Week' : 'Day'}</th><th scope="col">${esc(M.k.short)}</th>${BASE[S.metric] ? `<th scope="col">${esc(BASE[S.metric][2])}</th>` : ''}<th scope="col">Center</th><th scope="col">LCL</th><th scope="col">UCL</th><th scope="col" class="l">Signal</th></tr></thead><tbody>` +
+      r.pts.slice().reverse().map((p) => `<tr><td>${dateName(p.t)}${p.inPeriod ? '' : ' (baseline)'}</td><td class="${p.low ? 'low' : ''}">${p.low ? Site.lowVol(V(p.v, true), Site.lowNote(p.k, M.k.minN)) : V(p.v, true)}</td>${BASE[S.metric] ? `<td>${fmt.count(baseN(p))}</td>` : ''}${r.lim ? [r.lim.center, p.l.lcl, p.l.ucl].map((v) => `<td>${V(v, true)}</td>`).join('') : '<td>–</td><td>–</td><td>–</td>'}<td class="l">${sigHtml(p)}</td></tr>`).join('') + '</tbody></table>';
     else { chart($('c-main'), r, false); legend(r); Site.axisNote($('ax-main'), { edge: r.edge }); }
   }
   const sigHtml = (p) => p.sig.length ? `<span class="status ${p.sig.includes('outside') ? 'off' : 'watch'}">${p.sig.map((s) => RULE[s]).join(', ')}</span>` : '';
@@ -407,7 +412,21 @@
     const g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
     for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) { el('line', { x1, x2, y1: y(v), y2: y(v) }, g); text(ax, x1 - 8, y(v) + 4, tick(v), '', 'end'); }
   }
-  const nText = (p) => M.k.spc.scale == null || S.metric === 'staffing' ? '' : ['adherence', 'occupancy'].includes(S.metric) ? `${fmt.count(p.k)} agent-days` : `n = ${fmt.count(p.n)}`;
+  // what each point's sample is made of: [one, many, table heading]
+  const BASE = {
+    sl_phone: ['call', 'calls', 'Calls'], sl_chat: ['chat', 'chats', 'Chats'], sl_email: ['email or secure message', 'emails and secure messages', 'Emails & messages'],
+    sl_callback: ['callback', 'callbacks', 'Callbacks'], abandon: ['call or chat', 'calls and chats', 'Calls & chats'], fcr: ['answered contact', 'answered contacts', 'Answered contacts'],
+    csat: ['survey', 'surveys', 'Surveys'], ivr_containment: ['IVR session', 'IVR sessions', 'IVR sessions'], digital_share: ['contact', 'contacts', 'Contacts'],
+    asa_phone: ['answered call', 'answered calls', 'Answered calls'], aht_phone: ['answered call', 'answered calls', 'Answered calls'], nps: ['survey response', 'survey responses', 'Responses'],
+    complaints: ['contact', 'contacts', 'Contacts'], adherence: ['agent-day', 'agent-days', 'Agent-days'], occupancy: ['agent-day', 'agent-days', 'Agent-days'],
+  };
+  const baseN = (p) => (['adherence', 'occupancy'].includes(S.metric) ? p.k : p.n);
+  const nText = (p) => { const b = BASE[S.metric]; return b ? `${fmt.count(baseN(p))} ${baseN(p) === 1 ? b[0] : b[1]}` : ''; };
+  // why a p′ chart's limits step: whole sentences, one per grain
+  const STEP_TEXT = {
+    week: '<b>Why the limits step in and out:</b> each week\'s limits come from that week\'s number of {base}. Fewer {base} make the percentage swing more by chance, so the limits widen, as in holiday weeks. Hover over a point to see its {base}.',
+    day: '<b>Why the limits step in and out:</b> each day\'s limits come from that day\'s number of {base}. Fewer {base} make the percentage swing more by chance, so the limits widen, as on weekends and holidays. Hover over a point to see its {base}.',
+  };
   function chart(host, r, small) {
     host.innerHTML = '';
     const W = host.clientWidth || 600, H = small ? 170 : 340, narrow = W < 560;
