@@ -135,6 +135,9 @@
   tr.me td { background: color-mix(in srgb, var(--brand-blue) 7%, transparent); }
   tr.me td:first-child { box-shadow: inset 3px 0 0 var(--brand-blue); font-weight: 600; color: var(--text-primary); }
   tr.tot td { font-weight: 700; color: var(--text-primary); border-bottom: 0; }
+  th .info-btn { width: 20px; height: 20px; margin-left: 2px; vertical-align: -3px; }
+  th small { display: block; font-weight: 400; font-size: 11.5px; color: var(--text-muted); white-space: normal; }
+  td small { display: block; font-size: 11.5px; color: var(--text-muted); }
   td .best { font-size: 11.5px; font-weight: 600; color: var(--good-ink); border: 1px solid var(--good-ink); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
   td.wrap { white-space: normal; text-align: left; color: var(--text-muted); font-size: 12.5px; min-width: 220px; }
 
@@ -207,7 +210,7 @@
       <h3 id="h-acc">How accurate was each method?</h3>
       <p class="note" id="s-acc"></p>
       <div class="tbl" id="tbl-acc"></div>
-      <p class="note">Lower is better for both errors. A good forecast lands within about ±5% for the month and ±10% for a single day; a single half hour is harder. Bias matters more than the size of the error: a forecast that is always low leaves you short every day.</p>
+      <p class="note" id="n-acc"></p>
       <h3 id="h-iv">Spread the day across half hours</h3>
       <p class="note" id="s-iv"></p>
       <div class="chart x" id="c-iv"></div>
@@ -333,7 +336,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.16`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.17`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
@@ -452,6 +455,29 @@
     shown = items.map((x) => x[2]);
   }
 
+  // ---------- Forecast accuracy terms: the ⓘ on each heading of the accuracy table ----------
+  const TERMS = {
+    wape: ['Off overall', 'WAPE · weighted absolute percentage error', 'How far off every day was, over or under, added up and compared with all the month’s calls. Busy days count more, so it reflects the calls you actually had to staff for.', 'Sum of each day’s miss ÷ all the month’s calls', 'Lower is better'],
+    mape: ['Off on a typical day', 'MAPE · mean absolute percentage error', 'The average of each day’s miss as a percentage of that day’s calls. A quiet Saturday counts as much as a busy Monday, so it swings more for small queues.', 'Average of (each day’s miss ÷ that day’s calls)', 'Lower is better'],
+    bias: ['Too high or too low', 'Bias', 'Whether the forecast leans high or low over the month. It matters most: a forecast that is always too low leaves you short every day, even when the daily misses look small.', '(Month’s forecast − calls that came in) ÷ calls that came in', 'Closest to 0% is best'] };
+  const ib = (k) => ` <button class="info-btn" type="button" data-term="${k}" aria-expanded="false" aria-label="${esc('About ' + TERMS[k][0])}">ⓘ</button>`;
+  let termPop = null;
+  const closeTerm = (focus) => { if (!termPop) return; termPop.pop.remove(); termPop.btn.setAttribute('aria-expanded', 'false'); if (focus && termPop.btn.isConnected) termPop.btn.focus(); termPop = null; };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.info-btn[data-term]');
+    if (termPop && termPop.pop.contains(e.target)) return;
+    const same = termPop && b && termPop.btn === b; closeTerm(false); if (!b || same) return;
+    e.stopPropagation();
+    const [name, full, what, how, good] = TERMS[b.dataset.term], pop = Site.el('div', { class: 'popover', role: 'dialog', 'aria-label': name, tabindex: '-1' },
+      `<h4>${esc(name)}</h4><div style="color:var(--text-muted);margin-bottom:6px">${esc(full)}</div><div>${esc(what)}</div><dl><dt>Worked out as</dt><dd>${esc(how)}</dd><dt>Read it as</dt><dd>${esc(good)}</dd></dl>`);
+    document.body.append(pop);
+    const r = b.getBoundingClientRect(), left = Math.min(Math.max(16, r.left + scrollX - 12), scrollX + document.documentElement.clientWidth - pop.offsetWidth - 16);
+    pop.style.left = left + 'px'; pop.style.top = r.bottom + scrollY + 8 + 'px'; b.setAttribute('aria-expanded', 'true'); termPop = { pop, btn: b };
+    pop.focus({ preventScroll: true });
+    pop.addEventListener('focusout', (ev) => { if (ev.relatedTarget && !pop.contains(ev.relatedTarget)) closeTerm(false); });
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTerm(true); });
+
   // ---------- Step 1 ----------
   const W = (id) => Math.max(300, $(id).clientWidth || 800);
   function step1(R) {
@@ -490,7 +516,10 @@
     // accuracy: methods in order from simplest to most advanced
     const best = METH.reduce((b, [k]) => (M.acc[k] && (!b || M.acc[k].wape < M.acc[b].wape) ? k : b), null);
     $('s-acc').textContent = `Every method forecast ${fmt.month(S.m)} using only the days before it. Methods run from simplest to most advanced. Click one to use it.`;
-    $('tbl-acc').innerHTML = `<table><thead><tr><th>Method</th><th>Daily error, % of volume (WAPE)</th><th>Average daily error (MAPE)</th><th>Bias: month forecast vs actual</th></tr></thead><tbody>${METH.map(([k, name]) => { const a = M.acc[k]; return `<tr${k === S.meth ? ' class="me"' : ''} data-m="${k}" style="cursor:pointer"><td><button class="link-btn" type="button" data-m="${k}" style="padding:0;min-height:28px;color:inherit;font-weight:inherit">${esc(name)}</button>${k === best ? '<span class="best">Most accurate</span>' : ''}</td><td>${a ? a.wape.toFixed(1) + '%' : '–'}</td><td>${a ? a.mape.toFixed(1) + '%' : '–'}</td><td>${a ? signed(a.bias, 1, '%') + (Math.abs(a.bias) < 0.05 ? '' : a.bias > 0 ? ' (too high)' : ' (too low)') : '–'}</td></tr>`; }).join('')}</tbody></table>`;
+    // each error also in calls: the month's actual calls on open days, and the days counted
+    const days = test.filter((r, i) => r.v != null && M.fc[S.meth][i] != null), perDay = days.reduce((t, r) => t + r.v, 0) / Math.max(1, days.length), month = perDay * days.length;
+    $('tbl-acc').innerHTML = `<table><thead><tr><th>Method</th><th>Off overall${ib('wape')}<small>Share of all the month’s calls missed</small></th><th>Off on a typical day${ib('mape')}<small>Average of each day’s miss</small></th><th>Too high or too low${ib('bias')}<small>The month’s forecast vs what came in</small></th></tr></thead><tbody>${METH.map(([k, name]) => { const a = M.acc[k]; return `<tr${k === S.meth ? ' class="me"' : ''} data-m="${k}" style="cursor:pointer"><td><button class="link-btn" type="button" data-m="${k}" style="padding:0;min-height:28px;color:inherit;font-weight:inherit">${esc(name)}</button>${k === best ? '<span class="best">Most accurate</span>' : ''}</td><td>${a ? `${a.wape.toFixed(1)}%<small>about ${n((a.wape / 100) * perDay)} calls a day</small>` : '–'}</td><td>${a ? a.mape.toFixed(1) + '%' : '–'}</td><td>${a ? (Math.abs(a.bias) < 0.05 ? 'On the mark' : `${signed(a.bias, 1, '%')} ${a.bias > 0 ? 'too high' : 'too low'}<small>about ${n(Math.abs(a.bias / 100) * month)} ${a.bias > 0 ? 'more' : 'fewer'} calls than came in</small>`) : '–'}</td></tr>`; }).join('')}</tbody></table>`;
+    $('n-acc').textContent = 'Lower is better in the first two columns, and closest to 0% is best for too high or too low. A good forecast is within about 5% for the month and 10% for a single day; a single half hour is harder. Select ⓘ on a heading for what it means.';
 
     // the half hours of the picked day
     const sh = R.sh, open = sh.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0), h0 = open[0], h1 = open[open.length - 1], nb = h1 - h0 + 1;
@@ -650,7 +679,7 @@
   const on = (id, ev, f) => $(id).addEventListener(ev, f);
   on('f-month', 'change', () => { S.m = $('f-month').value; S.day = null; S.iv = null; if (S.shr === DEF.shr) S.shr = null; load(false); });
   on('f-meth', 'click', (e) => { const b = e.target.closest('button[data-m]'); if (!b) return; S.meth = b.dataset.m; draw(); $('f-meth').querySelector(`[data-m="${S.meth}"]`).focus({ preventScroll: true }); });
-  on('tbl-acc', 'click', (e) => { const r = e.target.closest('[data-m]'); if (!r) return; S.meth = r.dataset.m; draw(); });
+  on('tbl-acc', 'click', (e) => { if (e.target.closest('.info-btn')) return; const r = e.target.closest('[data-m]'); if (!r) return; S.meth = r.dataset.m; draw(); });
   for (const [id, k] of [['f-ev', 'ev'], ['f-sl', 'sl'], ['f-shr', 'shr']]) on(id, 'input', () => { S[k] = +$(id).value; draw(); });
   on('f-aht', 'input', () => { const v = +$('f-aht').value; if (!S.arsn) S.aht = v; else if (v - S.aht) S.ah[S.arsn] = v - S.aht; else delete S.ah[S.arsn]; draw(); });
   on('f-arsn', 'change', () => { S.arsn = $('f-arsn').value; draw(); });
