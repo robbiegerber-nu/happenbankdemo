@@ -200,7 +200,7 @@
       <p class="why"><b>Why it matters:</b> the work to staff is calls × handle time. Calls that run 10% longer need about as many extra agents as 10% more calls. Each reason for calling takes a different time, so a change in the mix changes the average.</p>
       <div class="tbl" id="tbl-aht"></div>
       <div class="inputs">
-        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-fr">Calls for</label> <select id="f-rsn" aria-label="Reason for calling to change"></select></span><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-fr" min="-50" max="50" step="5"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint" id="h-fr"></span></div>
+        <div class="inp"><span class="lab"><span class="pick-r"><label for="f-fr">Calls for</label> <select id="f-rsn" aria-label="Reason for calling to change"></select></span><b id="v-fr"></b></span><div class="row"><button class="pm" type="button" data-for="f-fr" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-fr" min="-50" max="50" step="1"></div><button class="pm" type="button" data-for="f-fr" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Fewer</span><span>Start</span><span>More</span></div><span class="hint" id="h-fr"></span></div>
         <div class="inp"><span class="lab"><span class="pick-r"><label for="f-aht">Handle time for</label> <select id="f-arsn" aria-label="Reason for calling whose handle time to change"></select></span><b id="v-aht"></b></span><div class="row"><button class="pm" type="button" data-for="f-aht" data-s="-1">−</button><div class="ctr"><div class="trk"></div><div class="fill" hidden></div><div class="mid"></div><input type="range" id="f-aht" min="-20" max="20" step="1"></div><button class="pm" type="button" data-for="f-aht" data-s="1">+</button></div><div class="ends" aria-hidden="true"><span>Shorter</span><span>Start</span><span>Longer</span></div><span class="hint" id="h-aht"></span></div>
       </div>
       <p class="step-hint">↑ Changing these updates the live result in the bar at the top of the page.</p>
@@ -307,7 +307,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.9`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.10`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
