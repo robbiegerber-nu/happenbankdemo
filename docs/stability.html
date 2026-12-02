@@ -81,6 +81,18 @@
   .c-pt { fill: var(--brand-blue); stroke: var(--surface); stroke-width: 1; }
   .c-run { fill: var(--brand-blue); stroke: var(--watch-ink); stroke-width: 2.5; }
   .c-out { fill: var(--off-ink); stroke: var(--surface); stroke-width: 1.5; }
+  /* signals in the baseline aren't counted: drawn hollow */
+  .c-out.base { fill: var(--surface); stroke: var(--off-ink); stroke-width: 1.5; }
+  .c-run.base { fill: var(--surface); stroke: var(--watch-ink); stroke-width: 1.5; }
+  .sm .c-run.base { stroke-width: 1.2; }
+  /* hovering a count picks out the points it counts */
+  .c-out, .c-run { transform-box: fill-box; transform-origin: center; transition: transform .12s; }
+  .hl-out .c-out:not(.base), .hl-run .c-run:not(.base) { transform: scale(1.6); stroke: var(--text-primary); stroke-width: 1.5; }
+  .hl-out .c-pt, .hl-out .c-run, .hl-out .base, .hl-run .c-pt, .hl-run .c-out, .hl-run .base { opacity: .3; }
+  @media (prefers-reduced-motion: reduce) { .c-out, .c-run { transition: none; } }
+  .sigtip { cursor: help; }
+  .line .sigtip { border-bottom: 1px dotted var(--text-muted); }
+  .sigtip:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
   .c-low { fill: var(--surface); stroke: var(--text-muted); stroke-width: 1.2; }
   .c-cl { stroke: var(--text-primary); stroke-width: 1.5; fill: none; }
   .c-lim { stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
@@ -148,7 +160,7 @@
       <li><b>Center line:</b> the metric's level in the baseline period (shaded, with its length on the chart). A week that starts before the period counts in the baseline, even if it ends inside the period. <b>Limits:</b> the center plus or minus the number of standard deviations (σ) you choose with the Limits slider. 3σ, the default, is the industry standard. Lower settings catch smaller changes but raise more false alarms.</li>
       <li><b>Percentages</b> such as service level use a Laney p′ chart. Its limits step in and out with each week's or day's volume: fewer contacts make a percentage swing more by chance, so the limits widen. They also allow for the extra variation seen in the baseline.</li>
       <li><b>Times, counts, NPS, adherence, occupancy and staffing</b> use an individuals (XmR) chart, with limits from the average change between neighboring points.</li>
-      <li><b>Outside the limits</b> (red-orange diamond): a sharp break. <b>Run rules</b> (amber ring): 8 points in a row on one side of the center, 6 in a row rising or falling, or 2 of 3 beyond 2σ on the same side. The ring marks the point that completes a pattern and any that continue it.</li>
+      <li><b>Outside the limits</b> (red-orange diamond): a sharp break. <b>Run rules</b> (amber ring): 8 points in a row on one side of the center, 6 in a row rising or falling, or 2 of 3 beyond 2σ on the same side. The ring marks the point that completes a pattern and any that continue it. Counts such as "3 outside" cover the period only. Signals in the baseline are drawn hollow and aren't counted. Hover over a count to see the points it counts.</li>
       <li><b>By category</b> asks whether each category's result for the whole period is further from the whole-center result than its own day-to-day variation explains. A real, lasting difference will show as a signal.</li>
       <li><b>Limits are not targets.</b> They show what the process normally does, so targets are left off these charts. A metric can be stable and still miss its target.</li>
       <li><b>Days of the week differ,</b> which can create daily patterns, so charts open on weekly data. Weeks start on Sunday and only complete weeks are shown. Closed days are skipped.</li>
@@ -189,7 +201,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.10`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.11`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -309,7 +321,7 @@
     $('s-main').textContent = `${r.name} · ${range(r.w.s, r.w.e)} · baseline ${S.base === 'self' ? 'is the period itself' : `${range(r.baseFrom, r.baseTo)} (${baseLen(r)})`} · ${M.k.spc.chart === 'p' ? 'Laney p′ chart' : 'individuals (XmR) chart'}`;
     const last = [...r.out, ...r.run].sort((a, b) => b.t - a.t)[0];
     $('l-main').innerHTML = !r.lim ? `<b>No limits.</b> Fewer than ${SPC.MIN_BASELINE} ${unit()}s in the baseline have enough data. Try ${isWeek() ? 'a longer baseline' : 'the weekly grain or a longer baseline'}.`
-      : last ? `<b>${count(r.out.length, unit())} outside the limits</b> and <b>${count(r.run.length, 'run-rule signal')}</b> in ${count(r.usable, unit())}. Latest: ${dateName(last.t)}, ${V(last.v)} (${last.sig.map((s) => RULE[s].toLowerCase()).join(', ')}).`
+      : last ? `<b class="sigtip" data-k="out" tabindex="0">${count(r.out.length, unit())} outside the limits</b> and <b class="sigtip" data-k="run" tabindex="0">${count(r.run.length, 'run-rule signal')}</b> in ${count(r.usable, unit())}. Latest: ${dateName(last.t)}, ${V(last.v)} (${last.sig.map((s) => RULE[s].toLowerCase()).join(', ')}).`
       : `<b>No signals</b> in ${count(r.usable, unit())}: the variation is within these limits.`;
     const sunday = !isWeek() && ['volume', 'digital_share', 'sl_email', 'fcr', 'complaints'].includes(S.metric), weekday = !isWeek() && ['staffing', 'occupancy', 'sl_phone', 'sl_chat', 'asa_phone', 'abandon'].includes(S.metric);
     $('n-main').textContent = [r.extended && r.lim ? `The baseline was extended back to ${fmt.date(iso(r.baseFrom))}; control limits need at least ${SPC.MIN_BASELINE} points.` : '', sunday ? 'Sundays have few contacts, all by email or secure message, which widens the daily limits. Use the weekly grain for this metric.' : weekday ? 'This metric changes by day of the week. The weekly grain removes that pattern.' : ''].filter(Boolean).join(' ');
@@ -318,12 +330,30 @@
     if (tblMain) $('tbl-main').innerHTML = `<table><thead><tr><th scope="col">${isWeek() ? 'Week' : 'Day'}</th><th scope="col">${esc(M.k.short)}</th>${BASE[S.metric] ? `<th scope="col">${esc(BASE[S.metric][2])}</th>` : ''}<th scope="col">Center</th><th scope="col">LCL</th><th scope="col">UCL</th><th scope="col" class="l">Signal</th></tr></thead><tbody>` +
       r.pts.slice().reverse().map((p) => `<tr><td>${dateName(p.t)}${p.inPeriod ? '' : ' (baseline)'}</td><td class="${p.low ? 'low' : ''}">${p.low ? Site.lowVol(V(p.v, true), Site.lowNote(p.k, M.k.minN)) : V(p.v, true)}</td>${BASE[S.metric] ? `<td>${fmt.count(baseN(p))}</td>` : ''}${r.lim ? [r.lim.center, p.l.lcl, p.l.ucl].map((v) => `<td>${V(v, true)}</td>`).join('') : '<td>–</td><td>–</td><td>–</td>'}<td class="l">${sigHtml(p)}</td></tr>`).join('') + '</tbody></table>';
     else { chart($('c-main'), r, false); legend(r); Site.axisNote($('ax-main'), { edge: r.edge }); }
+    $('l-main').querySelectorAll('.sigtip').forEach((b) => sigTip(b, r, b.dataset.k, $('c-main')));
+  }
+  // a hover note for a signal count: which points it counts, and the baseline signals it leaves out (whole sentences, for translation)
+  const SHOW_MAX = 6;
+  function sigNote(r, kind) {
+    const isOut = (p) => p.sig.includes('outside'), want = (p) => !p.low && p.sig.length && (kind === 'out' ? isOut(p) : !isOut(p));
+    const per = kind === 'out' ? r.out : r.run, base = r.pts.filter((p) => !p.inPeriod && want(p));
+    const head = kind === 'out' ? `<b>${count(per.length, unit())} outside the limits</b> in ${range(r.w.s, r.w.e)}:` : `<b>${count(per.length, unit())} with a run-rule signal</b> in ${range(r.w.s, r.w.e)}:`;
+    const items = per.slice(-SHOW_MAX).map((p) => `${dateName(p.t)}: ${V(p.v, true)}${kind === 'run' ? ` <span class="muted">(${p.sig.map((q) => RULE[q].toLowerCase()).join(', ')})</span>` : ''}`);
+    const more = per.length > SHOW_MAX ? `<span class="muted">${per.length - SHOW_MAX} earlier ${per.length - SHOW_MAX === 1 ? unit() : unit() + 's'} not listed; all are enlarged on the chart.</span>` : '<span class="muted">They are enlarged on the chart.</span>';
+    const left = base.length ? `<span class="muted">Not counted: ${count(base.length, unit())} in the baseline, drawn hollow.</span>` : '';
+    return [head, ...items, more, left].filter(Boolean).join('<br>');
+  }
+  // wire a count (chip or summary phrase) to its note and to the chart it describes
+  function sigTip(elm, r, kind, chartBox) {
+    const on = () => { const b = elm.getBoundingClientRect(); chartBox.classList.add('hl-' + kind); showTip(sigNote(r, kind), b.left - 14, b.top); };   // above the count, so the chart it describes stays in view
+    const off = () => { chartBox.classList.remove('hl-' + kind); hideTip(); };
+    elm.addEventListener('mouseenter', on); elm.addEventListener('focus', on); elm.addEventListener('mouseleave', off); elm.addEventListener('blur', off);
   }
   const sigHtml = (p) => p.sig.length ? `<span class="status ${p.sig.includes('outside') ? 'off' : 'watch'}">${p.sig.map((s) => RULE[s]).join(', ')}</span>` : '';
   function legend(r) {
     const i = (inner) => `<svg width="20" height="14" aria-hidden="true">${inner}</svg>`;
     $('lg-main').innerHTML = [[`<line class="c-line" x1="0" x2="20" y1="7" y2="7"/>`, M.k.short], ['<line class="c-cl" x1="0" x2="20" y1="7" y2="7"/>', 'Center line'], ['<line class="c-lim" x1="0" x2="20" y1="7" y2="7"/>', `Limits (${+S.sigma}σ)`],
-      ['<path class="c-out" d="M10,0L17,7L10,14L3,7Z"/>', 'Outside the limits'], ['<circle class="c-run" cx="10" cy="7" r="4.5"/>', 'Run-rule signal'], ['<circle class="c-low" cx="10" cy="7" r="3.5"/>', 'Low volume'], ...(r.beyond ? [['<path class="c-low" d="M6,11h8l-4,-7Z"/>', 'Low volume, beyond the scale']] : []),
+      ['<path class="c-out" d="M10,0L17,7L10,14L3,7Z"/>', 'Outside the limits'], ['<circle class="c-run" cx="10" cy="7" r="4.5"/>', 'Run-rule signal'], ...(S.base === 'self' ? [] : [['<path class="c-out base" d="M6,7L10,3L14,7L10,11Z"/><circle class="c-run base" cx="16" cy="7" r="3"/>', 'Signal in the baseline (not counted)']]), ['<circle class="c-low" cx="10" cy="7" r="3.5"/>', 'Low volume'], ...(r.beyond ? [['<path class="c-low" d="M6,11h8l-4,-7Z"/>', 'Low volume, beyond the scale']] : []),
       ...(S.base === 'self' ? [] : [['<rect class="c-base" style="fill-opacity:.18" width="20" height="14"/>', `Baseline (${baseLen(r)})`]])].map(([a, b]) => `<span>${i(a)}${esc(b)}</span>`).join('');
   }
 
@@ -351,10 +381,11 @@
     for (const r of list) {
       const el = document.createElement('div'); el.className = 'panel-c' + (S.member === r.name ? ' sel' : '');
       el.innerHTML = `<div class="panel-h"><button type="button" data-k="${esc(r.name)}" aria-pressed="${S.member === r.name}">${esc(r.name)}</button></div>
-        <div class="panel-s">${!r.lim ? 'No limits: too few points with enough data' : !r.out.length && !r.run.length ? '<span class="status none">No signals</span>' : (r.out.length ? `<span class="status off">${r.out.length} outside</span>` : '') + (r.run.length ? `<span class="status watch">${count(r.run.length, 'run rule')}</span>` : '')}</div><div class="chart sm"></div>`;
+        <div class="panel-s">${!r.lim ? 'No limits: too few points with enough data' : !r.out.length && !r.run.length ? '<span class="status none">No signals</span>' : (r.out.length ? `<span class="status off sigtip" data-k="out" tabindex="0">${r.out.length} outside</span>` : '') + (r.run.length ? `<span class="status watch sigtip" data-k="run" tabindex="0">${count(r.run.length, 'run rule')}</span>` : '')}</div><div class="chart sm"></div>`;
       el.addEventListener('click', () => { S.member = S.member === r.name ? null : r.name; hideTip(); const fk = Site.focusKey(); render(); Site.restoreFocus(fk); if (S.member) $('t-main').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
       host.firstChild.append(el);
       chart(el.querySelector('.chart'), r, true);
+      el.querySelectorAll('.sigtip').forEach((b) => sigTip(b, r, b.dataset.k, el.querySelector('.chart')));
     }
     const zoomed = list.filter((r) => r.edge != null); Site.axisNote($('ax-split'), { edge: zoomed.length ? zoomed[0].edge : null, many: true });
   }
@@ -479,14 +510,14 @@
     pts.forEach((p) => {
       const c = p.low ? 'c-low' : p.sig.includes('outside') ? 'c-out' : p.sig.length ? 'c-run' : 'c-pt';
       if (p.v > b || p.v < a) { const py = y(p.v), q = (p.v > b ? 1 : -1) * 4; el('path', { class: 'c-low c-off', d: `M${x(p.t) - 4},${py + q}h8l-4,${-1.6 * q}Z` }, s); }
-      else if (c === 'c-out') el('path', { class: c, d: diamond(x(p.t), y(p.v), f * 7) }, s);
-      else el('circle', { class: c, cx: x(p.t), cy: y(p.v), r: f * (c === 'c-run' ? 4 : c === 'c-low' ? 2.6 : gap > 10 ? 4 : 2) }, s);
+      else if (c === 'c-out') el('path', { class: c + (p.inPeriod ? '' : ' base'), d: diamond(x(p.t), y(p.v), f * 7) }, s);
+      else el('circle', { class: c + (c === 'c-run' && !p.inPeriod ? ' base' : ''), cx: x(p.t), cy: y(p.v), r: f * (c === 'c-run' ? 4 : c === 'c-low' ? 2.6 : gap > 10 ? 4 : 2) }, s);
     });
     // hover and keyboard: nearest point
     const cross = el('line', { class: 'c-cross', y1: m.t, y2: m.t + ih, visibility: 'hidden' }, s);
     const tip = (p, cx, cy) => { cross.setAttribute('x1', x(p.t)); cross.setAttribute('x2', x(p.t)); cross.setAttribute('visibility', 'visible');
       const ev = EV.filter((e) => ts(e.start) <= p.t + (isWeek() ? 6 * DAY : 0) && ts(e.end) >= p.t);
-      showTip(`<b>${dateName(p.t)}</b>${p.inPeriod ? '' : ' · baseline'}<br>${esc(M.k.short)}: <b>${V(p.v, true)}</b>${p.l ? `<br>Center ${V(r.lim.center, true)} · limits ${V(p.l.lcl, true)} to ${V(p.l.ucl, true)}` : ''}${p.low ? `<br>Low volume: ${fmt.count(p.k)} of the ${M.k.minN} needed to rate` : nText(p) ? '<br>' + nText(p) : ''}${p.sig.length ? '<br>' + sigHtml(p) : ''}${ev.length ? `<br><span class="muted">Events: ${ev.map((e) => esc(e.name)).join(', ')}</span>` : ''}`, cx, cy); };
+      showTip(`<b>${dateName(p.t)}</b>${p.inPeriod ? '' : ' · baseline'}<br>${esc(M.k.short)}: <b>${V(p.v, true)}</b>${p.l ? `<br>Center ${V(r.lim.center, true)} · limits ${V(p.l.lcl, true)} to ${V(p.l.ucl, true)}` : ''}${p.low ? `<br>Low volume: ${fmt.count(p.k)} of the ${M.k.minN} needed to rate` : nText(p) ? '<br>' + nText(p) : ''}${p.sig.length ? '<br>' + sigHtml(p) + (p.inPeriod ? '' : ' <span class="muted">in the baseline, not counted</span>') : ''}${ev.length ? `<br><span class="muted">Events: ${ev.map((e) => esc(e.name)).join(', ')}</span>` : ''}`, cx, cy); };
     // name the shaded band and its length, where the eye goes; dropped when the band is too narrow to hold it
     if (!small && S.base !== 'self' && r.be > t0) {
       const bw = x(r.w.s) - m.l, lab = text(s, m.l + 8, m.t + 15, `Baseline · ${baseLen(r)}`, 'c-baselab');
