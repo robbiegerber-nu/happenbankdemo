@@ -42,6 +42,12 @@
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
   .chip:hover { border-color: var(--text-muted); }
   .line { margin-top: 10px; font-size: 14px; }
+  .sigline { margin-top: 8px; font-size: 13.5px; color: var(--text-secondary); }
+  .sigline b { color: var(--text-primary); }
+  .sigline .link-btn { font-size: 13.5px; padding: 2px 0; white-space: nowrap; }
+  .filter.ctl.flash { animation: flash 1.4s ease-out; border-radius: 8px; }
+  @keyframes flash { from { background: color-mix(in srgb, var(--brand-blue) 22%, var(--surface)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-blue) 22%, var(--surface)); } to { background: transparent; box-shadow: 0 0 0 4px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .filter.ctl.flash { animation: none; } }
   .line b { color: var(--text-primary); }
   .note { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
   .chart { position: relative; margin-top: 8px; }
@@ -87,6 +93,7 @@
   @media (max-width: 767px) {
     .filter-bar .ctl, .more, #f-reset, #split, .card .tools, .chips { display: none !important; }
     .phone-note { display: block; }
+    #go-sigma { display: none; }
     .card { padding: 14px; }
   }
 </style>
@@ -98,7 +105,7 @@
     <label class="filter ctl"><span class="flabel">Split by</span><select id="f-dim"></select></label>
     <span class="seg ctl" role="group" aria-label="View" id="f-view">
       <button type="button" data-v="time">Over time</button><button type="button" data-v="cat">By category</button></span>
-    <label class="filter ctl"><span class="flabel">Limits</span><input type="range" id="f-sigma" min="1" max="3" step="0.5" aria-label="Control limits in standard deviations"><output id="o-sigma" for="f-sigma"></output></label>
+    <label class="filter ctl" id="w-sigma"><span class="flabel">Limits</span><input type="range" id="f-sigma" min="1" max="3" step="0.5" aria-label="Control limits in standard deviations"><output id="o-sigma" for="f-sigma"></output></label>
     <details class="more"><summary class="btn">More filters</summary><div class="panel">
       <label class="filter">Grain <select id="f-grain"><option value="week">Weekly</option><option value="day">Daily</option></select></label>
       <label class="filter">Period ending <select id="f-end"></select></label>
@@ -121,6 +128,7 @@
       <div class="head"><div><h2 id="t-main"></h2><div class="sub" id="s-main"></div></div>
         <div class="tools"><label class="toggle"><input type="checkbox" id="t-events" checked> Show events</label>
           <button class="btn" type="button" id="csv-main" hidden>Download CSV</button><button class="btn" type="button" id="tb-main">View as table</button></div></div>
+      <p class="sigline"><span id="sg-main"></span> <button class="link-btn" type="button" id="go-sigma">Change the limits ↑</button></p>
       <div class="line" id="l-main" aria-live="polite"></div>
       <div class="axnote" id="ax-main" hidden></div>
       <div class="chart" id="c-main"></div><div class="sr-only" id="live" aria-live="polite"></div><div class="legend" id="lg-main"></div><div class="tbl" id="tbl-main" tabindex="0" role="region" aria-label="Values over time" hidden></div>
@@ -134,7 +142,7 @@
       <div id="c-split"></div><div class="tbl" id="tbl-split" tabindex="0" role="region" aria-label="Values by category" hidden></div>
     </section>
     <details class="how card"><summary>How the limits and signals work</summary><ul>
-      <li><b>Center line:</b> the metric's level in the baseline period (shaded). <b>Limits:</b> the center plus or minus the number of standard deviations (σ) you choose. Lower settings catch smaller changes but raise more false alarms.</li>
+      <li><b>Center line:</b> the metric's level in the baseline period (shaded). <b>Limits:</b> the center plus or minus the number of standard deviations (σ) you choose with the Limits slider. 3σ, the default, is the industry standard. Lower settings catch smaller changes but raise more false alarms.</li>
       <li><b>Percentages</b> such as service level use a Laney p′ chart. Its limits move with each day's volume and with the day-to-day variation seen in the baseline.</li>
       <li><b>Times, counts, NPS, adherence, occupancy and staffing</b> use an individuals (XmR) chart, with limits from the average change between neighboring points.</li>
       <li><b>Outside the limits</b> (red-orange diamond): a sharp break. <b>Run rules</b> (amber ring): 8 points in a row on one side of the center, 6 in a row rising or falling, or 2 of 3 beyond 2σ on the same side. The ring marks the point that completes a pattern and any that continue it.</li>
@@ -178,7 +186,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.7`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.8`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -254,6 +262,7 @@
     $('f-dim').innerHTML = dims.map((x) => `<option value="${x}">${x === 'All' ? 'None (whole center)' : x}</option>`).join('');
     for (const q of ['dim', 'sigma', 'grain', 'period', 'base', 'end']) $('f-' + q).value = S[q];
     $('o-sigma').textContent = S.sigma.toFixed(1) + 'σ';
+    $('f-sigma').setAttribute('aria-valuetext', `${S.sigma} standard deviations`);
     $('f-view').querySelectorAll('button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === S.view); if (b.dataset.v === 'cat') { b.disabled = !!noCat; b.title = noCat; } });
     chips(); renderMain(); renderSplit(); writeUrl();
   }
@@ -271,12 +280,21 @@
   }
   const grainWord = () => (isWeek() ? 'weekly' : 'daily');
 
+  // what each limits setting means, as whole sentences (chance share for a stable, normally distributed process)
+  const SIGMA_TEXT = {
+    1: '<b>1σ limits:</b> 1 standard deviation either side of the center line. On a stable process, about 1 point in 3 falls outside by chance, so most signals at this setting are false alarms.',
+    1.5: '<b>1.5σ limits:</b> 1.5 standard deviations either side of the center line. On a stable process, about 1 point in 7 falls outside by chance.',
+    2: '<b>2σ limits:</b> 2 standard deviations either side of the center line. On a stable process, about 1 point in 20 falls outside by chance. Often used as an early warning.',
+    2.5: '<b>2.5σ limits:</b> 2.5 standard deviations either side of the center line. On a stable process, about 1 point in 80 falls outside by chance.',
+    3: '<b>3σ limits</b> (the industry standard): 3 standard deviations either side of the center line. On a stable process, only about 3 points in 1,000 fall outside by chance.',
+  };
   function renderMain() {
     const mem = phone() ? null : S.member;
     const r = mainData = analyse(mem ? M.d.dims[S.dim][mem] : M.d.dims.All.All);
     r.name = mem || 'Whole center';
     $('t-main').textContent = `${M.k.name}, ${grainWord()}, ${+S.sigma}σ limits`;
     $('t-main').append(Site.infoButton(M.k));
+    $('sg-main').innerHTML = SIGMA_TEXT[S.sigma];
     $('s-main').textContent = `${r.name} · ${range(r.w.s, r.w.e)} · baseline ${S.base === 'self' ? 'is the period itself' : range(r.bs, r.be)} · ${M.k.spc.chart === 'p' ? 'Laney p′ chart' : 'individuals (XmR) chart'}`;
     const last = [...r.out, ...r.run].sort((a, b) => b.t - a.t)[0];
     $('l-main').innerHTML = !r.lim ? `<b>No limits.</b> Fewer than ${SPC.MIN_BASELINE} ${unit()}s in the baseline have enough data. Try ${isWeek() ? 'a longer baseline' : 'the weekly grain or a longer baseline'}.`
@@ -462,6 +480,10 @@
   const set = (q, v) => { S[q] = v; if (q === 'metric' || q === 'dim') S.member = null; if (q === 'end') carry(v === 'latest' ? null : v); hideTip(); if (q === 'metric') load().catch(fail); else render(); };
   for (const q of ['metric', 'dim', 'grain', 'period', 'base', 'end']) $('f-' + q).addEventListener('change', (e) => set(q, e.target.value));
   $('f-sigma').addEventListener('input', (e) => set('sigma', +e.target.value));
+  $('go-sigma').addEventListener('click', () => {
+    const w = $('w-sigma'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash');
+    $('f-sigma').focus({ preventScroll: true }); w.scrollIntoView({ block: 'nearest' });
+  });
   $('f-view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) set('view', b.dataset.v); });
   $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) { const fk = Site.focusKey(); set(b.dataset.q, DEF[b.dataset.q]); Site.restoreFocus(fk, '.more summary'); } });
   $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); carry(null); events = $('t-events').checked = true; load().catch(fail); });
