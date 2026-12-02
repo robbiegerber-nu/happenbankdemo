@@ -138,7 +138,17 @@
   .stack div { display: flex; align-items: center; padding: 0 10px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
   .stack .on { background: var(--brand-blue); color: var(--on-ink); }
   .stack .sh { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--brand-purple) 22%, var(--surface)) 0 6px, color-mix(in srgb, var(--brand-purple) 10%, var(--surface)) 6px 12px); color: var(--text-primary); }
-  .wi td.bar-c { width: 34%; min-width: 160px; }
+  .wi td.bar-c { width: 26%; min-width: 140px; }
+  /* step 5 tests: small gray dashed steppers and a dashed banner, so they don't read as plan inputs */
+  .banner { display: flex; gap: 10px; align-items: flex-start; border: 1px dashed var(--control); background: var(--surface-warm); border-radius: 8px; padding: 10px 14px; margin-top: 14px; font-size: 14px; }
+  .banner b { color: var(--text-primary); } .banner .ic { font-size: 16px; line-height: 1.4; } .banner .link-btn { padding: 0 2px; min-height: 0; font-size: 14px; }
+  .tst { display: inline-flex; align-items: center; border: 1px dashed var(--control); border-radius: 6px; background: var(--surface-warm); margin: 0 4px; vertical-align: middle; }
+  .tst button { border: 0; background: none; width: 28px; height: 30px; font: inherit; font-size: 16px; font-weight: 700; color: var(--text-secondary); cursor: pointer; border-radius: 5px; }
+  .tst button:hover:not(:disabled) { background: color-mix(in srgb, var(--text-primary) 8%, transparent); } .tst button:disabled { opacity: .35; cursor: default; }
+  .tst b { min-width: 50px; text-align: center; font-size: 13.5px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .tlab { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; margin-left: 8px; vertical-align: 1px; }
+  .wi td:first-child { white-space: normal; min-width: 280px; }
+  @media (max-width: 767px) { .tst button { width: 40px; height: 44px; } .wi td:first-child { min-width: 200px; } }
   .wb { position: relative; height: 18px; }
   .wb .z { position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1.5px solid var(--text-primary); }
   .wb .b { position: absolute; top: 0; height: 100%; border-radius: 2px; }
@@ -253,6 +263,7 @@
     <section class="card" id="step5" aria-labelledby="t5">
       <div class="head"><div><h2 id="t5"><span class="num">5</span>See what moves the answer most</h2><div class="sub" id="s5"></div></div></div>
       <p class="why"><b>Why it matters:</b> the inputs are linked. Each one multiplies the others, so a small change in any of them moves the schedule. Every second of handle time is money.</p>
+      <div class="banner"><span class="ic" aria-hidden="true">🧪</span><div><b>Stress test your plan.</b> Change the sizes in gray to see how sensitive the schedule is. These tests change only this table, not your inputs above or the live result at the top. <button class="link-btn" type="button" id="t-reset">Reset tests</button></div></div>
       <div class="tbl wi" id="tbl-wi"></div>
       <p class="note" id="n-wi"></p>
     </section>
@@ -312,7 +323,7 @@
     $('f-month').innerHTML = months.map((m, i) => `<option value="${m}">${fmt.month(m)}${i ? '' : ' (latest)'}</option>`).join('');
     $('f-meth').innerHTML = METH.map(([k, name]) => `<button type="button" data-m="${k}" aria-pressed="false">${esc(name)}</button>`).join('');
     Site.setDataThrough(v.end);
-    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.14`;
+    $('footer-generated').textContent = `Data through ${fmt.date(v.end)} · Forecasting & staffing v1.15`;
     DEF = { m: months[0], meth: 'holtwinters', ev: 0, day: null, iv: null, rsn: '', mx: {}, cal: 0, arsn: '', ah: {}, aht: 0, sl: 80, sec: 30, shr: null };
     const p = new URLSearchParams(location.search), num = (k, lo, hi) => { const x = p.get(k); return x != null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? +x : null; };
     S = { ...DEF, mx: {}, ah: {} };
@@ -378,7 +389,7 @@
     // the mix: each reason's calls change by the All calls change plus its own (o.cal + o.mx[reason] %)
     // and its handle time by o.aht + o.ah[reason] %
     const w = mix.map((r) => ({ ...r, w: r.share * (1 + (o.cal + (o.mx[r.k] || 0)) / 100), a: r.aht * (1 + (o.aht + (o.ah[r.k] || 0)) / 100) })), wt = w.reduce((s, r) => s + r.w, 0);
-    const aht0 = w.reduce((s, r) => s + r.w * r.aht, 0) / wt, aht = w.reduce((s, r) => s + r.w * r.a, 0) / wt, calls = baseCalls * wt;
+    const aht0 = w.reduce((s, r) => s + r.w * r.aht, 0) / wt, aht = w.reduce((s, r) => s + r.w * r.a, 0) / wt * (1 + (o.xa || 0) / 100), calls = baseCalls * wt * (1 + (o.xc || 0) / 100);   // xa, xc: step 5 tests only
     const c = F.chain({ calls, aht, interval: INTERVAL, target: o.sl / 100, secs: o.sec, shrink: o.shr / 100 });
     return { di, d, wd, h, sh, dayCalls, baseCalls, calls, aht0, aht, mixAht: mix.reduce((s, r) => s + r.share * r.aht, 0), ...c };
   }
@@ -581,23 +592,38 @@
   }
 
   // ---------- Step 5: what-ifs from the current inputs ----------
+  // ---------- Step 5: stress tests from the current plan ----------
+  // Each row has its own test size (T), kept apart from the plan: it changes only this table, never S or the bar at the top.
+  const TDEF = { calls: 10, aht: 10, shr: 5, sl: 5 };
+  let T = { ...TDEF };
+  const TESTS = {
+    calls: { min: -30, max: 30, unit: '%', name: 'calls' }, aht: { min: -30, max: 30, unit: '%', name: 'handle time' },
+    shr: { min: -15, max: 15, unit: ' pts', name: 'shrinkage' }, sl: { min: -15, max: 15, unit: ' pts', name: 'service level target' } };
   function step5(R) {
-    $('s5').textContent = `Starting from ${n(R.sched)} agents to schedule for this half hour. Each row changes one thing.`;
+    $('s5').textContent = `Starting from your plan: ${n(R.sched)} agents to schedule for this half hour. Each row tests one change on its own.`;
     const run = (o) => compute({ ...S, ...o }), slAt = (erl, k, aht) => F.serviceLevel(erl, k, aht, S.sec);
     const onPhones = (shr) => Math.floor(R.sched * (1 - shr / 100) + 1e-9);
+    const shr = Math.min(60, Math.max(0, S.shr + T.shr)), tgt = Math.min(99, Math.max(50, S.sl + T.sl));
+    const box = (k) => { const t = TESTS[k], v = T[k], d = (v > 0 ? '+' : v < 0 ? MINUS : '') + Math.abs(v) + (t.unit === ' pts' && Math.abs(v) === 1 ? ' pt' : t.unit);
+      return `<span class="tst"><button type="button" data-t="${k}" data-s="-1" aria-label="Smaller ${t.name} test"${v <= t.min ? ' disabled' : ''}>−</button><b>${d}</b><button type="button" data-t="${k}" data-s="1" aria-label="Bigger ${t.name} test"${v >= t.max ? ' disabled' : ''}>+</button></span>`; };
+    // [sentence, result, service level with today's schedule, the target it is judged against]
     const rows = [
-      ['10% more calls than forecast', run({ ev: (1 + S.ev / 100) * 1.1 * 100 - 100 }), (q) => slAt(q.erl, R.need, q.aht), 'Volume and handle time move the schedule by about the same amount.'],
-      ['Calls take 10% longer', run({ aht: ((1 + S.aht / 100) * 1.1 - 1) * 100 }), (q) => slAt(q.erl, R.need, q.aht), ''],
-      ['Calls take 10% less time (agent assist)', run({ aht: ((1 + S.aht / 100) * 0.9 - 1) * 100 }), null, 'The same math works in reverse: shorter calls free agents.'],
-      ['Shrinkage 5 points higher (sick calls)', run({ shr: S.shr + 5 }), () => slAt(R.erl, onPhones(S.shr + 5), R.aht), ''],
-      [`Target raised to ${Math.min(95, S.sl + 5)}%`, run({ sl: Math.min(95, S.sl + 5) }), null, '']];
+      [`Calls come in ${box('calls')} vs the forecast`, run({ xc: T.calls }), (q) => slAt(q.erl, R.need, q.aht), S.sl],
+      [`Handle time changes by ${box('aht')}${T.aht < 0 ? ' (for example, agent assist)' : ''}`, run({ xa: T.aht }), (q) => slAt(q.erl, R.need, q.aht), S.sl],
+      [`Shrinkage changes by ${box('shr')}${T.shr > 0 ? ' (for example, sick calls)' : ''}`, run({ shr }), () => slAt(R.erl, onPhones(shr), R.aht), S.sl],
+      [`Service level target changes by ${box('sl')} (to ${tgt}% in ${S.sec} seconds)`, run({ sl: tgt }), () => R.sl, tgt]];
     const ext = Math.max(1, ...rows.map(([, q]) => Math.abs(q.sched - R.sched)));
-    $('tbl-wi').innerHTML = `<table><thead><tr><th>What if…</th><th>Agents to schedule</th><th>Change</th><th class="bar-c" aria-hidden="true"></th><th>Service level if you don’t add them</th></tr></thead><tbody>${rows.map(([k, q, f]) => {
-      const d = q.sched - R.sched, wpx = (Math.abs(d) / ext) * 50, slNo = f ? f(q) : null;
-      return `<tr><td>${esc(k)}</td><td>${n(q.sched)}</td><td>${d === 0 ? '0' : signed(d, 0)}</td><td class="bar-c" aria-hidden="true"><div class="wb"><div class="z"></div>${d ? `<div class="b ${d > 0 ? 'up' : 'down'}" style="${d > 0 ? 'left:50%' : `left:${50 - wpx}%`};width:${wpx}%"></div>` : ''}</div></td><td>${slNo == null ? '–' : `<span class="${slNo >= S.sl / 100 ? 'good' : 'off'}">${pct(slNo)}</span>`}</td></tr>`; }).join('')}</tbody></table>`;
-    const a = rows[1][1], fewer = rows[2][1];
-    $('n-wi').innerHTML = `Purple bars mean more agents; blue bars mean fewer. “Service level if you don’t add them” keeps today’s schedule and shows what the half hour would get. Erlang C assumes no one hangs up, so the real drop is smaller, but still large. Handle time 10% shorter needs <b>${n(R.sched - fewer.sched)} fewer agents</b> to schedule (${signed(((fewer.sched - R.sched) / R.sched) * 100, 0, '%')}), which is why any agent-assist tool should be measured against a control group. A 10% rise in handle time needs ${n(a.sched - R.sched)} more.`;
+    $('tbl-wi').innerHTML = `<table><thead><tr><th>What if…<span class="tlab">Test only</span></th><th>Agents to schedule</th><th>Change</th><th class="bar-c" aria-hidden="true"></th><th>Service level with today’s schedule</th></tr></thead><tbody>${rows.map(([k, q, f, goal]) => {
+      const d = q.sched - R.sched, wpx = (Math.abs(d) / ext) * 50, sl = f(q);
+      return `<tr><td>${k}</td><td>${n(q.sched)}</td><td>${d === 0 ? '0' : signed(d, 0)}</td><td class="bar-c" aria-hidden="true"><div class="wb"><div class="z"></div>${d ? `<div class="b ${d > 0 ? 'up' : 'down'}" style="${d > 0 ? 'left:50%' : `left:${50 - wpx}%`};width:${wpx}%"></div>` : ''}</div></td><td><span class="${sl >= goal / 100 ? 'good' : 'off'}">${pct(sl)}</span></td></tr>`; }).join('')}</tbody></table>`;
+    const up = run({ xa: 10 }), down = run({ xa: -10 });
+    $('n-wi').innerHTML = `Purple bars mean more agents; blue bars mean fewer. “Service level with today’s schedule” keeps your plan’s ${n(R.sched)} agents and shows what the half hour would get, against the target in that row. Erlang C assumes no one hangs up, so a real drop is smaller, but still large. Handle time 10% shorter needs <b>${n(R.sched - down.sched)} fewer agents</b> to schedule (${signed(((down.sched - R.sched) / R.sched) * 100, 0, '%')}), and 10% longer needs ${n(up.sched - R.sched)} more, which is why any agent-assist tool should be measured against a control group.`;
   }
+  // test sizes: − and + inside the table, and Reset tests; focus stays on the button that was pressed
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.tst button'); if (b) { const k = b.dataset.t, t = TESTS[k]; T[k] = Math.min(t.max, Math.max(t.min, T[k] + +b.dataset.s)); draw(); const again = $('tbl-wi').querySelector(`.tst button[data-t="${k}"][data-s="${b.dataset.s}"]`); if (again) (again.disabled ? again.parentElement.querySelector('button:not(:disabled)') : again).focus({ preventScroll: true }); return; }
+    if (e.target.closest('#t-reset')) { T = { ...TDEF }; draw(); }
+  });
 
   // ---------- Inputs ----------
   const on = (id, ev, f) => $(id).addEventListener(ev, f);
@@ -619,7 +645,7 @@
   });
   on('f-sec', 'change', () => { S.sec = +$('f-sec').value; draw(); });
   on('tb-day', 'click', () => { tblDay = !tblDay; draw(); });
-  on('f-reset', 'click', () => { const m = S.m; S = { ...DEF, mx: {}, ah: {} }; if (m !== DEF.m) { S.shr = null; load(false); } else draw(); });
+  on('f-reset', 'click', () => { T = { ...TDEF }; const m = S.m; S = { ...DEF, mx: {}, ah: {} }; if (m !== DEF.m) { S.shr = null; load(false); } else draw(); });
   on('copy-link', 'click', (e) => Site.copyLink(e.currentTarget));
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => S && M.test && draw(), 150); });
 })();
