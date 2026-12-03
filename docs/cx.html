@@ -82,6 +82,7 @@
   @media (max-width: 767px) { .tiles { grid-template-columns: 1fr 1fr; } .card .btn, .tools .filter select { min-height: 44px; } .tools .filter { flex: none; } }
   .mini-h { font-size: 16px; margin: 20px 0 8px; }
   .lab-tot { font-size: 12px; font-weight: 600; fill: var(--text-secondary) !important; } .ax text.lab-tot.now { fill: var(--text-primary) !important; font-weight: 800; }
+  #tbl-th tr.grp th { background: color-mix(in srgb, var(--text-muted) 9%, transparent); font-weight: 700; text-align: left; color: var(--text-primary); } #tbl-th tr.grp .gs { font-weight: 400; color: var(--text-secondary); }
   .mband { fill: var(--brand-blue); fill-opacity: var(--sel-op, .07); } .ax text.now { fill: var(--text-primary); font-weight: 700; }
 </style>
 </head>
@@ -126,8 +127,8 @@
       <h3 class="mini-h" id="t-dc"></h3><div class="tbl" id="tbl-dc" tabindex="0" role="region" aria-labelledby="t-dc"></div><p class="note" id="n-dist"></p>
     </section>
     <section class="card" aria-labelledby="t-th">
-      <div class="head"><div><h2 id="t-th">What customers said</h2><div class="sub" id="s-th"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-st"></select></label><button class="btn" id="csv-th" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-th"></div>
+      <div class="head"><div><h2 id="t-th">What customers said, in their own words</h2><div class="sub" id="s-th"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-st"></select></label><button class="btn" id="csv-th" type="button">Download CSV</button></div></div>
+      <div class="ghead" id="h-th" hidden></div><div class="tbl" id="tbl-th"></div><p class="note" id="n-th">Each survey's comment is sorted into one theme. Share is the share of that answer group. Effort score (CES, Customer Effort Score) asks how easy it was to get help, from 1 to 7; higher is easier. Gray changes are too small to tell apart from everyday ups and downs.</p>
     </section>
     <section class="card" aria-labelledby="t-cp">
       <div class="head"><div><h2 id="t-cp"></h2><div class="sub" id="s-cp"></div></div><div class="tools"><label class="filter"><span>By</span><select id="f-cdim"><option value="cat">Category</option><option value="cause">Root cause</option><option value="sev">Severity</option><option value="via">Received through</option></select></label><label class="filter sortby"><span>Sort by</span><select id="f-sc"></select></label><button class="btn" id="csv-cp" type="button">Download CSV</button></div></div>
@@ -172,7 +173,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.16`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.17`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -356,11 +357,22 @@
   }
   // ---------- Themes ----------
   function themes(d) { const o = new Map(); let n = 0; each(d.v, (j) => { n++; const k = d.v.t[j]; CX.survey(o.get(k) || (o.set(k, CX.blank()), o.get(k)), d.v, j); }); return { o, n }; }
+  // Each comment theme comes from one answer group (praise from satisfied customers, and so on), so themes are listed
+  // under their group: the group a theme's surveys mostly answered in
   function renderThemes() {
-    const a = themes(NOW.d), b = WAS ? themes(WAS.d) : null, rows = [...a.o].map(([id, t]) => ({ name: IDX.names.theme[id], t, n: t.csat.n, share: t.csat.n / a.n * 100, was: b && b.n ? (b.o.get(id) ? b.o.get(id).csat.n : 0) / b.n * 100 : null })); cur.th = rows;
-    cur.thBy = Site.sortList($('f-st'), S.st, { n: ['Surveys, most first', (r) => r.n], v: ['CSAT, lowest first', (r) => -CX.value('csat', r.t), (r) => r.n < 30], ces: ['CES, lowest first', (r) => -CX.value('ces', r.t), (r) => r.n < 30], ch: ['Change in share, largest first', (r) => Math.abs(r.share - r.was), (r) => r.was == null || r.n < 30] }, rows);
-    $('s-th').textContent = `Theme of each survey comment, ${fmt.month(S.m)} · ${fmt.count(a.n)} surveys · ${cur.thBy}`;
-    $('tbl-th').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Theme</th><th scope="col">Surveys</th><th scope="col">Share</th><th scope="col">vs ${cmpName()}</th><th scope="col">CSAT</th><th scope="col">CES</th></tr></thead><tbody>${rows.map((r) => { const lo = r.n < 30, v = (m) => `<td class="${lo ? 'low' : ''}">${V(m, CX.value(m, r.t))}</td>`; return `<tr><td>${esc(r.name)}${lo ? ' ' + Site.lowVol('<span class="muted">(low volume)</span>', Site.lowNote(r.n, 30, 'responses'), true) : ''}</td><td>${fmt.count(r.n)}</td><td>${r.share.toFixed(1)}%</td><td>${r.was == null ? '–' : gapText('csat', r.share, r.was)}</td>${v('csat')}${v('ces')}</tr>`; }).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No surveys for these filters.</p>';
+    const a = themes(NOW.d), b = WAS ? themes(WAS.d) : null, B = BANDS.csat;
+    const grpOf = new Map(); each(NOW.d.v, (j) => { const k = NOW.d.v.t[j], g = grpOf.get(k) || (grpOf.set(k, [0, 0, 0]), grpOf.get(k)); g[B.findIndex((x) => x[1](NOW.d.v, j))]++; });
+    const rows = [...a.o].map(([id, t]) => { const c = grpOf.get(id), was = b && b.n ? (b.o.get(id) ? b.o.get(id).csat.n : 0) / b.n * 100 : null, share = t.csat.n / a.n * 100; return { id, name: IDX.names.theme[id], t, n: t.csat.n, share, was, g: c.indexOf(Math.max(...c)), clear: was != null && shareClear(share, a.n, was, b.n) }; });
+    cur.thBy = Site.sortList($('f-st'), S.st, { n: ['Surveys, most first', (r) => r.n], ces: ['Effort score, lowest first', (r) => -CX.value('ces', r.t), (r) => r.n < 30], ch: ['Change in share, largest first', (r) => Math.abs(r.share - r.was), (r) => r.was == null || r.n < 30] }, rows);
+    const groups = [0, 1, 2].map((g) => { const rs = rows.filter((r) => r.g === g), n = rs.reduce((x, r) => x + r.n, 0); rs.forEach((r) => (r.gshare = n ? r.n / n * 100 : 0)); return { g, rs, n }; }).filter((x) => x.rs.length); cur.th = groups.flatMap((x) => x.rs);
+    $('s-th').textContent = `Theme of each survey comment, ${fmt.month(S.m)} · ${fmt.count(a.n)} surveys · grouped by answer, then ${cur.thBy}`;
+    $('tbl-th').innerHTML = rows.length ? `<table><thead><tr><th scope="col">Theme</th><th scope="col">Surveys</th><th scope="col">Share<span class="hs">of this group</span></th><th scope="col">vs ${cmpName()}<span class="hs">share of all surveys</span></th><th scope="col">Effort score (CES)<span class="hs">1–7, higher is easier</span></th></tr></thead><tbody>${groups.map((x) => `<tr class="grp"><th scope="rowgroup" colspan="5" style="text-align:left">${esc(B[x.g][0])} <span class="gs">· ${fmt.count(x.n)} surveys, ${(x.n / a.n * 100).toFixed(1)}% of all</span></th></tr>${x.rs.map((r) => { const lo = r.n < 30; return `<tr><td>${esc(r.name)}${lo ? ' ' + Site.lowVol('<span class="muted">(low volume)</span>', Site.lowNote(r.n, 30, 'responses'), true) : ''}</td><td>${fmt.count(r.n)}</td><td>${Math.round(r.gshare)}%</td><td>${r.was == null ? '–' : `<span class="chg ${r.clear ? '' : 'neutral'}">${gapText('csat', r.share, r.was)}</span>`}</td><td class="${lo ? 'low' : ''}">${V('ces', CX.value('ces', r.t))}</td></tr>`; }).join('')}`).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No surveys for these filters.</p>';
+    // takeaway: what each group said most, by surveys
+    const by = (g) => groups.find((x) => x.g === g), most = (x) => x && x.rs.slice().sort((p, q) => q.n - p.n)[0], say = [];
+    const sat = by(0); if (sat && sat.rs.length) { const ok = sat.rs.filter((r) => r.n >= 30), hi = Math.max(...ok.map((r) => r.n), 0), lw = Math.min(...ok.map((r) => r.n), Infinity); say.push(ok.length >= 3 && hi / lw < 1.25 ? `Satisfied customers spread their praise evenly across ${ok.length} themes.` : `Satisfied customers most often said “${esc(most(sat).name)}” (${Math.round(most(sat).gshare)}% of them).`); }
+    const neu = most(by(1)); if (neu) say.push(`<b>Neutral customers most often said “${esc(neu.name)}”</b> (${Math.round(neu.gshare)}% of them).`);
+    const dis = most(by(2)); if (dis) say.push(`The few dissatisfied customers most often said <b>“${esc(dis.name)}”</b> (${Math.round(dis.gshare)}% of them).`);
+    $('h-th').hidden = !say.length; $('h-th').innerHTML = say.join(' ');
   }
   // ---------- Complaints ----------
   function comps(d, dim) { const o = new Map(); let n = 0; each(d.x, (j) => { n++; const k = d.x[dim][j], p = o.get(k) || (o.set(k, { n: 0, reg: 0, hi: 0, open: 0, days: [] }), o.get(k)); p.n++; p.reg += d.x.reg[j]; p.hi += d.x.sev[j] === 1; if (d.x.d[j] == null) p.open++; else p.days.push(d.x.d[j]); }); return { o, n }; }
@@ -390,7 +402,7 @@
   $('csv-grp').addEventListener('click', () => csv('by-' + S.dim, `${kpi(S.metric).name} by ${DIMS[S.dim].name}, ${cur.grpBy}`, [S.dim, S.metric, 'effect_on_overall', 'clearly_different', baseWord(S.metric).toLowerCase()], cur.grp.map((r) => [r.name, r.v, r.pull, r.real, r.t[S.metric].n])));
   $('csv-mom').addEventListener('click', () => { const m = SV(); csv('what-goes-with-scores', kpi(m).name, ['what_happened', 'share_of_surveys', m + '_when_it_happened', 'surveys_happened', m + '_when_it_did_not', 'surveys_did_not', 'gap', 'effect_on_overall', 'clearly_different'], cur.mom.map((r) => [r.name, r.share, CX.value(m, r.o), r.o[m].n, CX.value(m, r.g), r.g[m].n, r.gap, r.eff, r.real])); });
   $('csv-dist').addEventListener('click', () => { const B = BANDS[SV()]; csv('score-mix', kpi(SV()).name + ' mix', ['month', ...B.map((b) => b[0]), 'surveys'], cur.dist.slice().reverse().map((r) => [r.m, ...r.n, r.t])); });
-  $('csv-th').addEventListener('click', () => csv('themes', 'survey themes, ' + cur.thBy, ['theme', 'surveys', 'share_pct', 'comparison_share_pct', 'csat', 'ces'], cur.th.map((r) => [r.name, r.n, r.share, r.was, CX.value('csat', r.t), CX.value('ces', r.t)])));
+  $('csv-th').addEventListener('click', () => csv('themes', 'survey themes, grouped by answer, ' + cur.thBy, ['answer_group', 'theme', 'surveys', 'share_of_group_pct', 'share_of_all_pct', 'comparison_share_of_all_pct', 'clear_change', 'effort_score_ces'], cur.th.map((r) => [BANDS.csat[r.g][0], r.name, r.n, r.gshare, r.share, r.was, r.clear, CX.value('ces', r.t)])));
   $('csv-cp').addEventListener('click', () => csv('complaints', $('t-cp').textContent + ', ' + cur.cpBy, ['group', 'complaints', 'per_1000', 'comparison_per_1000', 'high_severity', 'regulatory', 'median_days_to_close', 'still_open'], cur.cp.map((r) => [r.name, r.n, r.rate, r.wasRate, r.hi, r.reg, r.med, r.open])));
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (TR) { renderTrend(); renderDist(); } }, 150); });
 })();
