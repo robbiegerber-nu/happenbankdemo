@@ -171,7 +171,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.13`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.14`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -307,7 +307,7 @@
     $('h-mom').hidden = !top; $('h-mom').innerHTML = top ? `<b>${esc(top.name)}</b> goes with the biggest drop: it happened on ${top.share.toFixed(1)}% of surveys, which scored ${absTxt(gapText(m, CX.value(m, top.o), CX.value(m, top.g)))} lower, taking <b>${absTxt(effTxt(top))}</b> off overall ${esc(k.short)}.` : '';
     const signs = new Set(rows.filter((r) => !r.lo && r.eff).map((r) => r.eff < 0));
     $('lg-mom').innerHTML = (signs.has(true) ? '<span><svg width="14" height="10" aria-hidden="true"><rect class="bw" width="14" height="10"/></svg>Holds overall back</span>' : '') + (signs.has(false) ? '<span><svg width="14" height="10" aria-hidden="true"><rect class="bb" width="14" height="10"/></svg>Helps overall</span>' : '');
-    $('n-mom').textContent = `These happened on the contact the survey is about, or in the 7 days after it. Effect on overall is how much lower (or higher) overall ${k.short} is because these surveys scored differently: how often it happened times the gap. The effects overlap (a contact that isn't resolved is often contacted about again), so they can't be added up. They show what goes together, not what causes what: hard problems are both transferred more and rated lower, so fixing one may not win back all of its effect.`;
+    $('n-mom').textContent = `Problems are counted on the surveyed contact or in the 7 days after it. Effect on overall is how much each problem lowers overall ${k.short}. Don't add the rows up: one contact can have several problems, such as not being resolved and then a repeat contact. And a problem that goes with lower scores doesn't always cause them: difficult issues get transferred more and score lower anyway, so fixing a problem may win back less than its effect.`;
   }
   // ---------- Score mix ----------
   const BANDS = { csat: [['Satisfied (4–5)', (v, j) => v.cs[j] >= 4], ['Neutral (3)', (v, j) => v.cs[j] === 3], ['Dissatisfied (1–2)', (v, j) => v.cs[j] <= 2]], nps: [['Promoters (9–10)', (v, j) => v.np[j] >= 9], ['Passives (7–8)', (v, j) => v.np[j] === 7 || v.np[j] === 8], ['Detractors (0–6)', (v, j) => v.np[j] <= 6]], ces: [['Easy (5–7)', (v, j) => v.ce[j] >= 5], ['Neutral (4)', (v, j) => v.ce[j] === 4], ['Hard (1–3)', (v, j) => v.ce[j] <= 3]] };
