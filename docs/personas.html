@@ -48,6 +48,7 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--text-muted); font-weight: 600; background: var(--surface-warm); position: sticky; top: 0; z-index: 1; }
   td.low { color: var(--text-muted); }
+  .rhead ul { margin: 0; padding-left: 18px; } .rhead li { margin: 2px 0; }
   .rhead { margin-top: 12px; padding: 9px 14px; border-left: 4px solid var(--brand-purple); background: color-mix(in srgb, var(--brand-purple) 7%, transparent); border-radius: 0 6px 6px 0; font-size: 15px; color: var(--text-primary); }
   .rcol { fill: var(--text-primary); font-size: 14px; font-weight: 700; font-family: var(--font); } .rname { fill: var(--text-primary); font-size: 14px; font-family: var(--font); } .rname.fix { font-weight: 700; }
   .rval { fill: var(--text-primary); font-size: 13px; font-family: var(--font); } .rsm { fill: var(--text-muted); font-size: 11px; font-family: var(--font); } .rline { stroke: var(--border); }
@@ -180,7 +181,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.20`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.21`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
@@ -330,10 +331,11 @@
     }
     $('s-rea').textContent = filt ? `Top 10 reasons by contact rate, ${qName(S.q)}, compared with all customers` : `Top 10 reasons by contact rate, ${qName(S.q)}`;
     const lead = top[0], oneIn = lead && lead.share ? Math.round(100 / lead.share) : 0;
-    const s1 = !lead ? '' : filt ? `${B(`${Who} contact most about ${lead.name}`)} (1 in ${oneIn} of their contacts).` : `${B(`${lead.name} drives the most contacts`)} (1 in ${oneIn}).`;
-    const s2 = !filt ? '' : more.length ? ` Compared with all customers, they contact much more about ${B(list(more.map((r) => `${r.name} (${times(r).toFixed(2)}×)`)))}.` : ' Compared with all customers, they contact about each of these at a similar rate or less.';
-    const s3 = fixes.length ? ` ${B(list(fixes.map((r) => r.name)))} ${fixes.length > 1 ? 'are' : 'is'} common and ${fixes.length > 1 ? 'go' : 'goes'} worst: below average on both satisfaction and first-contact resolution.` : ' None of these is below average on both satisfaction and first-contact resolution.';
-    $('h-rea').innerHTML = top.length ? s1 + s2 + s3 : 'No contacts for this selection.';
+    // Labelled bullets, one fact per line; each line is a whole sentence for translation.
+    const li1 = !lead ? '' : `<li><b>Most common:</b> ${esc(lead.name)}, 1 in ${oneIn} ${filt ? 'of their contacts' : 'contacts'} (${lead.share.toFixed(1)}%).</li>`;
+    const li2 = !filt ? '' : more.length ? `<li><b>More than usual:</b> ${esc(list(more.map((r) => `${r.name} (${times(r).toFixed(2)}×)`)))}, compared with all customers.</li>` : '<li><b>More than usual:</b> none. They contact about each of these at a similar rate to all customers, or less.</li>';
+    const li3 = fixes.length ? `<li><b>Fix first:</b> ${esc(list(fixes.map((r) => r.name)))}. ${fixes.length > 1 ? 'They’re' : 'It’s'} common and below average on both satisfaction and first-contact resolution.</li>` : '<li><b>Fix first:</b> none. No common reason is below average on both satisfaction and first-contact resolution.</li>';
+    $('h-rea').innerHTML = top.length ? `<ul>${li1}${li2}${li3}</ul>` : 'No contacts for this selection.';
     const host = $('c-rea'); host.innerHTML = ''; const w = host.clientWidth;
     if (w && top.length) {
       const L = 250, CW = 100, C2 = w, C1 = w - CW, rh = filt ? 44 : 34, H = top.length * rh + 30, max = Math.max(...top.map((r) => Math.max(r.rate, filt ? r.bRate : 0))) || 1;
