@@ -83,7 +83,7 @@
   @media (max-width: 767px) { .tiles { grid-template-columns: 1fr 1fr; } .card .btn, .tools .filter select { min-height: 44px; } .tools .filter { flex: none; } }
   .mini-h { font-size: 16px; margin: 20px 0 8px; }
   .lab-tot { font-size: 12px; font-weight: 600; fill: var(--text-secondary) !important; } .ax text.lab-tot.now { fill: var(--text-primary) !important; font-weight: 800; }
-  #tbl-th tr.grp th { background: color-mix(in srgb, var(--text-muted) 9%, transparent); font-weight: 700; text-align: left; color: var(--text-primary); } #tbl-th tr.grp .gs { font-weight: 400; color: var(--text-secondary); }
+  #tbl-th tr.grp th { position: static; background: color-mix(in srgb, var(--text-muted) 9%, var(--surface)); font-weight: 700; text-align: left; color: var(--text-primary); } #tbl-th tr.grp .gs { font-weight: 400; color: var(--text-secondary); }
   .mband { fill: var(--brand-blue); fill-opacity: var(--sel-op, .07); } .ax text.now { fill: var(--text-primary); font-weight: 700; }
 </style>
 </head>
@@ -174,7 +174,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.18`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.19`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
