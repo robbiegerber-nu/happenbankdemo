@@ -23,10 +23,15 @@
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .chips:empty { display: none; }
   .chip { border: 1px solid var(--control); border-radius: 999px; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 36px; cursor: pointer; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
   .tile:hover { border-color: var(--text-muted); }
-  .tile.sel { border-color: var(--brand-blue); box-shadow: 0 0 0 1px var(--brand-blue); }
+  .tile.sel { border-color: var(--brand-blue); box-shadow: 0 0 0 1px var(--brand-blue); position: relative; background: color-mix(in srgb, var(--brand-blue) 6%, var(--surface)); }
+  /* the charted card points down at the chart, which has a matching blue top edge */
+  .tile.sel::after { content: ""; position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); border: 12px solid transparent; border-bottom: 0; border-top-color: var(--brand-blue); }
+  .tile:not(.sel) { transition: transform .12s, box-shadow .12s; } .tile:not(.sel):hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.1); } @media (prefers-reduced-motion: reduce) { .tile:not(.sel):hover { transform: none; } }
+  .cue { margin: 18px 0 0; font-size: 14px; color: var(--text-secondary); } .cue b { color: var(--text-primary); } #n-tiles { margin-top: 2px; }
+  .card.charted { border-top: 3px solid var(--brand-blue); margin-top: 18px; } .card.charted .now { font-size: 12.5px; font-weight: 700; color: var(--brand-blue-hover); text-transform: uppercase; letter-spacing: .05em; }
   .tile-top { display: flex; justify-content: space-between; gap: 6px; }
   .tile-top button.t { all: unset; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-primary); min-height: 24px; }
   .tile-top button.t:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 3px; border-radius: 4px; }
@@ -60,7 +65,7 @@
   .hit:focus-visible, .hm:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
   .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; } .bar { fill: var(--brand-blue); } .bar.low { fill: var(--text-muted); fill-opacity: .35; } .tick0 { stroke: var(--text-primary); stroke-width: 2; }
   @media (max-width: 767px) {
-    .tiles { grid-template-columns: 1fr 1fr; }
+    .tiles { grid-template-columns: 1fr 1fr; } .tile.sel::after { display: none; }
     .card { padding: 14px; }
     .tile .v { font-size: 22px; }
   }
@@ -98,9 +103,11 @@
   <div id="content" hidden>
     <section class="card wide-only tlc" aria-labelledby="t-tl"><div class="tlh"><span><b id="t-tl">Launches</b> · click one to see its impact</span><span class="tools"><button class="btn" id="tl-prev" type="button">‹ Earlier</button><button class="btn" id="tl-next" type="button">Later ›</button></span></div><div class="tl-svg" id="c-tl"></div></section>
     <section class="card" aria-labelledby="t-sum"><h2 id="t-sum"></h2><p class="sub" id="s-sum"></p><ul class="facts" id="facts"></ul><p class="note" id="n-over"></p></section>
+    <p class="cue" id="tiles-cue"></p>
+    <p class="note" id="n-tiles">Weeks 0–3 after the launch, for the contact reasons it was expected to affect, against the 6 weeks before it was announced (weeks −8 to −3).</p>
     <div class="tiles" id="tiles"></div>
-    <p class="note" id="n-tiles">Weeks 0–3 after the launch, for the contact reasons it was expected to affect, against the 6 weeks before it was announced (weeks −8 to −3). Select a tile to chart it.</p>
-    <section class="card" aria-labelledby="t-ser">
+    <section class="card charted" aria-labelledby="t-ser">
+      <div class="now">Charted</div>
       <div class="head"><div><h2 id="t-ser"></h2><div class="sub" id="s-ser"></div></div><div class="tools"><button class="btn" id="csv-ser" type="button">Download CSV</button><button class="btn" id="tb-ser" type="button">View as table</button></div></div>
       <div class="axnote" id="ax-ser" hidden></div>
       <div class="chart" id="c-ser"></div><div class="legend" id="lg-ser"></div><div class="tbl" id="tbl-ser" tabindex="0" role="region" aria-label="Values by week" hidden></div><p class="note" id="n-ser"></p>
@@ -147,7 +154,7 @@
     $('f-l').innerHTML = [...LA].reverse().map((x) => `<option value="${x.id}">${esc(x.name)} (${fmt.date(x.date)})</option>`).join('');
     const p = new URLSearchParams(location.search); if (LA.some((x) => String(x.id) === p.get('l'))) S.l = +p.get('l'); if (L.METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.8`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.9`;
     update();
   }).catch((e) => { $('loading').hidden = false; $('loading').textContent = 'The launch data could not be loaded. ' + e.message; });
 
@@ -186,7 +193,7 @@
     $('n-over').textContent = [W.shared.length ? `Read with care: ${W.shared.map((x) => `${x.name} (${fmt.date(x.date)})`).join(', ')} ${W.shared.length === 1 ? 'was' : 'were'} launched in or near this window and share${W.shared.length === 1 ? 's' : ''} some of the same contact reasons.` : '', ot.length ? `Also in this window: ${ot.map((x) => x.name).join(', ')}.` : '', q && q.last < 12 ? `Weeks after ${fmt.date(IDX.used_through)} are left out: November's simulated days repeat October's, launch contacts included.` : ''].filter(Boolean).join(' ');
   }
   function renderTiles(W) {
-    const host = $('tiles'); host.innerHTML = '';
+    const host = $('tiles'); host.innerHTML = ''; $('tiles-cue').innerHTML = `<b>Click a card to chart it below.</b> Charting ${esc(S.metric === 'volume' ? 'contacts against expected' : K[S.metric].name.charAt(0).toLowerCase() + K[S.metric].name.slice(1))} now.`;
     for (const m of L.METRICS) {
       const k = K[m], d = document.createElement('div'), c = W.change[m], q = W.sum; d.className = 'tile' + (S.metric === m ? ' sel' : '');
       let v = '–', body = '<div class="m">No data yet</div>';
@@ -215,7 +222,7 @@
   // ---------- Weekly series ----------
   function renderSeries(W) {
     const m = S.metric, k = K[m], l = W.l, s0 = L.series(m, W.aff, W.oth), pts = s0.pts.filter((p) => p.v != null).map((p) => ({ ...p, low: p.n < k.minN, base: L.BASE.includes(p.w) })), host = $('c-ser'); cur.ser = pts;
-    $('t-ser').textContent = `${k.name} for affected reasons, by week`; $('s-ser').textContent = `${k.short}, weekly from launch day, weeks −8 to ${pts.length ? wk(pts[pts.length - 1].w) : '–'} · ${l.name}`;
+    $('t-ser').textContent = `${k.name} for affected reasons, by week`; $('s-ser').textContent = `Click another card above to chart it instead · ${k.short}, weekly from launch day, weeks −8 to ${pts.length ? wk(pts[pts.length - 1].w) : '–'} · ${l.name}`;
     $('n-ser').textContent = m === 'volume' ? 'Expected is the baseline moved by how other reasons changed that week, so seasons and holidays are not counted as launch effect. The range is 3 standard deviations of the 6 baseline weeks; with so few weeks it is approximate.' : 'Expected is the baseline rate; the range is 3 standard deviations of the 6 baseline weeks, and approximate. If other reasons move too, the cause may be wider than the launch, or the launch may be slowing everything down.';
     $('ax-ser').hidden = true; host.hidden = $('lg-ser').hidden = table; $('tbl-ser').hidden = !table; $('tb-ser').textContent = table ? 'View as chart' : 'View as table'; $('tb-ser').setAttribute('aria-pressed', table);
     const oc = m !== 'volume';
