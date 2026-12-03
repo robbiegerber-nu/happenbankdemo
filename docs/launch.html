@@ -77,6 +77,9 @@
   .wsub { font-size: 13px; color: var(--text-muted); } .wn { fill: var(--text-primary); font-size: 13px; font-family: var(--font); } .wn.t { font-weight: 700; } .wtg { fill: var(--brand-purple); font-size: 11.5px; font-weight: 700; font-family: var(--font); letter-spacing: .03em; } .wd { fill: var(--text-muted); font-size: 13px; font-family: var(--font); } .wd.big { fill: var(--text-primary); font-weight: 700; }
   .wbase { fill: var(--text-muted); stroke: var(--surface); stroke-width: 1.5; } .wup { stroke: var(--brand-blue); fill: var(--brand-blue); } .wdn { stroke: var(--less); fill: var(--less); } .wtick { stroke: var(--text-muted); stroke-width: 1.5; } .whit { fill: transparent; }
   .tgt { display: inline-block; font-size: 11px; font-weight: 700; color: var(--brand-purple); border: 1.5px solid var(--brand-purple); border-radius: 999px; padding: 0 7px; } .legend svg { width: 34px; height: 12px; display: inline-block; overflow: visible; }
+  .lvcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; } .lvc { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 0; } .lvc .k { font-size: 12.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; } .lvc .big { display: block; font-size: 26px; font-weight: 800; line-height: 1.15; margin-top: 4px; color: var(--text-primary); } .lvc .s { font-size: 13.5px; color: var(--text-secondary); margin-top: 2px; }
+  .lvc svg { display: block; width: 100%; margin-top: 8px; overflow: visible; } .lvc ul { list-style: none; margin: 8px 0 0; padding: 0; } .lvc li .name { font-weight: 400; font-size: 13.5px; min-height: 28px; } .lvc li .name.on { font-weight: 700; } .lvc li .name.sur { color: var(--brand-purple); font-weight: 600; } .lvc li .name.sur:hover { color: var(--brand-blue); } .lvc li .name.sur.on, .lvc li .name.on { font-weight: 800; } .lvc .pk { font-weight: 700; white-space: nowrap; }
+  .ldot { cursor: pointer; fill: var(--brand-blue); stroke: var(--surface); stroke-width: 1; } .ldot.sur { fill: var(--brand-purple); } .ldot.on { stroke: var(--text-primary); stroke-width: 2; } .lax { stroke: var(--grid); stroke-width: 2; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
   @media (max-width: 767px) { .phone-note { display: block; } .wide-only { display: none; } #f-l { max-width: 100%; } .card .btn { min-height: 44px; } }
 </style>
@@ -113,8 +116,10 @@
       <div id="who-table" hidden><div class="two"><div><h3>Persona</h3><div class="tbl" id="tbl-per"></div></div><div><h3>Channel</h3><div class="tbl" id="tbl-cha"></div><h3>Complaints</h3><div class="tbl" id="tbl-com"></div></div></div></div>
     </section>
     <section class="card wide-only" aria-labelledby="t-plan">
-      <div class="head"><div><h2 id="t-plan">Planned impact against what happened</h2><div class="sub">Each launch's peak week above expected, by the impact planned for it · click a point to open the launch</div></div></div>
-      <div class="chart" id="c-plan"></div>
+      <div class="head"><div><h2 id="t-plan">Planned impact against what happened</h2><div class="sub">Each launch's peak week above expected, grouped by the impact planned for it · click a launch to open it</div></div></div>
+      <div class="ghead" id="h-plan"></div>
+      <div class="lvcards" id="c-plan"></div>
+      <p class="note">Typical is the middle launch's peak for that level. A launch "peaked like" another level when its peak is closer to that level's typical peak than to its own.</p>
     </section>
     <section class="card wide-only" aria-labelledby="t-all">
       <div class="head"><div><h2 id="t-all">All launches</h2><div class="sub" id="s-all"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-sort"></select></label><button class="btn" id="csv-all" type="button">Download CSV</button></div></div>
@@ -142,7 +147,7 @@
     $('f-l').innerHTML = [...LA].reverse().map((x) => `<option value="${x.id}">${esc(x.name)} (${fmt.date(x.date)})</option>`).join('');
     const p = new URLSearchParams(location.search); if (LA.some((x) => String(x.id) === p.get('l'))) S.l = +p.get('l'); if (L.METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.7`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.8`;
     update();
   }).catch((e) => { $('loading').hidden = false; $('loading').textContent = 'The launch data could not be loaded. ' + e.message; });
 
@@ -310,12 +315,21 @@
     });
     text(s, Math.min(Math.max(x(on.date), 190), w - 190), 14, `${on.name} · ${fmt.date(on.date)}`, 'tlon', 'middle');
   }
+  // planned impact against what happened: one card per planned level with its typical (middle) peak, range and launches;
+  // a launch "peaked like" the level whose typical peak is nearest (cut halfway between neighbouring levels)
   function renderPlan() {
-    const host = $('c-plan'); host.innerHTML = ''; const w = host.clientWidth || 800; if (!host.clientWidth) return;
-    const rh = 56, Lm = 100, H = LEVELS.length * rh + 30, all = LA.map(win).filter((o) => o.sum), mx = Math.max(...all.map((o) => o.sum.peak)) * 1.1, x = (v) => Lm + Math.max(0, v) / mx * (w - Lm - 24), s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Peak week above expected by planned impact. Values are in the All launches table.' }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
-    for (const t of ticks(0, mx, 6)) { el('line', { x1: x(t), x2: x(t), y1: 4, y2: H - 26 }, g); text(ax, x(t), H - 8, (t ? '+' : '') + t + '%', '', 'middle'); }
-    LEVELS.forEach((lv, r) => { const y = 4 + r * rh + rh / 2; text(s, Lm - 14, y + 4, lv, 'lab', 'end'); const used = []; all.filter((o) => o.l.planned === lv).sort((a, b) => a.sum.peak - b.sum.peak).forEach((o) => { const px = x(o.sum.peak); let off = 0; for (const c of [0, -13, 13]) { off = c; if (!used.some((u) => Math.abs(u[0] - px) < 14 && u[1] === c)) break; } used.push([px, off]); const on = o.l.id === S.l; el('circle', { class: 'pt' + (on ? ' day' : ''), cx: px, cy: y + off, r: on ? 7 : 5 }, s); const h = el('circle', { class: 'hit', cx: px, cy: y + off, r: 12, tabindex: s.querySelector('.hit') ? -1 : 0, role: 'button', 'data-k': 'plan|' + o.l.id, 'aria-pressed': on, 'aria-label': `${o.l.name}, planned ${lv}: peak ${sg(o.sum.peak, 1)}% against expected` }, s); tip(h, () => `<b>${esc(o.l.name)}</b><br>${fmt.date(o.l.date)} · planned ${lv.toLowerCase()}<br>Peak: <b>${sg(o.sum.peak, 1)}%</b> in week ${o.sum.peakW}<br>${sg(o.sum.extra4)} contacts in weeks 0–3`, () => { S.l = o.l.id; go(); }); }); if (r) el('line', { class: 'sep', x1: 0, x2: w, y1: 4 + r * rh, y2: 4 + r * rh }, s); });
-    arrows(s);
+    const all = LA.map(win).filter((o) => o.sum), med = (a) => { const v = [...a].sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+    const lv = LEVELS.filter((l) => all.some((o) => o.l.planned === l)), by = Object.fromEntries(lv.map((l) => [l, all.filter((o) => o.l.planned === l).sort((a, b) => b.sum.peak - a.sum.peak)]));
+    const typ = Object.fromEntries(lv.map((l) => [l, med(by[l].map((o) => o.sum.peak))])), cuts = lv.slice(0, -1).map((l, i) => (typ[l] + typ[lv[i + 1]]) / 2);
+    for (const o of all) o.act = lv[cuts.filter((c) => o.sum.peak >= c).length];
+    const pc = (v) => sg(v, 0) + '%', low = (l) => l.toLowerCase(), sur = all.filter((o) => o.act !== o.l.planned).sort((a, b) => ts(a.l.date) - ts(b.l.date));
+    const surText = (o) => `${o.l.name} (planned ${low(o.l.planned)}) peaked like a ${low(o.act)} launch (${pc(o.sum.peak)})`;
+    $('h-plan').innerHTML = `<ul><li><b>The plan was a good guide:</b> ${esc(`${all.length - sur.length} of ${all.length} launches peaked in line with the impact planned for them. Typical peaks: ${lv.map((l) => `${low(l)} ${pc(typ[l])}`).join(', ')}.`)}</li><li><b>Surprises:</b> ${esc(sur.length ? sur.map(surText).join('; ') + '.' : 'none.')}</li></ul>`;
+    const mx = Math.ceil(Math.max(...all.map((o) => o.sum.peak)) / 50) * 50, x = (v) => 8 + Math.max(0, v) / mx * 244;
+    $('c-plan').innerHTML = lv.map((l) => { const list = by[l], n = list.length, p = list.map((o) => o.sum.peak);
+      const strip = `<svg viewBox="0 0 260 30" role="img" aria-label="Peaks of the ${n} planned ${low(l)} launches, 0% to ${pc(mx)}"><line class="lax" x1="8" x2="252" y1="12" y2="12"/>${[...list].reverse().map((o) => `<circle class="ldot${o.act !== l ? ' sur' : ''}${o.l.id === S.l ? ' on' : ''}" data-l="${o.l.id}" cx="${x(o.sum.peak)}" cy="12" r="${o.l.id === S.l ? 6.5 : 5}"></circle>`).join('')}<text class="lab" x="8" y="29" font-size="10">0%</text><text class="lab" x="252" y="29" font-size="10" text-anchor="end">${pc(mx)}</text></svg>`;
+      return `<div class="lvc"><div class="k">Planned ${esc(low(l))} · ${n} ${n === 1 ? 'launch' : 'launches'}</div><span class="big">${pc(typ[l])}</span><div class="s">${n === 1 ? 'peak of its one launch' : `typical peak · range ${pc(Math.min(...p))} to ${pc(Math.max(...p))}`}</div>${strip}<ul>${list.map((o) => { const su = o.act !== l, on = o.l.id === S.l; return `<li><button type="button" class="name${su ? ' sur' : ''}${on ? ' on' : ''}" data-l="${o.l.id}" data-k="plan|${o.l.id}" aria-pressed="${on}">${esc(o.l.name)} <span class="pk">${pc(o.sum.peak)}</span>${su ? ` · like ${esc(low(o.act))}` : ''}</button></li>`; }).join('')}</ul></div>`; }).join('');
+    for (const c of $('c-plan').querySelectorAll('circle[data-l]')) { const o = all.find((q) => q.l.id === +c.dataset.l); tip(c, () => `<b>${esc(o.l.name)}</b><br>${fmt.date(o.l.date)} · planned ${low(o.l.planned)}<br>Peak: <b>${sg(o.sum.peak, 1)}%</b> in week ${o.sum.peakW}${o.act !== o.l.planned ? `<br>Peaked like a ${low(o.act)} launch` : ''}<br>${o.l.id === S.l ? 'Shown now' : 'Click to open it'}`); }
   }
   function renderAll() {
     const rows = [...LA].reverse().map(win), none = (o) => !o.sum, by = (m, d) => [(o) => d * o.change[m].d, (o) => none(o) || !o.change[m] || o.change[m].n < K[m].minN]; cur.all = rows;
@@ -325,6 +339,7 @@
   }
   // ---------- Events ----------
   $('f-l').addEventListener('change', (e) => { S.l = +e.target.value; go(); });
+  $('c-plan').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b && +b.dataset.l !== S.l) { S.l = +b.dataset.l; go(); } });
   $('tbl-all').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) { S.l = +b.dataset.l; go(); } });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; go(); });
   for (const [b, d] of [['tl-prev', -1], ['tl-next', 1]]) $(b).addEventListener('click', () => { const n = LA[LA.findIndex((o) => o.id === S.l) + d]; if (n) { S.l = n.id; go(); } });
