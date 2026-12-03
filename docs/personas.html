@@ -166,13 +166,13 @@
   }
   Promise.all([file('data/dashboards/kpis.json'), file('data/dashboards/personas/index.json')]).then(([k, i]) => {
     const all = Object.fromEntries([...k.kpis, ...k.extra].map((x) => [x.id, x])); IDX = i;
-    K = { rate: all.contact_rate, reach: all.reach, digital: { ...all.digital_share, better: 'none' }, csat: all.csat, nps: all.nps, fcr: all.fcr, repeat: all.repeat, complaints: { ...all.complaints, definition: 'Formal complaints opened for every 1,000 contacts from identified customers, including complaints made outside the contact center.', formula: 'Complaints ÷ identified contacts × 1,000' } };
+    K = { rate: { ...all.contact_rate, name: 'Contact rate', definition: 'Contacts per 100 customers a month: how many times identified customers contacted us, for every 100 customers on the books. No target; it shows who needs help most often.' }, reach: { ...all.reach, name: `${all.reach.name} (reach)` }, digital: { ...all.digital_share, better: 'none' }, csat: all.csat, nps: all.nps, fcr: all.fcr, repeat: all.repeat, complaints: { ...all.complaints, definition: 'Formal complaints opened for every 1,000 contacts from identified customers, including complaints made outside the contact center.', formula: 'Complaints ÷ identified contacts × 1,000' } };
     CELL = new Map(i.cells.map((c) => [c[0], { p: c[1], s: c[2], a: c[3], d: c[4] }])); IDX.cust = new Map(); for (const [q, c, n] of i.customers) (IDX.cust.get(q) || (IDX.cust.set(q, new Map()), IDX.cust.get(q))).set(c, n);
     IDX.rch = new Map(); for (const r of i.reach) (IDX.rch.get(r[0]) || (IDX.rch.set(r[0], []), IDX.rch.get(r[0]))).push(r);
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.14`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.15`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
