@@ -172,7 +172,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.15`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.16`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -314,9 +314,9 @@
   const BANDS = { csat: [['Satisfied (4–5)', (v, j) => v.cs[j] >= 4], ['Neutral (3)', (v, j) => v.cs[j] === 3], ['Dissatisfied (1–2)', (v, j) => v.cs[j] <= 2]], nps: [['Promoters (9–10)', (v, j) => v.np[j] >= 9], ['Passives (7–8)', (v, j) => v.np[j] === 7 || v.np[j] === 8], ['Detractors (0–6)', (v, j) => v.np[j] <= 6]], ces: [['Easy (5–7)', (v, j) => v.ce[j] >= 5], ['Neutral (4)', (v, j) => v.ce[j] === 4], ['Hard (1–3)', (v, j) => v.ce[j] <= 3]] };
   // The story of the card: who didn't give a top answer, and how unhappy they were. Words per survey measure.
   const MIXW = {
-    csat: { q: "who isn't satisfied?", not: "weren't satisfied", b1: 'were neutral', b2: 'were dissatisfied', tot: 'Not satisfied (1–3)', rest: 'the rest were satisfied (4–5), which is the CSAT score', top: 'Satisfied (4–5): the CSAT score', note: "Neutral customers answered 3 out of 5: not unhappy, but not satisfied either. They're usually the easiest to win over." },
-    nps: { q: "who isn't a promoter?", not: "weren't promoters", b1: 'were passives', b2: 'were detractors', tot: 'Not promoters (0–8)', rest: 'the rest were promoters (9–10); NPS is promoters minus detractors', top: 'Promoters (9–10)', note: "Passives answered 7 or 8: they don't count for or against NPS, but they're the closest to becoming promoters." },
-    ces: { q: "who didn't find it easy?", not: "didn't find it easy", b1: 'were neutral', b2: 'found it hard', tot: 'Not easy (1–4)', rest: 'the rest found it easy (5–7)', top: 'Easy (5–7)', note: "Neutral customers answered 4 out of 7: it wasn't hard, but it wasn't easy either. They're usually the easiest to win over." }
+    csat: { q: "who isn't satisfied?", not: "weren't satisfied", one: "wasn't satisfied", b1: 'were neutral', b2: 'were dissatisfied', tot: 'Not satisfied (1–3)', rest: 'the rest were satisfied (4–5), which is the CSAT score', top: 'Satisfied (4–5): the CSAT score', note: "Neutral customers answered 3 out of 5: not unhappy, but not satisfied either. They're usually the easiest to win over." },
+    nps: { q: "who isn't a promoter?", not: "weren't promoters", one: "wasn't a promoter", b1: 'were passives', b2: 'were detractors', tot: 'Not promoters (0–8)', rest: 'the rest were promoters (9–10); NPS is promoters minus detractors', top: 'Promoters (9–10)', note: "Passives answered 7 or 8: they don't count for or against NPS, but they're the closest to becoming promoters." },
+    ces: { q: "who didn't find it easy?", not: "didn't find it easy", one: "didn't find it easy", b1: 'were neutral', b2: 'found it hard', tot: 'Not easy (1–4)', rest: 'the rest found it easy (5–7)', top: 'Easy (5–7)', note: "Neutral customers answered 4 out of 7: it wasn't hard, but it wasn't easy either. They're usually the easiest to win over." }
   };
   // is a change in a share (in %) clear: 3 standard errors, as elsewhere on the page
   const shareClear = (pa, na, pb, nb) => na > 0 && nb > 0 && Math.abs(pa - pb) >= 3 * Math.sqrt(pa * (100 - pa) / na + pb * (100 - pb) / nb);
@@ -330,9 +330,10 @@
   function distHead(a, b, m) {
     const W = MIXW[m]; if (!a || a.t < 30) { $('h-dist').hidden = true; return; }
     const tot = a.p[1] + a.p[2], one = Math.round(100 / Math.max(tot, 1)), most = a.p[1] / Math.max(tot, 1e-9) >= .85;
-    const parts = most ? `Almost all <b>${W.b1} (${a.p[1].toFixed(1)}%)</b>; only <b>${a.p[2].toFixed(1)}%</b> ${W.b2}.` : `<b>${a.p[1].toFixed(1)}%</b> ${W.b1} and <b>${a.p[2].toFixed(1)}%</b> ${W.b2}.`;
-    let vs = ''; if (b && b.t >= 30) { const pb = b.p[1] + b.p[2], c = fmt.change(tot, pb, 'pct'); vs = c.flat ? ` That's the same as ${fmt.month(b.m)}.` : shareClear(tot, a.t, pb, b.t) ? ` That's ${c.delta > 0 ? 'up' : 'down'} ${c.text.replace(/^[+−-]/, '')} from ${fmt.month(b.m)}, a clear change.` : ` That's about the same as ${fmt.month(b.m)} (no clear change).`; }
-    $('h-dist').hidden = false; $('h-dist').innerHTML = `In ${fmt.month(a.m)}, <b>${tot.toFixed(1)}%</b> of customers ${W.not}${one >= 2 && one <= 20 ? `, about 1 in ${one}` : ''}. ${parts}${vs}`;
+    const parts = most ? `Most of them ${W.b1} (${a.p[1].toFixed(1)}% of all customers); only ${a.p[2].toFixed(1)}% ${W.b2}.` : `${a.p[1].toFixed(1)}% ${W.b1} and ${a.p[2].toFixed(1)}% ${W.b2}.`;
+    let vs = ''; if (b && b.t >= 30) { const pb = b.p[1] + b.p[2], c = fmt.change(tot, pb, 'pct'); vs = c.flat ? ` That's the same as ${fmt.month(b.m)}.` : shareClear(tot, a.t, pb, b.t) ? ` That's ${c.delta > 0 ? 'up' : 'down'} ${c.text.replace(/^[+−-]/, '')} from ${fmt.month(b.m)}, a clear change.` : ` That's about the same as ${fmt.month(b.m)}.`; }
+    const lead = one >= 2 && one <= 20 ? `About <b>1 in ${one}</b> customers ${W.one} in ${fmt.month(a.m)} (${tot.toFixed(1)}%).` : `<b>${tot.toFixed(1)}%</b> of customers ${W.not} in ${fmt.month(a.m)}.`;
+    $('h-dist').hidden = false; $('h-dist').innerHTML = `${lead} ${parts}${vs}`;
   }
   function renderDist() {
     const m = SV(), B = BANDS[m], W = MIXW[m], host = $('c-dist'), mix = (x) => { const n = [0, 0, 0]; each(x.d.v, (j) => n[B.findIndex((b) => b[1](x.d.v, j))]++); const t = n[0] + n[1] + n[2]; return { m: x.m, n, t, p: n.map((v) => (t ? v / t * 100 : 0)) }; }, rows = TR.map(mix); cur.dist = rows;
