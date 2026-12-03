@@ -72,6 +72,11 @@
   .tl-svg svg { display: block; width: 100%; overflow: visible; margin-top: 4px; } .tlax { stroke: var(--grid); stroke-width: 2; } .tly { stroke: var(--text-muted); }
   .tld { fill: var(--surface); stroke: var(--text-muted); stroke-width: 1.5; pointer-events: none; } .tld.on { fill: var(--brand-blue); stroke: var(--brand-blue); } .hit:hover + .tld:not(.on) { stroke: var(--brand-blue); stroke-width: 2.5; } .tlon { fill: var(--brand-blue-hover); font-size: 13px; font-weight: 700; font-family: var(--font); }
   h1 .ln { color: var(--brand-blue-hover); }
+  :root { --less: #0E8A8C; } :root[data-theme="dark"] { --less: #3CC4C6; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --less: #3CC4C6; } }
+  .ghead { margin-top: 12px; padding: 9px 14px; border-left: 4px solid var(--brand-purple); background: color-mix(in srgb, var(--brand-purple) 7%, transparent); border-radius: 0 6px 6px 0; font-size: 15px; } .ghead ul { margin: 0; padding-left: 18px; } .ghead li { margin: 3px 0; }
+  .wsub { font-size: 13px; color: var(--text-muted); } .wn { fill: var(--text-primary); font-size: 13px; font-family: var(--font); } .wn.t { font-weight: 700; } .wtg { fill: var(--brand-purple); font-size: 11.5px; font-weight: 700; font-family: var(--font); letter-spacing: .03em; } .wd { fill: var(--text-muted); font-size: 13px; font-family: var(--font); } .wd.big { fill: var(--text-primary); font-weight: 700; }
+  .wbase { fill: var(--text-muted); stroke: var(--surface); stroke-width: 1.5; } .wup { stroke: var(--brand-blue); fill: var(--brand-blue); } .wdn { stroke: var(--less); fill: var(--less); } .wtick { stroke: var(--text-muted); stroke-width: 1.5; } .whit { fill: transparent; }
+  .tgt { display: inline-block; font-size: 11px; font-weight: 700; color: var(--brand-purple); border: 1.5px solid var(--brand-purple); border-radius: 999px; padding: 0 7px; } .legend svg { width: 34px; height: 12px; display: inline-block; overflow: visible; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
   @media (max-width: 767px) { .phone-note { display: block; } .wide-only { display: none; } #f-l { max-width: 100%; } .card .btn { min-height: 44px; } }
 </style>
@@ -102,8 +107,10 @@
       <div class="tbl" id="tbl-rea"></div><p class="note" id="n-rea"></p>
     </section>
     <section class="card wide-only" aria-labelledby="t-who">
-      <div class="head"><div><h2 id="t-who">Who contacted about it, and how</h2><div class="sub" id="s-who"></div></div><div class="tools"><button class="btn" id="csv-who" type="button">Download CSV</button></div></div>
-      <div class="two"><div><h3>Persona</h3><div class="tbl" id="tbl-per"></div></div><div><h3>Channel</h3><div class="tbl" id="tbl-cha"></div><h3>Complaints</h3><div class="tbl" id="tbl-com"></div></div></div>
+      <div class="head"><div><h2 id="t-who">Who contacted about it, and how</h2><div class="sub" id="s-who"></div></div><div class="tools"><button class="btn" id="csv-who" type="button">Download CSV</button><button class="btn" id="tb-who" type="button" aria-pressed="false">View as table</button></div></div>
+      <div class="ghead" id="h-who"></div>
+      <div id="who-chart"><div class="two"><div><h3>Persona</h3><div class="wsub">Share of contacts</div><div class="chart" id="c-per"></div></div><div><h3>Channel</h3><div class="wsub">Share of contacts</div><div class="chart" id="c-cha"></div></div></div><div class="legend" id="lg-who"></div></div>
+      <div id="who-table" hidden><div class="two"><div><h3>Persona</h3><div class="tbl" id="tbl-per"></div></div><div><h3>Channel</h3><div class="tbl" id="tbl-cha"></div><h3>Complaints</h3><div class="tbl" id="tbl-com"></div></div></div></div>
     </section>
     <section class="card wide-only" aria-labelledby="t-plan">
       <div class="head"><div><h2 id="t-plan">Planned impact against what happened</h2><div class="sub">Each launch's peak week above expected, by the impact planned for it · click a point to open the launch</div></div></div>
@@ -125,7 +132,7 @@
     volume: { name: 'Contacts', short: 'Contacts', format: 'count', better: 'none', minN: 0, definition: 'Contacts offered for the reasons the launch was expected to affect, against what was expected that week.', formula: 'Expected = baseline contacts a week × how other reasons moved that week', target: null, wiki: 'service-and-access' },
     sl: { name: 'Service level, all channels', short: 'Service level', format: 'pct', better: 'higher', minN: 50, target: null, definition: "Share of contacts answered within their own queue's threshold, all channels together. Targets differ by channel, so none is shown.", formula: 'Answered within threshold ÷ (answered + abandoned − short abandons)', exclusions: 'Excludes abandons under 5 seconds.', wiki: 'service-and-access' }
   };
-  let IDX, LA, EV, S = { l: null, metric: 'volume', scale: '' }, DEF = {}, cur = {}, table = false; const cache = new Map();
+  let whoTable = false, IDX, LA, EV, S = { l: null, metric: 'volume', scale: '' }, DEF = {}, cur = {}, table = false; const cache = new Map();
   const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ': ' + r.status); const b = new Uint8Array(await r.arrayBuffer()); return JSON.parse(b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b)); };
   Promise.all([get('data/dashboards/kpis.json'), get('data/dashboards/launch/index.json.gz'), get('data/dashboards/events.json')]).then(([k, i, e]) => {
     const all = Object.fromEntries([...k.kpis, ...k.extra].map((x) => [x.id, x])); for (const m of ['aht', 'fcr', 'csat', 'repeat']) K[m] = all[m];
@@ -135,7 +142,7 @@
     $('f-l').innerHTML = [...LA].reverse().map((x) => `<option value="${x.id}">${esc(x.name)} (${fmt.date(x.date)})</option>`).join('');
     const p = new URLSearchParams(location.search); if (LA.some((x) => String(x.id) === p.get('l'))) S.l = +p.get('l'); if (L.METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.6`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.7`;
     update();
   }).catch((e) => { $('loading').hidden = false; $('loading').textContent = 'The launch data could not be loaded. ' + e.message; });
 
@@ -243,9 +250,46 @@
     const part = (k) => { const rows = IDX.who.filter((x) => x[0] === W.l.id && x[2] === k), now = new Map(), use = new Map(); for (const [, w, , id, n] of rows) { if (w == null) use.set(id, n); else if (w >= 0) now.set(id, (now.get(id) || 0) + n); } const t = [...now.values()].reduce((a, b) => a + b, 0), u = [...use.values()].reduce((a, b) => a + b, 0); return { t, rows: [...use].map(([id, n]) => ({ id, n: now.get(id) || 0, p: t ? (now.get(id) || 0) / t * 100 : 0, u: n / u * 100 })).sort((a, b) => b.n - a.n) }; };
     const nm = (list, id) => (list.find((x) => x[0] === id) || [0, 'Not identified'])[1], tab = (d, list, tgt) => (d.t ? `<table><thead><tr><th scope="col">${tgt ? 'Persona' : 'Channel'}</th><th scope="col">Contacts</th><th scope="col">Share</th><th scope="col">Usual share</th><th scope="col">Difference</th></tr></thead><tbody>${d.rows.map((r) => { const n = nm(list, r.id), on = tgt && (W.l.targets === 'All customers' || W.l.targets.split(', ').includes(n)) && r.id; return `<tr><td>${esc(n)}${on ? ' <span class="muted">(target)</span>' : ''}</td><td>${fmt.count(r.n)}</td><td>${r.p.toFixed(1)}%</td><td>${r.u.toFixed(1)}%</td><td>${dt('csat', r.p, r.u)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No contacts recorded.</p>');
     const per = part('persona'), cha = part('channel'), cm = new Map(); for (const c of IDX.comp) if (c[0] === W.l.id && c[1] >= 0) { const o = cm.get(c[2]) || (cm.set(c[2], { n: 0, hi: 0 }), cm.get(c[2])); o.n += c[3]; o.hi += c[4]; } cur.who = { per, cha, cm };
-    $('s-who').textContent = `Contacts recorded as caused by the launch, weeks 0–${W.sum ? W.sum.last : 0}, against the usual mix of all contacts before it`;
+    $('s-who').textContent = `${fmt.count(per.t)} contacts recorded as caused by the launch, weeks 0–${W.sum ? W.sum.last : 0}, against the usual mix of all contacts before it`;
     $('tbl-per').innerHTML = tab(per, IDX.personas, true); $('tbl-cha').innerHTML = tab(cha, IDX.channels, false);
     $('tbl-com').innerHTML = cm.size ? `<table><thead><tr><th scope="col">Category</th><th scope="col">Complaints</th><th scope="col">High severity</th></tr></thead><tbody>${[...cm].sort((a, b) => b[1].n - a[1].n).map(([n, o]) => `<tr><td>${esc(n)}</td><td>${fmt.count(o.n)}</td><td>${o.n < 30 ? Site.lowVol('<span class="muted">low volume</span>', Site.lowNote(o.n, 30, 'contacts'), true) : (o.hi / o.n * 100).toFixed(1) + '%'}</td></tr>`).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No complaints recorded for this launch.</p>';
+    $('who-chart').hidden = whoTable; $('who-table').hidden = !whoTable; $('tb-who').textContent = whoTable ? 'View as chart' : 'View as table'; $('tb-who').setAttribute('aria-pressed', whoTable);
+    const isT = (n) => W.l.targets.split(', ').includes(n), rowsOf = (d, list) => d.rows.map((r) => ({ ...r, name: nm(list, r.id) }));
+    const P = rowsOf(per, IDX.personas), C = rowsOf(cha, IDX.channels); $('h-who').innerHTML = whoHead(W, per.t ? P : [], C, cm, isT);
+    if (!whoTable) { arrowChart($('c-per'), per.t ? P : [], isT, 'persona'); arrowChart($('c-cha'), cha.t ? C : [], () => false, 'channel'); }
+    $('lg-who').innerHTML = `<span><svg viewBox="0 0 12 12" style="width:12px"><circle class="wbase" cx="6" cy="6" r="5"/></svg>Usual share, all contacts before the launch</span><span>${arrowKey(1)}More than usual in the launch's contacts</span><span>${arrowKey(-1)}Less than usual</span>${W.l.targets === 'All customers' ? '' : '<span><span class="tgt">Target</span>Who the launch was aimed at</span>'}`;
+  }
+  const arrowKey = (d) => `<svg viewBox="0 0 34 12"><line class="${d > 0 ? 'wup' : 'wdn'}" x1="${d > 0 ? 2 : 32}" x2="${d > 0 ? 24 : 10}" y1="6" y2="6" stroke-width="3"/><path class="${d > 0 ? 'wup' : 'wdn'}" d="${d > 0 ? 'M33,6 L22,0.5 L22,11.5 Z' : 'M1,6 L12,0.5 L12,11.5 Z'}" stroke-width="0"/></svg>`;
+  const plural = (n) => (n === 'Not identified' ? n : n.replace(/y$/, 'ie') + 's'), andList = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]), pc = (v) => v.toFixed(0) + '%';
+  // the card's headline: who it reached, through which channels, and what they complained about; whole sentences for each case
+  function whoHead(W, P, C, cm, isT) {
+    if (!P.length) return 'No contacts recorded as caused by this launch yet.';
+    const T = P.filter((r) => isT(r.name)), tp = T.reduce((a, r) => a + r.p, 0), tu = T.reduce((a, r) => a + r.u, 0), more = P.filter((r) => !isT(r.name) && r.name !== 'Not identified' && r.p - r.u >= 3).map((r) => plural(r.name));
+    let who;
+    if (W.l.targets === 'All customers') who = `It was aimed at all customers. ${P.filter((r) => r.name !== 'Not identified' && r.p - r.u >= 3).length ? andList(P.filter((r) => r.name !== 'Not identified' && r.p - r.u >= 3).map((r) => plural(r.name))) + ' contacted about it more than usual.' : 'No persona contacted about it much more than usual.'}`;
+    else { const share = tp >= 40 ? `${pc(tp)} of its contacts` : `1 in ${Math.round(100 / tp)} of its contacts (${pc(tp)})`; who = `${andList(T.map((r) => plural(r.name)))}, who it was aimed at, made ${share}, ${(tp / tu).toFixed(1)}× their usual share.${more.length ? ` ${andList(more)} also contacted about it more than usual.` : ''}`; }
+    const d = (r) => `${r.name.toLowerCase()} (${pc(r.p)} against ${pc(r.u)})`, up = C.filter((r) => r.p - r.u >= 3).sort((a, b) => (b.p - b.u) - (a.p - a.u)), dn = C.filter((r) => r.u - r.p >= 3).sort((a, b) => (a.p - a.u) - (b.p - b.u));
+    const how = up.length && dn.length ? `More by ${andList(up.map(d))}, and less by ${andList(dn.map(d))}.` : up.length ? `More by ${andList(up.map(d))}.` : dn.length ? `Less by ${andList(dn.map(d))}.` : 'Much the same channels as usual.';
+    const list = [...cm].sort((a, b) => b[1].n - a[1].n), ct = list.reduce((a, c) => a + c[1].n, 0), hi = list.reduce((a, c) => a + c[1].hi, 0), sev = ct >= 30 ? ` ${pc(hi / ct * 100)} were high severity.` : '';
+    const com = !ct ? 'None recorded.' : list.length === 1 ? `${fmt.count(ct)} ${ct === 1 ? 'complaint' : 'complaints'}, all about ${list[0][0].toLowerCase()}.${sev}` : `${fmt.count(ct)} complaints, most about ${list[0][0].toLowerCase()} (${fmt.count(list[0][1].n)}).${sev}`;
+    return `<ul><li><b>Who:</b> ${esc(who)}</li><li><b>How:</b> ${esc(how)}</li><li><b>Complaints:</b> ${esc(com)}</li></ul>`;
+  }
+  // each group: a gray dot at its usual share and an arrow to its share of the launch's contacts (blue more, teal less); under 1 point, a tick
+  function arrowChart(host, rows, isT, kind) {
+    host.innerHTML = ''; const w = host.clientWidth; if (!w) return; if (!rows.length) { host.innerHTML = '<p class="note">No contacts recorded.</p>'; return; }
+    const rh = 30, H = rows.length * rh + 24, s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'img', 'aria-label': `Share of the launch's contacts against the usual share, by ${kind}. Values are in the table view.` }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
+    let Lw = 0; const names = rows.map((r, i) => { const t = text(s, 0, i * rh + rh / 2 + 4, r.name, 'wn' + (isT(r.name) ? ' t' : '')); let e = t.getComputedTextLength(); if (isT(r.name)) { const tg = text(s, e + 8, i * rh + rh / 2 + 4, 'TARGET', 'wtg'); e += 8 + tg.getComputedTextLength(); } Lw = Math.max(Lw, e); return t; });
+    Lw += 20; const R = 76, mx = Math.max(...rows.flatMap((r) => [r.p, r.u])) * 1.08 || 1, x = (v) => Lw + v / mx * (w - Lw - R);
+    for (const t of ticks(0, mx, 5)) { el('line', { x1: x(t), x2: x(t), y1: 0, y2: rows.length * rh }, g); text(ax, x(t), H - 6, t + '%', '', 'middle'); }
+    rows.forEach((r, i) => {
+      const y = i * rh + rh / 2, d = r.p - r.u, x0 = x(r.u), x1 = x(r.p), dir = Math.sign(x1 - x0) || 1, cls = d >= 0 ? 'wup' : 'wdn';
+      if (Math.abs(d) < 1) el('line', { class: 'wtick', x1: x0, x2: x0, y1: y - 10, y2: y + 10 }, s);
+      else { const hl = Math.min(12, Math.max(7, Math.abs(x1 - x0) - 3)); el('line', { class: cls, x1: x0, x2: x1 - dir * hl * 0.8, y1: y, y2: y, 'stroke-width': 3 }, s); el('path', { class: cls, d: `M${x1},${y} L${x1 - dir * hl},${y - hl * 0.55} L${x1 - dir * hl},${y + hl * 0.55} Z`, 'stroke-width': 0 }, s); }
+      el('circle', { class: 'wbase', cx: x0, cy: y, r: 5 }, s);
+      const dd = dt('csat', r.p, r.u); text(s, w, y + 4, dd, 'wd' + (Math.abs(d) >= 3 ? ' big' : ''), 'end');
+      const h = el('rect', { class: 'whit', x: 0, y: y - rh / 2, width: w, height: rh }, s);
+      tip(h, () => `<b>${esc(r.name)}</b>${isT(r.name) ? ' · target' : ''}<br>Launch: <b>${r.p.toFixed(1)}%</b> of contacts (${fmt.count(r.n)})<br>Usually: ${r.u.toFixed(1)}%<br>Difference: ${dd}`);
+    });
   }
   // ---------- All launches ----------
   const LEVELS = ['Low', 'Medium', 'High', 'Very High'];
@@ -284,14 +328,14 @@
   $('tbl-all').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) { S.l = +b.dataset.l; go(); } });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; go(); });
   for (const [b, d] of [['tl-prev', -1], ['tl-next', 1]]) $(b).addEventListener('click', () => { const n = LA[LA.findIndex((o) => o.id === S.l) + d]; if (n) { S.l = n.id; go(); } });
-  $('f-reset').addEventListener('click', () => { S = { ...DEF }; table = false; go(); });
-  $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget)); $('tb-ser').addEventListener('click', () => { table = !table; renderSeries(cur.W); });
+  $('f-reset').addEventListener('click', () => { S = { ...DEF }; table = false; whoTable = false; go(); });
+  $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget)); $('tb-ser').addEventListener('click', () => { table = !table; renderSeries(cur.W); }); $('tb-who').addEventListener('click', () => { whoTable = !whoTable; renderWho(cur.W); });
   const csv = (n, w, h, r) => Site.downloadCsv(`launch_${n}`, IDX.data_through, `Product launch impact · ${w} · uses data to ${IDX.used_through}`, h, r);
   $('csv-ser').addEventListener('click', () => csv('by-week', `${cur.W.l.name} · ${K[S.metric].name}`, ['week', 'from', S.metric, 'expected', 'range_low', 'range_high', 'other_reasons', 'n'], cur.ser.map((p) => [p.w, wDate(cur.W.l, p.w), p.v, p.e, p.lo, p.hi, p.other, p.n])));
   $('csv-rea').addEventListener('click', () => csv('reasons', cur.W.l.name + ' · reasons', ['reason', 'expected_a_week', 'actual_a_week', 'extra_contacts', 'aht', 'aht_baseline', 'fcr', 'fcr_baseline', 'csat', 'csat_baseline'], cur.rea.map((r) => [rName(r.id), r.e, r.v, r.x, ...['aht', 'fcr', 'csat'].flatMap((m) => [L.rate(m, r.p), L.rate(m, r.b)])])));
   $('csv-who').addEventListener('click', () => csv('who', cur.W.l.name + ' · personas and channels', ['group', 'name', 'contacts', 'share_pct', 'usual_share_pct'], [...cur.who.per.rows.map((r) => ['persona', (IDX.personas.find((x) => x[0] === r.id) || [0, 'Not identified'])[1], r.n, r.p, r.u]), ...cur.who.cha.rows.map((r) => ['channel', IDX.channels.find((x) => x[0] === r.id)[1], r.n, r.p, r.u])]));
   $('csv-all').addEventListener('click', () => csv('all', 'all launches, ' + cur.allBy, ['launch', 'date', 'type', 'planned', 'peak_pct', 'peak_week', 'extra_weeks_0_3', 'back_week', 'aht_change', 'fcr_change', 'csat_change', 'complaints'], cur.all.map((o) => [o.l.name, o.l.date, o.l.type, o.l.planned, ...(o.sum ? [o.sum.peak, o.sum.peakW, o.sum.extra4, o.sum.back] : ['', '', '', '']), ...['aht', 'fcr', 'csat'].map((m) => o.change[m] && o.change[m].d), o.comp])));
-  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur.W) { renderSeries(cur.W); renderPlan(); renderTimeline(); } }, 150); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur.W) { renderSeries(cur.W); renderWho(cur.W); renderPlan(); renderTimeline(); } }, 150); });
 })();
 </script>
 </body>
