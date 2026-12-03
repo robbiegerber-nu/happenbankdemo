@@ -74,6 +74,9 @@
   }
   .tiles { grid-template-columns: repeat(auto-fit, minmax(156px, 1fr)); } .tile { padding: 12px; }
   .d0 { fill: var(--brand-blue); } .d1 { fill: var(--control); fill-opacity: .55; } .sep2 { stroke: var(--control); } .bb { fill: var(--brand-blue); } .bw { fill: var(--brand-purple); }
+  .gtag { display: block; font-size: 12.5px; margin-top: 2px; } .gtag.good { color: var(--good-ink); font-weight: 700; } .gtag.off { color: var(--off-ink); font-weight: 700; } .gtag.neu { font-weight: 700; } .gtag.ch { color: var(--text-muted); }
+  th .hs { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+  .ghead { margin-top: 12px; padding: 9px 14px; border-left: 4px solid var(--brand-purple); background: color-mix(in srgb, var(--brand-purple) 7%, transparent); border-radius: 0 6px 6px 0; }
   td div { font-size: 12.5px; } td svg { vertical-align: middle; } .tools .filter { color: var(--text-secondary); }
   @media (max-width: 767px) { .tiles { grid-template-columns: 1fr 1fr; } .card .btn, .tools .filter select { min-height: 44px; } .tools .filter { flex: none; } }
   .mini-h { font-size: 16px; margin: 20px 0 8px; }
@@ -109,7 +112,7 @@
     </section>
     <section class="card" aria-labelledby="t-grp">
       <div class="head"><div><h2 id="t-grp"></h2><div class="sub" id="s-grp"></div></div><div class="tools"><label class="filter"><span>By</span><select id="f-dim"></select></label><label class="filter sortby"><span>Sort by</span><select id="f-sg"></select></label><button class="btn" id="csv-grp" type="button">Download CSV</button></div></div>
-      <div class="tbl pickrows" id="tbl-grp"></div><p class="note" id="n-grp"></p>
+      <div class="ghead" id="h-grp" hidden></div><div class="tbl pickrows" id="tbl-grp"></div><div class="legend" id="lg-grp"></div><p class="note" id="n-grp"></p>
     </section>
     <section class="card" aria-labelledby="t-mom">
       <div class="head"><div><h2 id="t-mom"></h2><div class="sub" id="s-mom"></div></div><div class="tools"><button class="btn" id="csv-mom" type="button">Download CSV</button></div></div>
@@ -167,7 +170,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.9`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.10`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -260,16 +263,28 @@
   const lastDay = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
   // ---------- By group ----------
   const gapText = (m, a, b) => { const c = fmt.change(a, b, F(m)); return c ? (c.flat ? '0' : c.text) : '–'; };
-  const pullText = (m, v) => { const a = Math.abs(v), d = m === 'ces' ? 3 : 2, t = a.toFixed(d); return (+t === 0 ? '' : v > 0 ? '+' : '−') + t; };
+  // the unit of an effect on overall, what a group's base is called, and how its effect column is headed
+  const UNIT = { pct: ' pts', nps: ' pts' }, unit = (m) => UNIT[F(m)] || '';
+  const BASE = { csat: 'Surveys', nps: 'Surveys', ces: 'Surveys' }, baseWord = (m) => BASE[m] || 'Contacts';
+  const effName = (m) => { const t = m === 'complaints' ? 'complaints' : kpi(m).short; return /^[A-Z]{2,}$/.test(t) ? t : t.toLowerCase(); }, effSub = (m) => (UNIT[F(m)] ? 'points it adds or takes' : m === 'complaints' ? 'per 1,000 contacts it adds or takes' : 'how much it adds or takes');
+  const pullText = (m, v) => { const a = Math.abs(v), d = m === 'ces' ? 3 : 2, t = a.toFixed(d); return (+t === 0 ? '' : v > 0 ? '+' : '−') + t + unit(m); };
+  const pullAbs = (m, v) => Math.abs(v).toFixed(m === 'ces' ? 3 : 2) + unit(m), pullSay = (m, v) => pullAbs(m, v) + (m === 'complaints' ? ' per 1,000 contacts' : '');
   function renderGroups() {
     const m = S.metric, k = kpi(m), D = DIMS[S.dim], now = parts(NOW.d, S.dim), was = WAS ? parts(WAS.d, S.dim) : new Map(), all = NOW.t, dir = k.better === 'lower' ? -1 : 1, av = CX.value(m, all);
     const rows = [...now].filter(([, t]) => t[m].n > 0).map(([id, t]) => ({ id, name: D.label(id), t, v: CX.value(m, t), pull: CX.pull(m, t, all), low: low(m, t), real: CX.beyond(m, t, CX.minus(all, t)), x: was.get(id) ? chg(m, t, was.get(id)) : null })); cur.grp = rows;
-    const worst = k.better === 'none' ? 'lowest' : 'largest downside'; cur.grpBy = Site.sortList($('f-sg'), S.sg, { d: [`Pull on overall, ${worst} first`, (r) => -dir * r.pull, (r) => r.low], n: ['Sample (n), most first', (r) => r.t[m].n], v: [`${k.short}, ${dir < 0 ? 'highest' : 'lowest'} first`, (r) => -dir * r.v, (r) => r.low], ch: ['Change, largest first', (r) => Math.abs(r.x.c.delta), (r) => r.low || !r.x] }, rows);
+    const worst = k.better === 'none' ? 'lowest' : 'largest downside'; cur.grpBy = Site.sortList($('f-sg'), S.sg, { d: [`Effect on overall, ${worst} first`, (r) => -dir * r.pull, (r) => r.low], n: [`${baseWord(m)}, most first`, (r) => r.t[m].n], v: [`${k.short}, ${dir < 0 ? 'highest' : 'lowest'} first`, (r) => -dir * r.v, (r) => r.low], ch: ['Change, largest first', (r) => Math.abs(r.x.c.delta), (r) => r.low || !r.x] }, rows);
     $('t-grp').textContent = `${k.name} by ${D.name.toLowerCase()}`; $('s-grp').textContent = `${fmt.month(S.m)} · ${cur.grpBy} · click a row to filter the whole page`;
     const b = k.better === 'none' ? null : true, max = Math.max(...rows.filter((r) => !r.low).map((r) => Math.abs(r.pull)), 1e-9);
     const bar = (r) => { const w = Math.max(1, Math.abs(r.pull) / max * 34), worse = b && dir * r.pull < 0; return `<svg width="76" height="14" aria-hidden="true"><line x1="38" x2="38" y2="14" class="sep2"/><rect class="${worse ? 'bw' : 'bb'}" x="${r.pull < 0 ? 38 - w : 38}" y="3" width="${w}" height="8"/></svg>`; };
-    $('tbl-grp').innerHTML = rows.length ? `<table><thead><tr><th scope="col">${D.name}</th><th scope="col">${esc(k.short)}</th><th scope="col">vs all ${V(m, av)}</th><th scope="col">Reading</th><th scope="col">Pull on overall</th><th scope="col">vs ${cmpName()}</th><th scope="col">n</th></tr></thead><tbody>${rows.map((r) => { const diff = dir * (r.v - av); return `<tr><td>${r.id === 0 || r.id === '' ? esc(r.name) : `<button type="button" class="name" data-k="grp|${esc(r.id)}" data-v="${esc(r.id)}">${esc(r.name)}</button>`}</td><td class="${r.low ? 'low' : ''}">${V(m, r.v)}</td><td>${gapText(m, r.v, av)}</td><td>${r.low ? Site.lowVol('<span class="muted">low volume</span>', Site.lowNote(), true) : !r.real || !b ? (r.real ? 'beyond chance' : '<span class="muted">within chance</span>') : diff < 0 ? '<b>less favorable than the rest</b>' : 'more favorable than the rest'}</td><td>${r.low ? '' : bar(r)} ${pullText(m, r.pull)}</td><td>${r.x ? `<span class="chg ${r.x.q}">${Site.changeMark(r.x.q, arrow(r.x))}</span>${r.x.real || r.x.c.flat ? '' : '<div class="muted">within chance</div>'}` : '–'}</td><td>${fmt.count(r.t[m].n)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No data for these filters.</p>';
-    $('n-grp').textContent = `Pull on overall is how far the group moves the result: its share of the total times its gap. Pulls add up to zero, so the largest show where fixing things would matter most. Beyond chance means too big to be everyday ups and downs; within chance means it could be.${m === 'complaints' ? ' Complaints count against the group the complaint came from.' : ''}`;
+    // under the gap: whether it is clear (beyond chance against the rest of the groups) and which way
+    const tag = (r) => { if (r.low) return `<span class="gtag">${Site.lowVol('<span class="muted">low volume</span>', Site.lowNote(), true)}</span>`; if (!r.real) return '<span class="gtag ch">No clear difference</span>'; const up = r.v > av, cls = b ? (dir * (r.v - av) > 0 ? 'good' : 'off') : 'neu'; return `<span class="gtag ${cls}">Clearly ${up ? 'higher' : 'lower'}</span>`; };
+    const effTip = (r) => { return +Math.abs(r.pull).toFixed(m === 'ces' ? 3 : 2) === 0 ? `If ${r.name} matched the average, overall ${effName(m)} would not change.` : `If ${r.name} matched the average, overall ${effName(m)} would be ${pullSay(m, r.pull)} ${r.pull < 0 ? 'higher' : 'lower'}${V(m, av - r.pull) === V(m, av) ? '' : ` (${V(m, av - r.pull)} instead of ${V(m, av)})`}.`; };
+    $('tbl-grp').innerHTML = rows.length ? `<table><thead><tr><th scope="col">${D.name}</th><th scope="col">${esc(k.short)}</th><th scope="col">vs average<span class="hs">${V(m, av)}</span></th><th scope="col">Effect on overall ${esc(effName(m))}<span class="hs">${effSub(m)}</span></th><th scope="col">vs ${cmpName()}</th><th scope="col">${baseWord(m)}</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.id === 0 || r.id === '' ? esc(r.name) : `<button type="button" class="name" data-k="grp|${esc(r.id)}" data-v="${esc(r.id)}">${esc(r.name)}</button>`}</td><td class="${r.low ? 'low' : ''}">${V(m, r.v)}</td><td>${gapText(m, r.v, av)}${UNIT[F(m)] && gapText(m, r.v, av) === '0' ? unit(m) : ''}${tag(r)}</td><td>${r.low ? '' : bar(r)} ${Site.lowVol(pullText(m, r.pull), effTip(r), true)}</td><td>${r.x ? `<span class="chg ${r.x.q}">${Site.changeMark(r.x.q, arrow(r.x))}</span>${r.x.real || r.x.c.flat ? '' : '<div class="muted">within chance</div>'}` : '–'}</td><td>${fmt.count(r.t[m].n)}</td></tr>`).join('')}</tbody></table>` : '<p class="note" style="padding:12px">No data for these filters.</p>';
+    // the one-line takeaway: the group that holds the overall result back the most, and what matching the average is worth
+    const drag = b && rows.filter((r) => !r.low && dir * r.pull < 0 && +pullAbs(m, r.pull).replace(/[^\d.]/g, '') > 0).sort((p, q) => dir * p.pull - dir * q.pull)[0], to = drag && V(m, av - drag.pull);
+    $('h-grp').hidden = !drag; $('h-grp').innerHTML = drag ? `<b>${esc(drag.name)}</b> ${drag.pull < 0 ? 'takes the most off' : 'adds the most to'} overall ${esc(effName(m))}: <b>${pullSay(m, drag.pull)}</b>.${to === V(m, av) ? '' : ` If it matched the ${V(m, av)} average, overall would be <b>${to}</b>.`}` : '';
+    $('lg-grp').innerHTML = b && rows.length ? '<span><svg width="14" height="10" aria-hidden="true"><rect class="bw" width="14" height="10"/></svg>Holds overall back</span><span><svg width="14" height="10" aria-hidden="true"><rect class="bb" width="14" height="10"/></svg>Helps overall</span>' : '';
+    $('n-grp').textContent = `Effect on overall is how much each ${D.name.toLowerCase()} adds to or takes from the overall ${V(m, av)}. It depends on how far it is from the average and how many ${baseWord(m).toLowerCase()} it has, so a large group a little off the average can matter more than a small one far off. The effects add up to zero. "Clearly higher" or "clearly lower" means the gap is too big to be everyday ups and downs. "No clear difference" means the gap is small enough, or based on few enough ${baseWord(m).toLowerCase()}, that it could be; so does "within chance" under a change.${m === 'complaints' ? ' Complaints count against the group the complaint came from.' : ''}`;
   }
   // ---------- What goes with the scores ----------
   const SV = () => (['csat', 'nps', 'ces'].includes(S.metric) ? S.metric : 'csat');
@@ -332,7 +347,7 @@
   $('tb-tr').addEventListener('click', () => { tbl.tr = !tbl.tr; renderTrend(); }); $('tb-dist').addEventListener('click', () => { tbl.dist = !tbl.dist; renderDist(); });
   const csv = (n, w, h, r) => Site.downloadCsv(`cx_${n}`, IDX.data_through, `Customer experience · ${w} · ${S.m} · filters: ${cur.filters} · data through ${IDX.data_through}`, h, r);
   $('csv-tr').addEventListener('click', () => csv('trend', kpi(S.metric).name + ' by month', ['month', S.metric, 'n'], cur.tr.slice().reverse().map((x) => [x.m, x.v, x.t[S.metric].n])));
-  $('csv-grp').addEventListener('click', () => csv('by-' + S.dim, `${kpi(S.metric).name} by ${DIMS[S.dim].name}, ${cur.grpBy}`, [S.dim, S.metric, 'pull_on_overall', 'beyond_chance', 'n'], cur.grp.map((r) => [r.name, r.v, r.pull, r.real, r.t[S.metric].n])));
+  $('csv-grp').addEventListener('click', () => csv('by-' + S.dim, `${kpi(S.metric).name} by ${DIMS[S.dim].name}, ${cur.grpBy}`, [S.dim, S.metric, 'effect_on_overall', 'clearly_different', baseWord(S.metric).toLowerCase()], cur.grp.map((r) => [r.name, r.v, r.pull, r.real, r.t[S.metric].n])));
   $('csv-mom').addEventListener('click', () => { const m = SV(); csv('what-goes-with-scores', kpi(m).name, ['on_the_contact', m + '_when_it_did', 'n_did', m + '_when_it_did_not', 'n_did_not'], cur.mom.map((r) => [r.name, CX.value(m, r.g), r.g[m].n, CX.value(m, r.o), r.o[m].n])); });
   $('csv-dist').addEventListener('click', () => { const B = BANDS[SV()]; csv('score-mix', kpi(SV()).name + ' mix', ['month', ...B.map((b) => b[0]), 'surveys'], cur.dist.slice().reverse().map((r) => [r.m, ...r.n, r.t])); });
   $('csv-th').addEventListener('click', () => csv('themes', 'survey themes, ' + cur.thBy, ['theme', 'surveys', 'share_pct', 'comparison_share_pct', 'csat', 'ces'], cur.th.map((r) => [r.name, r.n, r.share, r.was, CX.value('csat', r.t), CX.value('ces', r.t)])));
