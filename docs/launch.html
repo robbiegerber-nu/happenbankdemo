@@ -68,22 +68,27 @@
   .facts { margin: 12px 0 0; padding-left: 20px; } .facts li { margin: 3px 0; }
   .rng { fill: var(--brand-blue); fill-opacity: .1; stroke: none; } .launch { stroke: var(--text-primary); stroke-width: 1.5; } .ptx { fill: var(--brand-purple); stroke: var(--surface); stroke-width: 1; } .sep { stroke: var(--grid); }
   .l3 { fill: none; stroke: var(--text-muted); stroke-width: 1.5; }
+  .tlc { margin-top: 16px; } .tlh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--text-secondary); } .tlh b { color: var(--text-primary); } .tlh .btn[disabled] { opacity: .45; cursor: default; }
+  .tl-svg svg { display: block; width: 100%; overflow: visible; margin-top: 4px; } .tlax { stroke: var(--grid); stroke-width: 2; } .tly { stroke: var(--text-muted); }
+  .tld { fill: var(--surface); stroke: var(--text-muted); stroke-width: 1.5; pointer-events: none; } .tld.on { fill: var(--brand-blue); stroke: var(--brand-blue); } .hit:hover + .tld:not(.on) { stroke: var(--brand-blue); stroke-width: 2.5; } .tlon { fill: var(--brand-blue-hover); font-size: 13px; font-weight: 700; font-family: var(--font); }
+  h1 .ln { color: var(--brand-blue-hover); }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; } .two > div { min-width: 0; }
   @media (max-width: 767px) { .phone-note { display: block; } .wide-only { display: none; } #f-l { max-width: 100%; } .card .btn { min-height: 44px; } }
 </style>
 </head>
 <body>
 <div class="filter-bar" role="region" aria-label="Filters"><div class="wrap">
-  <label class="filter"><span class="flabel">Launch</span><select id="f-l" aria-label="Launch"></select></label>
+  <label class="filter"><span class="flabel">Launch shown</span><select id="f-l" aria-label="Launch shown"></select></label>
   <button class="link-btn" id="f-reset" type="button">Reset</button>
   <span class="spacer"></span><button class="btn" id="copy-link" type="button">Copy link</button>
 </div></div>
 <main class="wrap" id="main">
-  <h1>Product launch impact</h1>
+  <h1>Product launch impact<span id="h-l"></span></h1>
   <p class="sub" id="s-page"></p>
   <p class="note phone-note">Open on a larger screen to compare reasons, customers and launches.</p>
   <p class="note" id="loading">Loading launch data…</p>
   <div id="content" hidden>
+    <section class="card wide-only tlc" aria-labelledby="t-tl"><div class="tlh"><span><b id="t-tl">Launches</b> · click one to see its impact</span><span class="tools"><button class="btn" id="tl-prev" type="button">‹ Earlier</button><button class="btn" id="tl-next" type="button">Later ›</button></span></div><div class="tl-svg" id="c-tl"></div></section>
     <section class="card" aria-labelledby="t-sum"><h2 id="t-sum"></h2><p class="sub" id="s-sum"></p><ul class="facts" id="facts"></ul><p class="note" id="n-over"></p></section>
     <div class="tiles" id="tiles"></div>
     <p class="note" id="n-tiles">Weeks 0–3 after the launch, for the contact reasons it was expected to affect, against the 6 weeks before it was announced (weeks −8 to −3). Select a tile to chart it.</p>
@@ -130,7 +135,7 @@
     $('f-l').innerHTML = [...LA].reverse().map((x) => `<option value="${x.id}">${esc(x.name)} (${fmt.date(x.date)})</option>`).join('');
     const p = new URLSearchParams(location.search); if (LA.some((x) => String(x.id) === p.get('l'))) S.l = +p.get('l'); if (L.METRICS.includes(p.get('metric'))) S.metric = p.get('metric'); S.sort = p.get('sort') || ''; if (p.get('scale') === 'zero') S.scale = 'zero';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.5`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)}; launches use data to ${fmt.date(i.used_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Product launch impact v1.6`;
     update();
   }).catch((e) => { $('loading').hidden = false; $('loading').textContent = 'The launch data could not be loaded. ' + e.message; });
 
@@ -152,8 +157,9 @@
     $('loading').hidden = true; $('content').hidden = false; $('f-l').value = S.l;
     const p = new URLSearchParams(); if (S.l !== DEF.l) p.set('l', S.l); if (S.metric !== DEF.metric) p.set('metric', S.metric); if (S.sort) p.set('sort', S.sort); if (S.scale) p.set('scale', S.scale); history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
     const l = W.l, last = W.sum ? W.sum.last : 0;
-    $('s-page').textContent = `${l.name} · launched ${fmt.date(l.date)} · 8 weeks before to ${last + 1} ${last ? 'weeks' : 'week'} after`;
-    renderSummary(W); renderTiles(W); renderSeries(W); renderReasons(W); renderWho(W); renderPlan(); renderAll();
+    $('h-l').innerHTML = `: <span class="ln">${esc(l.name)}</span>`;
+    $('s-page').textContent = `${l.type} · launched ${fmt.date(l.date)} · 8 weeks before to ${last + 1} ${last ? 'weeks' : 'week'} after`;
+    renderSummary(W); renderTiles(W); renderSeries(W); renderReasons(W); renderWho(W); renderPlan(); renderAll(); renderTimeline();
   }
   const go = () => { hideTip(); const k = Site.focusKey(); update(); Site.restoreFocus(k, '#tiles button'); };
   const backText = (q) => (!q.any ? 'No week was above the normal range' : q.back != null ? `Back in the normal range from week ${q.back}` : q.last >= 12 ? 'Still above the normal range at times in week 12' : `Not back for two weeks in a row by week ${q.last}`);
@@ -243,6 +249,23 @@
   }
   // ---------- All launches ----------
   const LEVELS = ['Low', 'Medium', 'High', 'Very High'];
+  // timeline of every launch: the shown one filled and named; click a dot or use the arrow keys to open another
+  function renderTimeline() {
+    const host = $('c-tl'); host.innerHTML = ''; const w = host.clientWidth; const i = LA.findIndex((o) => o.id === S.l), on = LA[i];
+    $('t-tl').textContent = `${LA.length} launches`; $('tl-prev').disabled = i <= 0; $('tl-next').disabled = i === LA.length - 1; if (!w) return;
+    const H = 70, y = 40, pad = 16, y0 = +LA[0].date.slice(0, 4), y1 = +LA[LA.length - 1].date.slice(0, 4) + 1, t0 = ts(y0 + '-01-01'), t1 = ts(y1 + '-01-01'), x = (d) => pad + (ts(d) - t0) / (t1 - t0) * (w - 2 * pad);
+    const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `Timeline of ${LA.length} launches; ${on.name} is shown. Left and right arrow keys open the earlier or later launch.` }, host), ax = el('g', { class: 'ax' }, s);
+    el('line', { class: 'tlax', x1: pad, x2: w - pad, y1: y, y2: y }, s);
+    for (let yr = y0; yr <= y1; yr++) { const px = x(yr + '-01-01'); el('line', { class: 'tly', x1: px, x2: px, y1: y - 6, y2: y + 6 }, s); if (yr < y1) text(ax, px + 4, y + 24, String(yr)); }
+    LA.forEach((o, j) => {
+      const sel = j === i, cx = x(o.date), h = el('circle', { class: 'hit', cx, cy: y, r: 12, tabindex: sel ? 0 : -1, role: 'button', 'data-k': 'tl|' + o.id, 'aria-pressed': sel, 'aria-label': `${o.name}, launched ${fmt.date(o.date)}${sel ? ', shown' : ''}` }, s);
+      el('circle', { class: 'tld' + (sel ? ' on' : ''), cx, cy: y, r: sel ? 9 : 7 }, s);
+      const q = win(o).sum;
+      tip(h, () => `<b>${esc(o.name)}</b><br>${fmt.date(o.date)} · ${esc(o.type)} · planned impact ${o.planned.toLowerCase()}${q ? `<br>Peak: <b>${sg(q.peak, 1)}%</b> against expected, week ${q.peakW}` : ''}<br>${sel ? 'Shown now' : 'Click to open it'}`, () => { if (!sel) { S.l = o.id; go(); } });
+      h.addEventListener('keydown', (e) => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d && LA[i + d]) { e.preventDefault(); S.l = LA[i + d].id; go(); const n = host.querySelector(`[data-k="tl|${S.l}"]`); if (n) n.focus(); } });
+    });
+    text(s, Math.min(Math.max(x(on.date), 190), w - 190), 14, `${on.name} · ${fmt.date(on.date)}`, 'tlon', 'middle');
+  }
   function renderPlan() {
     const host = $('c-plan'); host.innerHTML = ''; const w = host.clientWidth || 800; if (!host.clientWidth) return;
     const rh = 56, Lm = 100, H = LEVELS.length * rh + 30, all = LA.map(win).filter((o) => o.sum), mx = Math.max(...all.map((o) => o.sum.peak)) * 1.1, x = (v) => Lm + Math.max(0, v) / mx * (w - Lm - 24), s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Peak week above expected by planned impact. Values are in the All launches table.' }, host), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
@@ -260,6 +283,7 @@
   $('f-l').addEventListener('change', (e) => { S.l = +e.target.value; go(); });
   $('tbl-all').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) { S.l = +b.dataset.l; go(); } });
   $('f-sort').addEventListener('change', (e) => { S.sort = e.target.selectedIndex ? e.target.value : ''; go(); });
+  for (const [b, d] of [['tl-prev', -1], ['tl-next', 1]]) $(b).addEventListener('click', () => { const n = LA[LA.findIndex((o) => o.id === S.l) + d]; if (n) { S.l = n.id; go(); } });
   $('f-reset').addEventListener('click', () => { S = { ...DEF }; table = false; go(); });
   $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget)); $('tb-ser').addEventListener('click', () => { table = !table; renderSeries(cur.W); });
   const csv = (n, w, h, r) => Site.downloadCsv(`launch_${n}`, IDX.data_through, `Product launch impact · ${w} · uses data to ${IDX.used_through}`, h, r);
@@ -267,7 +291,7 @@
   $('csv-rea').addEventListener('click', () => csv('reasons', cur.W.l.name + ' · reasons', ['reason', 'expected_a_week', 'actual_a_week', 'extra_contacts', 'aht', 'aht_baseline', 'fcr', 'fcr_baseline', 'csat', 'csat_baseline'], cur.rea.map((r) => [rName(r.id), r.e, r.v, r.x, ...['aht', 'fcr', 'csat'].flatMap((m) => [L.rate(m, r.p), L.rate(m, r.b)])])));
   $('csv-who').addEventListener('click', () => csv('who', cur.W.l.name + ' · personas and channels', ['group', 'name', 'contacts', 'share_pct', 'usual_share_pct'], [...cur.who.per.rows.map((r) => ['persona', (IDX.personas.find((x) => x[0] === r.id) || [0, 'Not identified'])[1], r.n, r.p, r.u]), ...cur.who.cha.rows.map((r) => ['channel', IDX.channels.find((x) => x[0] === r.id)[1], r.n, r.p, r.u])]));
   $('csv-all').addEventListener('click', () => csv('all', 'all launches, ' + cur.allBy, ['launch', 'date', 'type', 'planned', 'peak_pct', 'peak_week', 'extra_weeks_0_3', 'back_week', 'aht_change', 'fcr_change', 'csat_change', 'complaints'], cur.all.map((o) => [o.l.name, o.l.date, o.l.type, o.l.planned, ...(o.sum ? [o.sum.peak, o.sum.peakW, o.sum.extra4, o.sum.back] : ['', '', '', '']), ...['aht', 'fcr', 'csat'].map((m) => o.change[m] && o.change[m].d), o.comp])));
-  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur.W) { renderSeries(cur.W); renderPlan(); } }, 150); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur.W) { renderSeries(cur.W); renderPlan(); renderTimeline(); } }, 150); });
 })();
 </script>
 </body>
