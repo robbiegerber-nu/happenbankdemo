@@ -160,7 +160,7 @@
       <li><b>Center line:</b> the metric's level in the baseline period (shaded, with its length on the chart). A week that starts before the period counts in the baseline, even if it ends inside the period. <b>Limits:</b> the center plus or minus the number of standard deviations (σ) you choose with the Limits slider. 3σ, the default, is the industry standard. Lower settings catch smaller changes but raise more false alarms.</li>
       <li><b>Percentages</b> such as service level use a Laney p′ chart. Its limits step in and out with each week's or day's volume: fewer contacts make a percentage swing more by chance, so the limits widen. They also allow for the extra variation seen in the baseline.</li>
       <li><b>Times, counts, NPS, adherence, occupancy and staffing</b> use an individuals (XmR) chart, with limits from the average change between neighboring points.</li>
-      <li><b>Outside the limits</b> (red-orange diamond): a sharp break. <b>Run rules</b> (amber ring): 8 points in a row on one side of the center, 6 in a row rising or falling, or 2 of 3 beyond 2σ on the same side. The ring marks the point that completes a pattern and any that continue it. Counts such as "3 outside" cover the period only. Signals in the baseline are drawn hollow and aren't counted. Hover over a count to see the points it counts.</li>
+      <li><b>Outside the limits</b> (red-orange diamond): a sharp break. <b>Run rules</b> (amber ring): 8 points in a row above the center line (or below it), 6 in a row rising (or falling), or 2 of 3 more than 2σ above the center line (or below it). Each signal says which way it points. The ring marks the point that completes a pattern and any that continue it. Counts such as "3 outside" cover the period only. Signals in the baseline are drawn hollow and aren't counted. Hover over a count to see the points it counts. A pattern can start in the baseline: a period week that completes it is counted, and its note says how many of the pattern's weeks were in the baseline.</li>
       <li><b>By category</b> asks whether each category's result for the whole period is further from the whole-center result than its own day-to-day variation explains. A real, lasting difference will show as a signal.</li>
       <li><b>Limits are not targets.</b> They show what the process normally does, so targets are left off these charts. A metric can be stable and still miss its target.</li>
       <li><b>Days of the week differ,</b> which can create daily patterns, so charts open on weekly data. Weeks start on Sunday and only complete weeks are shown. Closed days are skipped.</li>
@@ -201,7 +201,7 @@
     if (!p.has('end') && one('f-end', carried())) S.end = carried();
     S.member = p.get('member');
     Site.setDataThrough(THROUGH);
-    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.11`;
+    $('footer-generated').textContent = `Data through ${fmt.date(THROUGH)} · exported ${fmt.date(e.generated_at)}, ${fmt.time(e.generated_at)} CT · Process stability monitor v1.12`;
     return load();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The control chart data could not be loaded. ' + e.message; }
@@ -259,6 +259,19 @@
     const lim = SPC.limits(k.spc.chart, base, sc, k.minN, S.sigma, bounds());
     const sig = SPC.signals(pts, sc, k.minN, lim);
     pts.forEach((p, i) => { p.v = SPC.valueOf(p, sc); p.low = !SPC.usable(p, sc, k.minN); p.sig = sig[i]; p.l = lim ? lim.at(p) : null; p.inPeriod = p.t >= w.s; });
+    // a run can start in the baseline; note how many of the points a period signal's pattern needs are baseline points
+    const use = pts.filter((p) => !p.low);
+    use.forEach((p, j) => {
+      p.fromBase = {};
+      if (!lim) return;
+      p.side = p.v >= lim.center ? 1 : -1; p.dir = j && p.v < use[j - 1].v ? -1 : 1;   // which way a signal points, for its wording
+      if (!p.inPeriod) return;
+      const back = (n, keep = () => true) => use.slice(Math.max(0, j - n + 1), j + 1).filter((q) => !q.inPeriod && keep(q)).length;
+      const side = Math.sign(p.v - lim.center), far = (q) => Math.sign(q.v - lim.center) === side && Math.abs(q.v - lim.center) > 2 * q.l.sd;
+      if (p.sig.includes('run8')) p.fromBase.run8 = back(8);
+      if (p.sig.includes('trend6')) p.fromBase.trend6 = back(6);
+      if (p.sig.includes('two3')) { const win = use.slice(Math.max(0, j - 2), j + 1).filter(far), fromPer = win.filter((q) => q.inPeriod).length; p.fromBase.two3 = Math.min(win.length - fromPer, Math.max(0, 2 - fromPer)); }   // only the baseline weeks the pattern needs
+    });
     const per = pts.filter((p) => p.inPeriod);
     const baseShown = base.filter((p) => p.x != null), baseN = baseShown.length, baseFrom = baseShown.length ? baseShown[0].t : bs, baseTo = baseShown.length ? baseShown[baseShown.length - 1].t + (isWeek() ? 6 * DAY : 0) : be, baseUsed = baseShown.filter((p) => SPC.usable(p, sc, k.minN)).length;
     return { pts, lim, w, bs, be, extended, baseN, baseUsed, baseFrom, baseTo, out: per.filter((p) => p.sig.includes('outside')), run: per.filter((p) => p.sig.length && !p.sig.includes('outside')), n: per.reduce((s, p) => s + p.n, 0), usable: per.filter((p) => !p.low).length, per };
@@ -321,7 +334,7 @@
     $('s-main').textContent = `${r.name} · ${range(r.w.s, r.w.e)} · baseline ${S.base === 'self' ? 'is the period itself' : `${range(r.baseFrom, r.baseTo)} (${baseLen(r)})`} · ${M.k.spc.chart === 'p' ? 'Laney p′ chart' : 'individuals (XmR) chart'}`;
     const last = [...r.out, ...r.run].sort((a, b) => b.t - a.t)[0];
     $('l-main').innerHTML = !r.lim ? `<b>No limits.</b> Fewer than ${SPC.MIN_BASELINE} ${unit()}s in the baseline have enough data. Try ${isWeek() ? 'a longer baseline' : 'the weekly grain or a longer baseline'}.`
-      : last ? `<b class="sigtip" data-k="out" tabindex="0">${count(r.out.length, unit())} outside the limits</b> and <b class="sigtip" data-k="run" tabindex="0">${count(r.run.length, 'run-rule signal')}</b> in ${count(r.usable, unit())}. Latest: ${dateName(last.t)}, ${V(last.v)} (${last.sig.map((s) => RULE[s].toLowerCase()).join(', ')}).`
+      : last ? `<b class="sigtip" data-k="out" tabindex="0">${count(r.out.length, unit())} outside the limits</b> and <b class="sigtip" data-k="run" tabindex="0">${count(r.run.length, 'run-rule signal')}</b> in ${count(r.usable, unit())}. Latest: ${dateName(last.t)}, ${V(last.v)} (${[rulesText(last).toLowerCase()].join(', ')}).`
       : `<b>No signals</b> in ${count(r.usable, unit())}: the variation is within these limits.`;
     const sunday = !isWeek() && ['volume', 'digital_share', 'sl_email', 'fcr', 'complaints'].includes(S.metric), weekday = !isWeek() && ['staffing', 'occupancy', 'sl_phone', 'sl_chat', 'asa_phone', 'abandon'].includes(S.metric);
     $('n-main').textContent = [r.extended && r.lim ? `The baseline was extended back to ${fmt.date(iso(r.baseFrom))}; control limits need at least ${SPC.MIN_BASELINE} points.` : '', sunday ? 'Sundays have few contacts, all by email or secure message, which widens the daily limits. Use the weekly grain for this metric.' : weekday ? 'This metric changes by day of the week. The weekly grain removes that pattern.' : ''].filter(Boolean).join(' ');
@@ -338,7 +351,7 @@
     const isOut = (p) => p.sig.includes('outside'), want = (p) => !p.low && p.sig.length && (kind === 'out' ? isOut(p) : !isOut(p));
     const per = kind === 'out' ? r.out : r.run, base = r.pts.filter((p) => !p.inPeriod && want(p));
     const head = kind === 'out' ? `<b>${count(per.length, unit())} outside the limits</b> in ${range(r.w.s, r.w.e)}:` : `<b>${count(per.length, unit())} with a run-rule signal</b> in ${range(r.w.s, r.w.e)}:`;
-    const items = per.slice(-SHOW_MAX).map((p) => `${dateName(p.t)}: ${V(p.v, true)}${kind === 'run' ? ` <span class="muted">(${p.sig.map((q) => RULE[q].toLowerCase()).join(', ')})</span>` : ''}`);
+    const items = per.slice(-SHOW_MAX).map((p) => `${dateName(p.t)}: ${V(p.v, true)}${kind === 'run' ? ` <span class="muted">(${esc(rulesText(p).toLowerCase())})</span>` : ''}`);
     const more = per.length > SHOW_MAX ? `<span class="muted">${per.length - SHOW_MAX} earlier ${per.length - SHOW_MAX === 1 ? unit() : unit() + 's'} not listed; all are enlarged on the chart.</span>` : '<span class="muted">They are enlarged on the chart.</span>';
     const left = base.length ? `<span class="muted">Not counted: ${count(base.length, unit())} in the baseline, drawn hollow.</span>` : '';
     return [head, ...items, more, left].filter(Boolean).join('<br>');
@@ -349,7 +362,18 @@
     const off = () => { chartBox.classList.remove('hl-' + kind); hideTip(); };
     elm.addEventListener('mouseenter', on); elm.addEventListener('focus', on); elm.addEventListener('mouseleave', off); elm.addEventListener('blur', off);
   }
-  const sigHtml = (p) => p.sig.length ? `<span class="status ${p.sig.includes('outside') ? 'off' : 'watch'}">${p.sig.map((s) => RULE[s]).join(', ')}</span>` : '';
+  // one rule's name, and how many of its points were in the baseline when a period signal reaches back
+  // each rule says which way it points, as whole phrases: [above / rising, below / falling]
+  const RULE_WAY = {
+    outside: ['Above the upper limit', 'Below the lower limit'],
+    run8: ['8 in a row above the center line', '8 in a row below the center line'],
+    trend6: ['6 in a row rising', '6 in a row falling'],
+    two3: ['2 of 3 beyond 2σ above the center line', '2 of 3 beyond 2σ below the center line'],
+  };
+  const ruleName = (p, q) => (p.side ? RULE_WAY[q][(q === 'trend6' ? p.dir : p.side) > 0 ? 0 : 1] : RULE[q]);
+  const ruleText = (p, q) => { const n = p.fromBase && p.fromBase[q]; return ruleName(p, q) + (n ? `, including ${count(n, 'baseline ' + unit())}` : ''); };
+  const rulesText = (p) => p.sig.map((q) => ruleText(p, q)).join('; ');
+  const sigHtml = (p) => p.sig.length ? `<span class="status ${p.sig.includes('outside') ? 'off' : 'watch'}">${esc(rulesText(p))}</span>` : '';
   function legend(r) {
     const i = (inner) => `<svg width="20" height="14" aria-hidden="true">${inner}</svg>`;
     $('lg-main').innerHTML = [[`<line class="c-line" x1="0" x2="20" y1="7" y2="7"/>`, M.k.short], ['<line class="c-cl" x1="0" x2="20" y1="7" y2="7"/>', 'Center line'], ['<line class="c-lim" x1="0" x2="20" y1="7" y2="7"/>', `Limits (${+S.sigma}σ)`],
@@ -529,7 +553,7 @@
     const move = (ev) => { const bx = s.getBoundingClientRect(), tx = t0 + ((ev.clientX - bx.left) * W / bx.width - m.l) / iw * (t1 - t0); at = pts.reduce((best, p, i) => (Math.abs(p.t - tx) < Math.abs(pts[best].t - tx) ? i : best), 0); tip(pts[at], ev.clientX, ev.clientY); };
     const off = () => { cross.setAttribute('visibility', 'hidden'); hideTip(); };
     hit.addEventListener('mousemove', move); hit.addEventListener('mouseleave', off); hit.addEventListener('blur', off);
-    hit.addEventListener('keydown', (ev) => { const n = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: pts.length - 1 }[ev.key]; if (n == null) return; ev.preventDefault(); at = Math.max(0, Math.min(pts.length - 1, n)); $('live').textContent = `${dateName(pts[at].t)}: ${V(pts[at].v, true)}${pts[at].sig.length ? ', ' + pts[at].sig.map((q) => RULE[q]).join(', ') : ''}`; const bx = s.getBoundingClientRect(); tip(pts[at], bx.left + x(pts[at].t) * bx.width / W, bx.top + y(pts[at].v)); });
+    hit.addEventListener('keydown', (ev) => { const n = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: pts.length - 1 }[ev.key]; if (n == null) return; ev.preventDefault(); at = Math.max(0, Math.min(pts.length - 1, n)); $('live').textContent = `${dateName(pts[at].t)}: ${V(pts[at].v, true)}${pts[at].sig.length ? ', ' + rulesText(pts[at]) : ''}`; const bx = s.getBoundingClientRect(); tip(pts[at], bx.left + x(pts[at].t) * bx.width / W, bx.top + y(pts[at].v)); });
     for (const k of marks) {
       const g = el('g', { class: 'c-ev', transform: `translate(${k.x},${k.y})`, tabindex: 0, role: 'img', 'aria-label': `${k.e.name}, ${range(ts(k.e.start), ts(k.e.end))}` }, s); el('circle', { r: 12, style: 'fill:transparent;stroke:none' }, g); el('circle', { r: 8 }, g); text(g, 0, 3.5, k.num);
       const show = (ev) => { const bx = g.getBoundingClientRect(); showTip(`<b>${k.num}. ${esc(k.e.name)}</b><br>${k.e.start === k.e.end ? fmt.date(k.e.start) : range(ts(k.e.start), ts(k.e.end))}<br><span class="muted">${esc(k.e.description)}</span>`, ev.clientX ?? bx.left, ev.clientY ?? bx.top); };
@@ -558,7 +582,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && more.open) { more.open = false; more.querySelector('summary').focus(); } });
   const about = (what) => `Process stability monitor · ${M.k.name} · ${what} · ${range(windowOf().s, windowOf().e)} · ${S.sigma} sigma · ${grainWord()} · baseline ${$('f-base').selectedOptions[0].textContent} · data through ${THROUGH}`;
   $('csv-main').addEventListener('click', () => Site.downloadCsv('process-stability_' + S.metric, THROUGH, about(mainData.name), [isWeek() ? 'week_start' : 'day', 'part', S.metric, 'center', 'lcl', 'ucl', 'n', 'samples', 'signal'],
-    mainData.pts.slice().reverse().map((p) => [iso(p.t), p.inPeriod ? 'period' : 'baseline', p.v, mainData.lim && mainData.lim.center, p.l && p.l.lcl, p.l && p.l.ucl, p.n, p.k, p.low ? 'low volume' : p.sig.map((s) => RULE[s]).join('; ')])));
+    mainData.pts.slice().reverse().map((p) => [iso(p.t), p.inPeriod ? 'period' : 'baseline', p.v, mainData.lim && mainData.lim.center, p.l && p.l.lcl, p.l && p.l.ucl, p.n, p.k, p.low ? 'low volume' : rulesText(p)])));
   $('csv-split').addEventListener('click', () => S.view === 'cat'
     ? Site.downloadCsv('process-stability_' + S.metric + '_by-category', THROUGH, about('by ' + S.dim), [S.dim, S.metric, 'center', 'lcl', 'ucl', 'signal', 'days', 'n'], splitData.map((r) => [r.name, r.value, r.center, r.lcl, r.ucl, r.low ? 'low volume' : r.out ? 'outside' : '', r.days, r.n]))
     : Site.downloadCsv('process-stability_' + S.metric + '_panels', THROUGH, about('by ' + S.dim), [S.dim, 'period_value', 'center', 'outside_limits', 'run_rules', 'usable_points'], splitData.map((r) => [r.name, total(r), r.lim && r.lim.center, r.lim && r.out.length, r.lim && r.run.length, r.usable])));
