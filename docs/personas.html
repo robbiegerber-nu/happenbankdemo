@@ -48,6 +48,12 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--text-muted); font-weight: 600; background: var(--surface-warm); position: sticky; top: 0; z-index: 1; }
   td.low { color: var(--text-muted); }
+  .rhead { margin-top: 12px; padding: 9px 14px; border-left: 4px solid var(--brand-purple); background: color-mix(in srgb, var(--brand-purple) 7%, transparent); border-radius: 0 6px 6px 0; font-size: 15px; color: var(--text-primary); }
+  .rcol { fill: var(--text-primary); font-size: 14px; font-weight: 700; font-family: var(--font); } .rname { fill: var(--text-primary); font-size: 14px; font-family: var(--font); } .rname.fix { font-weight: 700; }
+  .rval { fill: var(--text-primary); font-size: 13px; font-family: var(--font); } .rsm { fill: var(--text-muted); font-size: 11px; font-family: var(--font); } .rline { stroke: var(--border); }
+  .rbar { fill: var(--brand-blue); } .rall { fill: color-mix(in srgb, var(--brand-blue) 28%, transparent); } .rbad { fill: color-mix(in srgb, var(--off-wash) 16%, transparent); } .rbadt { fill: var(--off-ink); font-weight: 600; }
+  .rfix { fill: var(--off-ink); } .rfixt { fill: #fff; font-size: 11px; font-weight: 700; font-family: var(--font); }
+  #tbl-rea td.bad { background: color-mix(in srgb, var(--off-wash) 16%, transparent); color: var(--off-ink); font-weight: 600; }
   tr.sel td { box-shadow: inset 0 2px 0 var(--brand-blue), inset 0 -2px 0 var(--brand-blue); }
   tr.faded td, tr.faded .name { color: var(--text-muted); font-weight: 400; }
   .name { border: 0; background: none; padding: 4px 0; min-height: 28px; cursor: pointer; color: var(--text-primary); font-weight: 600; text-align: left; }
@@ -126,8 +132,8 @@
       <div class="chart" id="c-ch"></div><div class="legend" id="lg-ch"></div><div class="tbl" id="tbl-ch" tabindex="0" role="region" aria-label="Channel mix" hidden></div><p class="note" id="n-ch"></p>
     </section>
     <section class="card wide-only" aria-labelledby="t-rea">
-      <div class="head"><div><h2 id="t-rea"></h2><div class="sub" id="s-rea"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-sr"></select></label><button class="btn" id="csv-rea" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-rea"></div><p class="note" id="n-rea"></p>
+      <div class="head"><div><h2 id="t-rea"></h2><div class="sub" id="s-rea"></div></div><div class="tools"><label class="filter sortby" id="sb-rea"><span>Sort by</span><select id="f-sr"></select></label><button class="btn" id="csv-rea" type="button">Download CSV</button><button class="btn" id="tb-rea" type="button">View as table</button></div></div>
+      <div class="rhead" id="h-rea"></div><div class="chart" id="c-rea"></div><div class="legend" id="lg-rea"></div><div class="tbl" id="tbl-rea" tabindex="0" role="region" aria-label="Contact reasons" hidden></div><p class="note" id="n-rea"></p>
     </section>
     <section class="card wide-only" aria-labelledby="t-hv">
       <div class="head"><div><h2 id="t-hv"></h2><div class="sub" id="s-hv"></div></div><div class="tools"><button class="btn" id="csv-hv" type="button">Download CSV</button></div></div>
@@ -140,7 +146,7 @@
   'use strict';
   const { fmt, esc, showTip, hideTip, statusOf, STATUS_WORD, changeQuality } = Site, $ = (id) => document.getElementById(id), P = Personas, M = P.METRICS;
   Site.renderChrome('personas');
-  const DEF = { q: '', cmp: 'prior', p: '', s: '', a: '', d: '', metric: '', dim: 'p', sg: '', sr: '', scale: '' }, S = { ...DEF }, files = {}; let IDX, K, CELL, req = 0, cur = {}, NOW, WAS; const tbl = { tr: false, ch: false };
+  const DEF = { q: '', cmp: 'prior', p: '', s: '', a: '', d: '', metric: '', dim: 'p', sg: '', sr: '', scale: '' }, S = { ...DEF }, files = {}; let IDX, K, CELL, req = 0, cur = {}, NOW, WAS; const tbl = { tr: false, ch: false, rea: false };
   const metric = () => S.metric || 'csat';   // no tile picked: the cards below show customer satisfaction
   const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ': ' + r.status); const b = new Uint8Array(await r.arrayBuffer()); return JSON.parse(b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b)); };
   const file = (u) => (files[u] ??= get(u).catch((e) => { delete files[u]; throw e; })), month = (m) => file(`data/dashboards/personas/${m}.json.gz`);
@@ -172,7 +178,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.18`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.19`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
@@ -304,10 +310,56 @@
     const custA = NOW.all.cm || 0, custB = [...IDX.cust.get(S.q).values()].reduce((x, y) => x + y, 0) * 3;
     const rows = [...everyone].filter(([, t]) => t.o > 0).map(([id, t]) => { const o = base.get(id); return { id, name: (IDX.reasons.find((x) => x[0] === id) || [0, 'Other'])[1], t, share: t.o / a.o * 100, base: o.o / b.o * 100, rate: custA ? t.o / custA * 100 : 0, bRate: custB ? o.o / custB * 100 : 0, o }; }); cur.rea = rows;
     const few = (r) => r.t.o < 50 || !r.bRate; cur.reaBy = Site.sortList($('f-sr'), S.sr, { n: ['Contacts, most first', (r) => r.t.o], ...(filt ? { diff: ['Difference from all customers, largest first', (r) => Math.abs(r.rate - r.bRate), few], times: ['Times the usual rate, highest first', (r) => r.rate / r.bRate, few] } : {}), csat: ['CSAT, lowest first', (r) => -P.value('csat', r.t), (r) => low('csat', r.t)], fcr: ['FCR, lowest first', (r) => -P.value('fcr', r.t), (r) => low('fcr', r.t)] }, rows);
-    $('t-rea').textContent = filt ? `What ${S.p && cur.chips.length === 1 ? DIM.p.label(S.p) + ' customers' : 'the selected customers'} contact about` : 'What customers contact about'; $('s-rea').textContent = `${qName(S.q)} · ${cur.reaBy}${filt ? '' : ' · filter to a group to compare it with all customers'}`;
-    const c = (m, t, o) => { const lo = low(m, t); return `<td class="${lo ? 'low' : ''}">${V(m, P.value(m, t))}${filt ? `<div class="muted">${lo ? Site.lowVol('low volume', Site.lowNote(P.n(m, t), m === 'rate' ? 1 : K[m].minN), true) : dt(m, P.value(m, t), P.value(m, o))}</div>` : lo ? `<div class="muted">${Site.lowVol('low volume', Site.lowNote(P.n(m, t), m === 'rate' ? 1 : K[m].minN), true)}</div>` : ''}</td>`; };
-    $('tbl-rea').innerHTML = `<table><thead><tr><th scope="col">Contact reason</th><th scope="col">Contacts</th><th scope="col">Share</th>${filt ? '<th scope="col">All customers</th>' : ''}<th scope="col">Per 100 customers a month</th>${filt ? '<th scope="col">Times the usual rate</th>' : ''}<th scope="col">CSAT</th><th scope="col">FCR</th></tr></thead><tbody>${cur.rea.slice(0, 15).map((r) => `<tr><td>${esc(r.name)}</td><td>${fmt.count(r.t.o)}</td><td>${r.share.toFixed(1)}%</td>${filt ? `<td>${r.base.toFixed(1)}%</td>` : ''}<td>${r.rate.toFixed(2)}</td>${filt ? `<td><b>${r.t.o < 50 || !r.bRate ? '–' : (r.rate / r.bRate).toFixed(2) + '×'}</b></td>` : ''}${c('csat', r.t, r.o)}${c('fcr', r.t, r.o)}</tr>`).join('')}</tbody></table>`;
-    $('n-rea').textContent = `${rows.length > 15 ? `First 15 of ${rows.length} reasons; the CSV has them all. ` : ''}${filt ? 'The second line is the difference from all customers for the same reason.' : ''}`;
+    const one = cur.chips.length === 1 ? cur.chips[0][0] : '', who = one === 'd' ? `customers ${DIM.d.label(S.d).toLowerCase()} in digital banking` : one === 'a' ? `customers aged ${DIM.a.label(S.a)}` : one ? `${DIM[one].label(S[one])} customers` : 'the selected customers', Who = who[0].toUpperCase() + who.slice(1);
+    $('t-rea').textContent = filt ? `What ${who} contact about` : 'What customers contact about';
+    // Red = below the all-customer average for the quarter; "Fix first" = in the top 10 by contact rate and below it on both CSAT and FCR.
+    const avg = { csat: P.value('csat', b), fcr: P.value('fcr', b) }, bad = (m, t) => !low(m, t) && P.value(m, t) < avg[m];
+    const times = (r) => (r.t.o < 50 || !r.bRate ? null : r.rate / r.bRate), fix = (r) => bad('csat', r.t) && bad('fcr', r.t);
+    const RATE_NOTE = 'Contact rate: contacts about this reason for every 100 customers, a month.';
+    const top = [...rows].sort((x, y) => y.rate - x.rate).slice(0, 10), fixes = top.filter(fix), more = top.filter((r) => times(r) >= 1.25).sort((x, y) => times(y) - times(x)).slice(0, 3);
+    const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`), B = (t) => `<b>${esc(t)}</b>`;
+    swap('rea', ['h-rea', 'c-rea', 'lg-rea']); $('sb-rea').hidden = !tbl.rea;
+    const c = (m, t, o) => { const lo = low(m, t); return `<td class="${lo ? 'low' : bad(m, t) ? 'bad' : ''}">${V(m, P.value(m, t))}${filt ? `<div class="muted">${lo ? Site.lowVol('low volume', Site.lowNote(P.n(m, t), m === 'rate' ? 1 : K[m].minN), true) : dt(m, P.value(m, t), P.value(m, o))}</div>` : lo ? `<div class="muted">${Site.lowVol('low volume', Site.lowNote(P.n(m, t), m === 'rate' ? 1 : K[m].minN), true)}</div>` : ''}</td>`; };
+    if (tbl.rea) {
+      $('s-rea').textContent = `${qName(S.q)} · all ${rows.length} reasons · ${cur.reaBy}`;
+      $('tbl-rea').innerHTML = `<table><thead><tr><th scope="col">Contact reason</th><th scope="col">Contacts</th><th scope="col">Share</th>${filt ? '<th scope="col">All customers</th>' : ''}<th scope="col">${head('Contact rate', RATE_NOTE)}</th>${filt ? '<th scope="col">Times the usual rate</th>' : ''}<th scope="col">CSAT</th><th scope="col">FCR</th></tr></thead><tbody>${cur.rea.map((r) => `<tr><td>${esc(r.name)}</td><td>${fmt.count(r.t.o)}</td><td>${r.share.toFixed(1)}%</td>${filt ? `<td>${r.base.toFixed(1)}%</td>` : ''}<td>${r.rate.toFixed(2)}</td>${filt ? `<td><b>${times(r) == null ? '–' : times(r).toFixed(2) + '×'}</b></td>` : ''}${c('csat', r.t, r.o)}${c('fcr', r.t, r.o)}</tr>`).join('')}</tbody></table>`;
+      $('n-rea').textContent = `Red = below the all-customer average (CSAT ${V('csat', avg.csat)}, FCR ${V('fcr', avg.fcr)}).${filt ? ' The second line is the difference from all customers for the same reason.' : ''}`;
+      return;
+    }
+    $('s-rea').textContent = filt ? `Top 10 reasons by contact rate, ${qName(S.q)}, compared with all customers` : `Top 10 reasons by contact rate, ${qName(S.q)}`;
+    const lead = top[0], oneIn = lead && lead.share ? Math.round(100 / lead.share) : 0;
+    const s1 = !lead ? '' : filt ? `${B(`${Who} contact most about ${lead.name}`)} (1 in ${oneIn} of their contacts).` : `${B(`${lead.name} drives the most contacts`)} (1 in ${oneIn}).`;
+    const s2 = !filt ? '' : more.length ? ` Compared with all customers, they contact much more about ${B(list(more.map((r) => `${r.name} (${times(r).toFixed(2)}×)`)))}.` : ' Compared with all customers, they contact about each of these at a similar rate or less.';
+    const s3 = fixes.length ? ` ${B(list(fixes.map((r) => r.name)))} ${fixes.length > 1 ? 'are' : 'is'} common and ${fixes.length > 1 ? 'go' : 'goes'} worst: below average on both satisfaction and first-contact resolution.` : ' None of these is below average on both satisfaction and first-contact resolution.';
+    $('h-rea').innerHTML = top.length ? s1 + s2 + s3 : 'No contacts for this selection.';
+    const host = $('c-rea'); host.innerHTML = ''; const w = host.clientWidth;
+    if (w && top.length) {
+      const L = 250, CW = 100, C2 = w, C1 = w - CW, rh = filt ? 44 : 34, H = top.length * rh + 30, max = Math.max(...top.map((r) => Math.max(r.rate, filt ? r.bRate : 0))) || 1;
+      const room = C1 - CW - L - (filt ? 210 : 130), x = (v) => L + v / max * room, sv = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Top 10 contact reasons by contact rate. Use View as table for every reason.' }, host);
+      const hd = text(sv, L, 14, 'Contact rate', 'rcol'); el('tspan', { class: 'rsm', dx: 6 }, hd).textContent = '(contacts per 100 customers a month)';
+      text(sv, C1 - 12, 14, 'CSAT', 'rcol', 'end'); text(sv, C2 - 12, 14, 'FCR', 'rcol', 'end');
+      top.forEach((r, k) => {
+        const y = 24 + k * rh, mid = y + rh / 2, f = fix(r), bh = filt ? 14 : rh - 14, by = filt ? y + 6 : y + 7;
+        el('line', { class: 'rline', x1: 0, x2: w, y1: y + rh, y2: y + rh }, sv);
+        text(sv, L - 12, mid + 5, r.name, 'rname' + (f ? ' fix' : ''), 'end');
+        el('rect', { class: 'rbar', x: L, y: by, width: Math.max(1, x(r.rate) - L), height: bh, rx: 2 }, sv);
+        let end = x(r.rate); if (filt) { el('rect', { class: 'rall', x: L, y: by + bh + 3, width: Math.max(1, x(r.bRate) - L), height: 9, rx: 2 }, sv); end = Math.max(end, x(r.bRate)); }
+        let tx = end + 8; text(sv, tx, mid + 5, r.rate.toFixed(2), 'rval'); tx += 40;
+        if (filt) { const tm = times(r), t = text(sv, tx, mid + 5, tm == null ? '–' : `${tm.toFixed(2)}× usual`, tm >= 1.5 ? 'rval' : 'rsm'); if (tm >= 1.5) t.style.fontWeight = 700; tx += 84; }
+        if (f) { el('rect', { class: 'rfix', x: tx, y: mid - 9, width: 62, height: 18, rx: 9 }, sv); text(sv, tx + 31, mid + 4, 'Fix first', 'rfixt', 'middle'); }
+        for (const [m, right] of [['csat', C1], ['fcr', C2]]) {
+          const lo = low(m, r.t), bd = bad(m, r.t); if (bd) el('rect', { class: 'rbad', x: right - CW + 4, y: y + 1, width: CW - 4, height: rh - 2 }, sv);
+          text(sv, right - 12, filt ? mid : mid + 5, lo ? 'low volume' : V(m, P.value(m, r.t)), lo ? 'rsm' : 'rval' + (bd ? ' rbadt' : ''), 'end');
+          if (filt && !lo) text(sv, right - 12, mid + 15, dt(m, P.value(m, r.t), P.value(m, r.o)), 'rsm', 'end');
+        }
+        const h = el('rect', { class: 'hit', x: 0, y, width: w, height: rh, tabindex: k ? -1 : 0, role: 'img', 'aria-label': `${r.name}: contact rate ${r.rate.toFixed(2)}${filt ? `, all customers ${r.bRate.toFixed(2)}` : ''}, CSAT ${V('csat', P.value('csat', r.t))}, FCR ${V('fcr', P.value('fcr', r.t))}${f ? ', fix first' : ''}` }, sv);
+        tip(h, () => `<b>${esc(r.name)}</b><br>Contact rate: ${r.rate.toFixed(2)}${filt ? ` (all customers ${r.bRate.toFixed(2)}${times(r) == null ? '' : `, ${times(r).toFixed(2)}× usual`})` : ''}<br>${fmt.count(r.t.o)} contacts, ${r.share.toFixed(1)}% of ${filt ? 'their' : 'all'} contacts<br>CSAT ${V('csat', P.value('csat', r.t))} · FCR ${V('fcr', P.value('fcr', r.t))}${f ? '<br><b>Fix first:</b> common, and below average on both' : ''}<br><span class="muted">${esc(RATE_NOTE)}</span>`);
+      });
+      arrows(sv);
+    }
+    if (!top.length) { $('lg-rea').innerHTML = ''; $('n-rea').textContent = ''; return; }
+    $('lg-rea').innerHTML = `<span>${ic('<rect class="rbar" width="20" height="14"/>')}${Site.lowVol(filt ? esc(Who) : 'Contact rate', RATE_NOTE, true)}</span>${filt ? `<span>${ic('<rect class="rall" width="20" height="14"/>')}All customers</span>` : ''}<span>${ic('<rect class="rfix" width="20" height="14" rx="7"/>')}${Site.lowVol('Fix first', 'In the top 10 by contact rate, and below the all-customer average on both CSAT and FCR.', true)}</span><span>${ic('<rect class="rbad" width="20" height="14"/>')}Below the all-customer average (CSAT ${V('csat', avg.csat)}, FCR ${V('fcr', avg.fcr)})</span>`;
+    $('n-rea').textContent = `Point to a reason for its details. View as table for all ${rows.length} reasons, with contacts and share.${filt ? ' The small line under CSAT and FCR is the difference from all customers for the same reason.' : ' Filter to a group to compare it with all customers.'}`;
   }
   // ---------- Heavy users ----------
   function renderHeavy() {
@@ -325,9 +377,9 @@
   }
   $('tbl-grp').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-v]'); if (b) { S[S.dim] = S[S.dim] === b.dataset.v ? '' : b.dataset.v; go(); } });
   for (const [k, draw] of [['sg', () => renderGroups()], ['sr', () => renderReasons()]]) $('f-' + k).addEventListener('change', (e) => { S[k] = e.target.selectedIndex ? e.target.value : ''; writeUrl(); draw(); });
-  $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); tbl.tr = tbl.ch = false; go(); }); $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
+  $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); tbl.tr = tbl.ch = tbl.rea = false; go(); }); $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
   $('phone-f').addEventListener('click', (e) => { const o = $('ctls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); });
-  $('tb-tr').addEventListener('click', () => { tbl.tr = !tbl.tr; renderTrend(); }); $('tb-ch').addEventListener('click', () => { tbl.ch = !tbl.ch; renderChannels(); });
+  $('tb-tr').addEventListener('click', () => { tbl.tr = !tbl.tr; renderTrend(); }); $('tb-ch').addEventListener('click', () => { tbl.ch = !tbl.ch; renderChannels(); }); $('tb-rea').addEventListener('click', () => { tbl.rea = !tbl.rea; renderReasons(); });
   const csv = (n, w, h, r) => Site.downloadCsv(`personas_${n}`, IDX.data_through, `Customer and persona insights · ${w} · ${qName(S.q)} · filters: ${cur.chips.map((c) => c[1]).join('; ') || 'none'} · data through ${IDX.data_through}`, h, r);
   $('csv-grp').addEventListener('click', () => csv('groups', 'by ' + DIM[S.dim].name + ', ' + cur.grpBy, ['group', 'customers', ...M.flatMap((m) => [m, m + '_n']), metric() + '_gap_from_mix'], cur.grp.map((r) => [r.name, r.t.cust, ...M.flatMap((m) => [P.value(m, r.t), P.n(m, r.t)]), r.mix])));
   $('csv-tr').addEventListener('click', () => csv('trend', K[cur.trend.m].name + ' by ' + cur.trend.unit.toLowerCase(), [cur.trend.unit.toLowerCase(), ...cur.trend.rows.map((r) => r.name), 'all_shown'], cur.trend.per.map((pp, i) => [pp.id, ...cur.trend.rows.map((r) => r.pts[i].v), cur.trend.all[i]]).reverse()));
