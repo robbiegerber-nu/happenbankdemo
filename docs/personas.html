@@ -155,7 +155,7 @@
     if (dim === 'd') return `${+id ? 'Signed up' : 'Not signed up'} for online or mobile banking: ${share}.`;
     const ps = [...by].sort((a, b) => b[1] - a[1]).map(([pid, c]) => [DIM.p.label(pid), pctOf(c, n)]), name = IDX.names.s[id], u = SEG_USUAL[name];
     const who = ps.length === 1 ? `All of them are ${ps[0][0]}s.` : ps.length <= 3 ? `Who's in it: ${ps.map(([a, b]) => `${a} ${b}`).join(', ')}.` : `Who's in it: ${ps.length} personas, led by ${ps[0][0]} (${ps[0][1]}) and ${ps[1][0]} (${ps[1][1]}).`;
-    return `${share}. ${who}${u ? ` In banking, ${name} usually means ${u}. Happen Bank's data doesn't record its own definition.` : ''}`;
+    return `${share}. ${who}${u ? ` In banking, ${name} usually means ${u}.` : ''}`;
   }
   Promise.all([file('data/dashboards/kpis.json'), file('data/dashboards/personas/index.json')]).then(([k, i]) => {
     const all = Object.fromEntries([...k.kpis, ...k.extra].map((x) => [x.id, x])); IDX = i;
@@ -165,7 +165,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.7`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.8`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
