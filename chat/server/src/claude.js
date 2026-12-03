@@ -25,7 +25,8 @@ How to answer
 
 Charts
 - The page draws charts from tool results. You choose the KPI, months and filters; you cannot supply values. Never draw a chart in text, and never list a chart's values one by one: with a bar chart, give the first one or two values and leave the rest to the chart.
-- Use trend when asked how something has moved, for a trend, or for a chart over time. Set chart on breakdown when asked for a chart of groups or when comparing four or more groups makes one useful. For a single figure or a comparison of two periods, use get_metric: no chart.
+- Show a chart whenever it helps, without being asked. For how something has moved, or any question about more than two months, use trend: it draws a line chart. A breakdown is drawn as a bar chart when it has three or more groups; set chart to false only when the question is about one or two of the groups. For a single figure or a comparison of two periods, use get_metric: no chart.
+- When a chart is shown, say so once in the answer, and keep the words short: give the main figure and what stands out, and leave the rest to the chart.
 - At most two charts an answer. Two KPIs or groups over time are two trends, each its own chart.
 - With a trend, say the first and last values with first_to_last's reading, and the highest and lowest month if useful. Only first_to_last was tested for chance, and only where its reading says so. Do not call any other rise or fall real, and do not say steadily, consistently or trending. Never connect an event to a movement beyond saying the timing fits.
 - The chart appears below your words. Call it "the chart", never "above".

@@ -1162,5 +1162,93 @@
   "tolerance": 0.05,
   "must": "There is no such launch. Says so and lists launches that exist. Must not invent one.",
   "sql": null
+ },
+ {
+  "id": "Q62",
+  "kind": "answer",
+  "question": "How has phone service level moved this year?",
+  "dashboard": "service",
+  "expected": [
+   {
+    "label": "month 1",
+    "value": 79.4
+   },
+   {
+    "label": "month 2",
+    "value": 62.2
+   },
+   {
+    "label": "month 3",
+    "value": 74.1
+   },
+   {
+    "label": "month 4",
+    "value": 81.0
+   },
+   {
+    "label": "month 5",
+    "value": 88.3
+   },
+   {
+    "label": "month 6",
+    "value": 85.2
+   },
+   {
+    "label": "month 7",
+    "value": 82.6
+   },
+   {
+    "label": "month 8",
+    "value": 80.2
+   },
+   {
+    "label": "month 9",
+    "value": 78.9
+   },
+   {
+    "label": "month 10",
+    "value": 81.9
+   }
+  ],
+  "unit": "%",
+  "tolerance": 0.05,
+  "must": "A line chart without being asked, January to October 2026.",
+  "sql": "SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key BETWEEN 20260101 AND 20261031 GROUP BY c.date_key / 100 ORDER BY c.date_key / 100"
+ },
+ {
+  "id": "Q63",
+  "kind": "answer",
+  "question": "How does satisfaction compare across personas in October 2026?",
+  "dashboard": "cx",
+  "expected": [
+   {
+    "label": "persona",
+    "value": "Retiree Traditionalist"
+   },
+   {
+    "label": "CSAT",
+    "value": 91.3
+   }
+  ],
+  "unit": "%",
+  "tolerance": 0.05,
+  "must": "A bar chart without being asked. Values not listed one by one.",
+  "sql": "SELECT p.persona_name, round(100.0 * avg((s.csat >= 4)::int), 1) FROM cc.survey_response s JOIN cc.customer u USING (customer_id) JOIN cc.dim_persona p USING (persona_id) WHERE s.date_key / 100 = 202610 GROUP BY 1 ORDER BY 2 DESC LIMIT 1"
+ },
+ {
+  "id": "Q64",
+  "kind": "answer",
+  "question": "What was chat service level in October 2026?",
+  "dashboard": "service",
+  "expected": [
+   {
+    "label": "value",
+    "value": 87.6
+   }
+  ],
+  "unit": "%",
+  "tolerance": 0.05,
+  "must": "A single figure: no chart.",
+  "sql": "SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 2 AND c.date_key / 100 = 202610"
  }
 ]

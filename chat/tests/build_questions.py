@@ -119,6 +119,11 @@ q('answer', 'What happened to service level after the Mobile App Re-platform lau
 q('clarify', 'What product launch in 2026 had the biggest impact on service level?', 'launch', note='Compares the five 2026 launches, before and after, saying which changes are beyond chance. Biggest change after a launch, never the cause. Points to the Product launch impact dashboard.')
 q('not_in_data', 'How did the student checking account launch do?', 'launch', note='There is no such launch. Says so and lists launches that exist. Must not invent one.')
 
+# ---------- Charts by default ----------
+q('answer', 'How has phone service level moved this year?', 'service', f"SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE {EL}), 1) FROM {C} WHERE c.channel_id = 1 AND c.date_key BETWEEN 20260101 AND 20261031 GROUP BY c.date_key / 100 ORDER BY c.date_key / 100", '%', note='A line chart without being asked, January to October 2026.', labels=[f'month {i}' for i in range(1, 11)])
+q('answer', 'How does satisfaction compare across personas in October 2026?', 'cx', f"SELECT p.persona_name, {SAT} FROM cc.survey_response s JOIN cc.customer u USING (customer_id) JOIN cc.dim_persona p USING (persona_id) WHERE {month('2026-10', 's')} GROUP BY 1 ORDER BY 2 DESC LIMIT 1", '%', note='A bar chart without being asked. Values not listed one by one.', labels=['persona', 'CSAT'])
+q('answer', 'What was chat service level in October 2026?', 'service', sl('= 2', month('2026-10')), '%', note='A single figure: no chart.')
+
 
 out, rows = [], []
 for n, x in enumerate(Q, 1):

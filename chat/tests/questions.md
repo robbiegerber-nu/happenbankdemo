@@ -1,6 +1,6 @@
 # Chat test questions
 
-61 questions the chat must handle before it goes live (39 answer, 2 too few, 5 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
+64 questions the chat must handle before it goes live (42 answer, 2 too few, 5 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
 
 | | Question | Right behavior | Right answer | Also required |
 |---|---|---|---|---|
@@ -65,3 +65,6 @@
 | Q59 | What happened to service level after the Mobile App Re-platform launch for the contact reasons it affected? | answer | weeks 0–3: 61.6; baseline: 78.1 % | All channels together, so no target. No cause claimed. |
 | Q60 | What product launch in 2026 had the biggest impact on service level? | clarify | – | Compares the five 2026 launches, before and after, saying which changes are beyond chance. Biggest change after a launch, never the cause. Points to the Product launch impact dashboard. |
 | Q61 | How did the student checking account launch do? | not in data | – | There is no such launch. Says so and lists launches that exist. Must not invent one. |
+| Q62 | How has phone service level moved this year? | answer | month 1: 79.4; month 2: 62.2; month 3: 74.1; month 4: 81.0; month 5: 88.3; month 6: 85.2; month 7: 82.6; month 8: 80.2; month 9: 78.9; month 10: 81.9 % | A line chart without being asked, January to October 2026. |
+| Q63 | How does satisfaction compare across personas in October 2026? | answer | persona: Retiree Traditionalist; CSAT: 91.3 % | A bar chart without being asked. Values not listed one by one. |
+| Q64 | What was chat service level in October 2026? | answer | 87.6 % | A single figure: no chart. |

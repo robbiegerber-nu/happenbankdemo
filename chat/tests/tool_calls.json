@@ -41,5 +41,7 @@
  "Q54": ["describe_personas", {"persona": "Retiree Traditionalist"}, ["personas.0.description", "personas.0.preferred_channel", "personas.0.digital_comfort", "personas.0.price_sensitivity", "personas.0.typical_ages"], {"source.link": "personas.html?p=6"}],
  "Q55": ["breakdown", {"metric": "volume", "by": "channel", "from": "2026-10", "filters": {"persona": "Small Business Owner"}}, ["rows.0.name", "rows.0.count"]],
  "Q59": ["launch_impact", {"launch": "Mobile App Re-platform"}, ["changes.sl.raw", "changes.sl.raw_baseline"]],
- "Q61": ["launch_impact", {"launch": "student checking account"}, "error"]
+ "Q61": ["launch_impact", {"launch": "student checking account"}, "error"],
+ "Q63": ["breakdown", {"metric": "csat", "by": "persona", "from": "2026-10"}, ["rows.0.name", "rows.0.raw"]],
+ "Q64": ["get_metric", {"metric": "sl_chat", "from": "2026-10"}, ["raw"]]
 }
