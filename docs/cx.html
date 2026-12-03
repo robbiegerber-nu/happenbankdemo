@@ -81,6 +81,7 @@
   td div { font-size: 12.5px; } td svg { vertical-align: middle; } .tools .filter { color: var(--text-secondary); }
   @media (max-width: 767px) { .tiles { grid-template-columns: 1fr 1fr; } .card .btn, .tools .filter select { min-height: 44px; } .tools .filter { flex: none; } }
   .mini-h { font-size: 16px; margin: 20px 0 8px; }
+  .lab-tot { font-size: 12px; font-weight: 600; fill: var(--text-secondary) !important; } .ax text.lab-tot.now { fill: var(--text-primary) !important; font-weight: 800; }
   .mband { fill: var(--brand-blue); fill-opacity: var(--sel-op, .07); } .ax text.now { fill: var(--text-primary); font-weight: 700; }
 </style>
 </head>
@@ -121,8 +122,8 @@
     </section>
     <section class="card" aria-labelledby="t-dist">
       <div class="head"><div><h2 id="t-dist"></h2><div class="sub" id="s-dist"></div></div><div class="tools"><button class="btn" id="csv-dist" type="button">Download CSV</button><button class="btn" id="tb-dist" type="button">View as table</button></div></div>
-      <div class="chart" id="c-dist"></div><div class="legend" id="lg-dist"></div><div class="tbl" id="tbl-dist" tabindex="0" role="region" aria-label="Score mix by month" hidden></div>
-      <h3 class="mini-h" id="t-dc"></h3><div class="tbl" id="tbl-dc" tabindex="0" role="region" aria-labelledby="t-dc"></div>
+      <div class="ghead" id="h-dist" hidden></div><div class="chart" id="c-dist"></div><div class="legend" id="lg-dist"></div><div class="tbl" id="tbl-dist" tabindex="0" role="region" aria-label="Score mix by month" hidden></div>
+      <h3 class="mini-h" id="t-dc"></h3><div class="tbl" id="tbl-dc" tabindex="0" role="region" aria-labelledby="t-dc"></div><p class="note" id="n-dist"></p>
     </section>
     <section class="card" aria-labelledby="t-th">
       <div class="head"><div><h2 id="t-th">What customers said</h2><div class="sub" id="s-th"></div></div><div class="tools"><label class="filter sortby"><span>Sort by</span><select id="f-st"></select></label><button class="btn" id="csv-th" type="button">Download CSV</button></div></div>
@@ -171,7 +172,7 @@
     if (i.reasons.some((x) => String(x[0]) === p.get('r'))) S.r = p.get('r');
     if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'st', 'sc']) S[k] = p.get(k) || '';
     Site.setDataThrough(i.data_through);
-    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.14`;
+    $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer experience v1.15`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer experience data could not be loaded. ' + e.message; }
@@ -311,23 +312,46 @@
   }
   // ---------- Score mix ----------
   const BANDS = { csat: [['Satisfied (4–5)', (v, j) => v.cs[j] >= 4], ['Neutral (3)', (v, j) => v.cs[j] === 3], ['Dissatisfied (1–2)', (v, j) => v.cs[j] <= 2]], nps: [['Promoters (9–10)', (v, j) => v.np[j] >= 9], ['Passives (7–8)', (v, j) => v.np[j] === 7 || v.np[j] === 8], ['Detractors (0–6)', (v, j) => v.np[j] <= 6]], ces: [['Easy (5–7)', (v, j) => v.ce[j] >= 5], ['Neutral (4)', (v, j) => v.ce[j] === 4], ['Hard (1–3)', (v, j) => v.ce[j] <= 3]] };
-  // Each part's change, because only the bottom part of a stacked bar has a steady baseline
-  function distChange(a, b, B) {
-    const show = !!(a && b && a.t >= 30 && b.t >= 30); $('t-dc').hidden = $('tbl-dc').hidden = !show; if (!show) return;
-    $('t-dc').textContent = `What changed from ${fmt.month(b.m)} to ${fmt.month(a.m)}`;
-    $('tbl-dc').innerHTML = `<table><thead><tr><th scope="col">Answer</th><th scope="col">Change in share</th><th scope="col">Share, ${fmt.month(b.m)}</th><th scope="col">Share, ${fmt.month(a.m)}</th><th scope="col">Surveys, ${fmt.month(b.m)}</th><th scope="col">Surveys, ${fmt.month(a.m)}</th></tr></thead><tbody>${B.map((q, j) => { const c = fmt.change(a.p[j], b.p[j], 'pct'); return `<tr><td>${esc(q[0])}</td><td><b>${c.flat ? '0' : c.text}</b></td><td>${b.p[j].toFixed(1)}%</td><td>${a.p[j].toFixed(1)}%</td><td>${fmt.count(b.n[j])}</td><td>${fmt.count(a.n[j])}</td></tr>`; }).join('')}</tbody></table>`;
+  // The story of the card: who didn't give a top answer, and how unhappy they were. Words per survey measure.
+  const MIXW = {
+    csat: { q: "who isn't satisfied?", not: "weren't satisfied", b1: 'were neutral', b2: 'were dissatisfied', tot: 'Not satisfied (1–3)', rest: 'the rest were satisfied (4–5), which is the CSAT score', top: 'Satisfied (4–5): the CSAT score', note: "Neutral customers answered 3 out of 5: not unhappy, but not satisfied either. They're usually the easiest to win over." },
+    nps: { q: "who isn't a promoter?", not: "weren't promoters", b1: 'were passives', b2: 'were detractors', tot: 'Not promoters (0–8)', rest: 'the rest were promoters (9–10); NPS is promoters minus detractors', top: 'Promoters (9–10)', note: "Passives answered 7 or 8: they don't count for or against NPS, but they're the closest to becoming promoters." },
+    ces: { q: "who didn't find it easy?", not: "didn't find it easy", b1: 'were neutral', b2: 'found it hard', tot: 'Not easy (1–4)', rest: 'the rest found it easy (5–7)', top: 'Easy (5–7)', note: "Neutral customers answered 4 out of 7: it wasn't hard, but it wasn't easy either. They're usually the easiest to win over." }
+  };
+  // is a change in a share (in %) clear: 3 standard errors, as elsewhere on the page
+  const shareClear = (pa, na, pb, nb) => na > 0 && nb > 0 && Math.abs(pa - pb) >= 3 * Math.sqrt(pa * (100 - pa) / na + pb * (100 - pb) / nb);
+  // The month against the comparison month: earlier first, then the change; changes that aren't clear are gray
+  function distChange(a, b, B, m) {
+    const W = MIXW[m], show = !!(a && b && a.t >= 30 && b.t >= 30); $('t-dc').hidden = $('tbl-dc').hidden = !show; if (!show) return;
+    $('t-dc').textContent = `Compared with ${fmt.month(b.m)}`;
+    const nt = (x) => x.p[1] + x.p[2], rows = [[W.tot, nt(a), nt(b), -1, true], [B[1][0], a.p[1], b.p[1], -1], [B[2][0], a.p[2], b.p[2], -1], [W.top, a.p[0], b.p[0], 1]];
+    $('tbl-dc').innerHTML = `<table><thead><tr><th scope="col">Answer</th><th scope="col">${fmt.month(b.m)}</th><th scope="col">${fmt.month(a.m)}</th><th scope="col">Change</th></tr></thead><tbody>${rows.map(([name, pa, pb, good, bold]) => { const c = fmt.change(pa, pb, 'pct'), clear = !c.flat && shareClear(pa, a.t, pb, b.t), q = clear ? (good * c.delta > 0 ? 'better' : 'worse') : 'neutral'; return `<tr><td>${bold ? `<b>${esc(name)}</b>` : esc(name)}</td><td>${pb.toFixed(1)}%</td><td>${pa.toFixed(1)}%</td><td><span class="chg ${q}">${Site.changeMark(q, c.flat ? '– No change' : `${c.delta > 0 ? '▲' : '▼'} ${c.text}`)}</span></td></tr>`; }).join('')}</tbody></table>`;
+  }
+  function distHead(a, b, m) {
+    const W = MIXW[m]; if (!a || a.t < 30) { $('h-dist').hidden = true; return; }
+    const tot = a.p[1] + a.p[2], one = Math.round(100 / Math.max(tot, 1)), most = a.p[1] / Math.max(tot, 1e-9) >= .85;
+    const parts = most ? `Almost all <b>${W.b1} (${a.p[1].toFixed(1)}%)</b>; only <b>${a.p[2].toFixed(1)}%</b> ${W.b2}.` : `<b>${a.p[1].toFixed(1)}%</b> ${W.b1} and <b>${a.p[2].toFixed(1)}%</b> ${W.b2}.`;
+    let vs = ''; if (b && b.t >= 30) { const pb = b.p[1] + b.p[2], c = fmt.change(tot, pb, 'pct'); vs = c.flat ? ` That's the same as ${fmt.month(b.m)}.` : shareClear(tot, a.t, pb, b.t) ? ` That's ${c.delta > 0 ? 'up' : 'down'} ${c.text.replace(/^[+−-]/, '')} from ${fmt.month(b.m)}, a clear change.` : ` That's about the same as ${fmt.month(b.m)} (no clear change).`; }
+    $('h-dist').hidden = false; $('h-dist').innerHTML = `In ${fmt.month(a.m)}, <b>${tot.toFixed(1)}%</b> of customers ${W.not}${one >= 2 && one <= 20 ? `, about 1 in ${one}` : ''}. ${parts}${vs}`;
   }
   function renderDist() {
-    const m = SV(), B = BANDS[m], host = $('c-dist'), mix = (x) => { const n = [0, 0, 0]; each(x.d.v, (j) => n[B.findIndex((b) => b[1](x.d.v, j))]++); const t = n[0] + n[1] + n[2]; return { m: x.m, n, t, p: n.map((v) => (t ? v / t * 100 : 0)) }; }, rows = TR.map(mix); cur.dist = rows; distChange(mix(NOW), WAS && mix(WAS), B);
-    $('t-dist').textContent = `${kpi(m).name}: mix of answers`; $('s-dist').textContent = `Share of surveys, monthly, ${span()}`; swap('dist', ['c-dist', 'lg-dist']);
-    if (tbl.dist) { $('tbl-dist').innerHTML = `<table><thead><tr><th scope="col">Month</th>${B.map((b) => `<th scope="col">${b[0]}</th>`).join('')}<th scope="col">Surveys</th></tr></thead><tbody>${rows.slice().reverse().map((r) => `<tr><td>${fmt.month(r.m)}</td>${r.p.map((v) => `<td class="${r.t < 30 ? 'low' : ''}">${r.t ? v.toFixed(1) + '%' : '–'}</td>`).join('')}<td>${fmt.count(r.t)}</td></tr>`).join('')}</tbody></table>`; return; }
-    host.innerHTML = ''; const w = host.clientWidth || 800, H = 220, L = 44, ih = H - 34, step = (w - L - 8) / rows.length, bw = Math.min(44, step * .7), s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Mix of answers by month. Use View as table for values.' }, host), y = (v) => 6 + (100 - v) / 100 * ih;
+    const m = SV(), B = BANDS[m], W = MIXW[m], host = $('c-dist'), mix = (x) => { const n = [0, 0, 0]; each(x.d.v, (j) => n[B.findIndex((b) => b[1](x.d.v, j))]++); const t = n[0] + n[1] + n[2]; return { m: x.m, n, t, p: n.map((v) => (t ? v / t * 100 : 0)) }; }, rows = TR.map(mix); cur.dist = rows;
+    const a = mix(NOW), b = WAS && mix(WAS); distChange(a, b, B, m); distHead(a, b, m);
+    $('t-dist').textContent = `${kpi(m).name}: ${W.q}`; $('s-dist').textContent = `Share of surveys that ${W.not}, monthly, ${span()} · ${W.rest}`; swap('dist', ['c-dist', 'lg-dist']);
+    $('n-dist').textContent = `${W.note} Gray changes are too small to tell apart from everyday ups and downs.`;
+    if (tbl.dist) { $('tbl-dist').innerHTML = `<table><thead><tr><th scope="col">Month</th><th scope="col">${esc(W.tot)}</th>${[1, 2, 0].map((j) => `<th scope="col">${B[j][0]}</th>`).join('')}<th scope="col">Surveys</th></tr></thead><tbody>${rows.slice().reverse().map((r) => `<tr><td>${fmt.month(r.m)}</td>${[r.p[1] + r.p[2], r.p[1], r.p[2], r.p[0]].map((v) => `<td class="${r.t < 30 ? 'low' : ''}">${r.t ? v.toFixed(1) + '%' : '–'}</td>`).join('')}<td>${fmt.count(r.t)}</td></tr>`).join('')}</tbody></table>`; return; }
+    // only the customers who weren't at the top: the scale starts at zero and ends a little above the highest month
+    const hi = Math.max(...rows.filter((r) => r.t >= 30).map((r) => r.p[1] + r.p[2]), 1), st = hi * 1.15 <= 30 ? 5 : hi * 1.15 <= 60 ? 10 : 20, top = Math.min(100, Math.ceil(hi * 1.15 / st) * st);
+    host.innerHTML = ''; const w = host.clientWidth || 800, H = 240, L = 44, T = 24, ih = H - T - 28, step = (w - L - 8) / rows.length, bw = Math.min(44, step * .7), s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `Share of surveys that ${W.not}, by month. Use View as table for values.` }, host), y = (v) => T + (top - v) / top * ih;
     const df = el('defs', {}, s), pt = el('pattern', { id: 'hx', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, df); el('rect', { width: 6, height: 6, style: 'fill:var(--surface)' }, pt); el('rect', { width: 3, height: 6, style: 'fill:var(--brand-purple)' }, pt);
-    const g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s); for (const t of [0, 25, 50, 75, 100]) { el('line', { x1: L, x2: w - 8, y1: y(t), y2: y(t) }, g); text(ax, L - 6, y(t) + 4, t + '%', '', 'end'); }
-    rows.forEach((r, i) => { const cx = L + (i + .5) * step; let base = 0; r.p.forEach((v, j) => { if (r.t) el('rect', { class: ['d0', 'd1', 'd2'][j], x: cx - bw / 2, width: bw, y: y(base + v), height: Math.max(0, y(base) - y(base + v)), ...(j === 2 ? { fill: 'url(#hx)' } : {}) }, s); base += v; });
-      if (w >= 560 || (TR.indexOf(NOW) - i) % 2 === 0) text(ax, cx, H - 8, fmt.axisMonth(r.m), r.m === S.m ? 'now' : '', 'middle');
-      const h = el('rect', { class: 'hit', x: cx - step / 2, y: 6, width: step, height: ih, tabindex: i === rows.length - 1 ? 0 : -1, role: 'img', 'aria-label': `${fmt.month(r.m)}: ${B.map((b, j) => `${b[0]} ${r.p[j].toFixed(1)}%`).join(', ')}` }, s); tip(h, () => `<b>${fmt.month(r.m)}</b><br>${B.map((b, j) => `${b[0]}: <b>${r.p[j].toFixed(1)}%</b>`).join('<br>')}<br><span class="muted">${fmt.count(r.t)} surveys${r.t < 30 ? ', low volume' : ''}</span>`); });
-    arrows(s); $('lg-dist').innerHTML = leg([['<rect class="d0" width="20" height="14"/>', B[0][0]], ['<rect class="d1" width="20" height="14"/>', B[1][0]], ['<rect fill="url(#hx)" width="20" height="14" style="stroke:var(--brand-purple)"/>', B[2][0]]]);
+    const g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s); for (let t = 0; t <= top + 1e-9; t += st) { el('line', { x1: L, x2: w - 8, y1: y(t), y2: y(t) }, g); text(ax, L - 6, y(t) + 4, t + '%', '', 'end'); }
+    rows.forEach((r, i) => { const cx = L + (i + .5) * step, now = r.m === S.m; let base = 0;
+      if (r.t) { [1, 2].forEach((j) => { const v = r.p[j]; el('rect', { class: j === 1 ? 'd1' : 'd2', x: cx - bw / 2, width: bw, y: y(base + v), height: Math.max(0, y(base) - y(base + v)), ...(j === 2 ? { fill: 'url(#hx)' } : {}) }, s); base += v; });
+        if (w >= 560 || now) text(ax, cx, y(base) - 6, base.toFixed(1) + '%', 'lab-tot' + (now ? ' now' : ''), 'middle'); }
+      if (w >= 560 || (TR.indexOf(NOW) - i) % 2 === 0) text(ax, cx, H - 8, fmt.axisMonth(r.m), now ? 'now' : '', 'middle');
+      const h = el('rect', { class: 'hit', x: cx - step / 2, y: T, width: step, height: ih, tabindex: i === rows.length - 1 ? 0 : -1, role: 'img', 'aria-label': `${fmt.month(r.m)}: ${(r.p[1] + r.p[2]).toFixed(1)}% ${W.not}. ${B[1][0]} ${r.p[1].toFixed(1)}%, ${B[2][0]} ${r.p[2].toFixed(1)}%` }, s);
+      tip(h, () => `<b>${fmt.month(r.m)}</b><br>${esc(W.tot)}: <b>${(r.p[1] + r.p[2]).toFixed(1)}%</b><br>${B[1][0]}: ${r.p[1].toFixed(1)}%<br>${B[2][0]}: ${r.p[2].toFixed(1)}%<br><span class="muted">${B[0][0]}: ${r.p[0].toFixed(1)}% · ${fmt.count(r.t)} surveys${r.t < 30 ? ', low volume' : ''}</span>`); });
+    arrows(s); $('lg-dist').innerHTML = leg([['<rect class="d1" width="20" height="14"/>', B[1][0]], ['<rect fill="url(#hx)" width="20" height="14" style="stroke:var(--brand-purple)"/>', B[2][0]]]);
   }
   // ---------- Themes ----------
   function themes(d) { const o = new Map(); let n = 0; each(d.v, (j) => { n++; const k = d.v.t[j]; CX.survey(o.get(k) || (o.set(k, CX.blank()), o.get(k)), d.v, j); }); return { o, n }; }
