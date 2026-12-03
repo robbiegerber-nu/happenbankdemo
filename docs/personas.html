@@ -30,6 +30,7 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
   .tile:hover { border-color: var(--text-muted); }
+  .cue { margin: 18px 0 0; font-size: 14px; color: var(--text-secondary); } .cue + .tiles { margin-top: 10px; }
   .tile.sel { border-color: var(--brand-blue); box-shadow: 0 0 0 1px var(--brand-blue); }
   .tile-top { display: flex; justify-content: space-between; gap: 6px; }
   .tile-top button.t { all: unset; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-primary); min-height: 24px; }
@@ -108,6 +109,7 @@
   <p class="note" id="loading">Loading customer data…</p>
   <div id="content" hidden>
     <p class="about" id="about"></p>
+    <p class="cue" id="tiles-cue"></p>
     <div class="tiles" id="tiles"></div>
     <p class="note">Identified customers only. Digital enrollment and persona are today's, in every quarter. Closed customer relationships aren't recorded, so the number of customers can only grow.</p>
     <section class="card" aria-labelledby="t-grp">
@@ -170,7 +172,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.12`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.13`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
@@ -200,6 +202,9 @@
     for (const k of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) $('f-' + k).value = S[k];
     cur.chips = ['p', 's', 'a', 'd'].filter((k) => S[k] !== '').map((k) => [k, k === 'd' ? `Digital: ${DIM.d.label(S.d).toLowerCase()}` : `${DIM[k].name}: ${DIM[k].label(S[k])}`]);
     const PL = { p: 'personas', s: 'segments', a: 'age bands', d: 'customers' };
+    const lc = (t) => (/^[A-Z]{2,}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+    Site.pickChip(S.metric ? { label: `Measure picked: ${K[S.metric].name}`, hint: S.metric === 'csat' ? 'Click × to clear it' : 'Click × to go back to customer satisfaction', aria: `Measure picked: ${K[S.metric].name}. The group table and trend charts show it. Remove: ${S.metric === 'csat' ? 'clear it' : 'go back to customer satisfaction'}`, clear: () => { S.metric = ''; go(); } } : null, 'metric');
+    $('tiles-cue').textContent = S.metric ? `Showing ${lc(K[S.metric].name)} in the group table and trend charts below. Click another card to change it.` : 'Click a card to show that measure in the group table and trend charts below. Until you do, they show customer satisfaction.';
     for (const k of ['p', 's', 'a', 'd']) Site.pickChip(S[k] !== '' ? { label: k === 'd' ? `Digital enrollment picked: ${DIM.d.label(S.d)}` : Site.pickLabel(DIM[k].name, PL[k], [DIM[k].label(S[k])]), hint: `Click × to see all ${PL[k]} again`, clear: () => { S[k] = ''; go(); } } : null, 'f-' + k);
     $('chips').innerHTML = '';
     const n = cur.chips.length + ['q', 'cmp'].filter((k) => S[k] !== DEF[k]).length; $('phone-f').textContent = n ? `Filters (${n})` : 'Filters';
