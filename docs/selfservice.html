@@ -28,7 +28,14 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
   .tile:hover { border-color: var(--text-muted); }
-  .tile.sel { border-color: var(--brand-blue); box-shadow: 0 0 0 1px var(--brand-blue); }
+  .tile.sel { border-color: var(--brand-blue); box-shadow: 0 0 0 1px var(--brand-blue); position: relative; background: color-mix(in srgb, var(--brand-blue) 6%, var(--surface)); }
+  /* the charted card points down at the chart, which has a matching blue top edge (as on Product Launch Impact) */
+  .tile.sel::after { content: ""; position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); border: 12px solid transparent; border-bottom: 0; border-top-color: var(--brand-blue); }
+  .tile:not(.sel) { transition: transform .12s, box-shadow .12s; } .tile:not(.sel):hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.1); } @media (prefers-reduced-motion: reduce) { .tile:not(.sel):hover { transform: none; } }
+  .cue { margin: 18px 0 0; font-size: 14px; color: var(--text-secondary); } .cue b { color: var(--text-primary); } #n-tiles { margin-top: 2px; } #n-tiles:empty { display: none; }
+  .card.charted { border-top: 3px solid var(--brand-blue); margin-top: 18px; } .card.charted .now { font-size: 12.5px; font-weight: 700; color: var(--brand-blue-hover); text-transform: uppercase; letter-spacing: .05em; }
+  /* the arrow only points at the chart when the cards are in one row */
+  @media (max-width: 1099px) { .tile.sel::after { display: none; } }
   .tile-top { display: flex; justify-content: space-between; gap: 6px; }
   .tile-top button.t { all: unset; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-primary); min-height: 24px; }
   .tile-top button.t:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 3px; border-radius: 4px; }
@@ -97,9 +104,11 @@
   <div class="chips" id="chips"></div>
   <p class="note" id="loading">Loading self-service data…</p>
   <div id="content" hidden>
-    <div class="tiles" id="tiles"></div>
+    <p class="cue" id="tiles-cue"></p>
     <p class="note" id="n-tiles"></p>
-    <section class="card" aria-labelledby="t-tr">
+    <div class="tiles" id="tiles"></div>
+    <section class="card charted" aria-labelledby="t-tr">
+      <div class="now">Charted</div>
       <div class="head"><div><h2 id="t-tr"></h2><div class="sub" id="s-tr"></div></div><div class="tools"><label class="toggle"><input type="checkbox" id="t-events" checked> Show events</label><button class="btn" id="csv-tr" type="button">Download CSV</button><button class="btn" id="tb-tr" type="button">View as table</button></div></div>
       <div class="axnote" id="ax-tr" hidden></div>
       <div class="chart" id="c-tr"></div><div class="legend" id="lg-tr"></div><div class="tbl" id="tbl-tr" tabindex="0" role="region" aria-label="Values by month" hidden></div>
@@ -152,7 +161,7 @@
     const full = i.months.filter((m) => lastDay(m) <= i.data_through); DEF.m = S.m = full[full.length - 1]; $('f-m').innerHTML = [...full].reverse().map((m) => `<option value="${m}">${fmt.month(m)}</option>`).join('');
     $('f-p').innerHTML = '<option value="">All</option>' + i.personas.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); $('f-c').innerHTML = i.channels.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
     const p = new URLSearchParams(location.search), one = (id, v) => v && [...$(id).options].some((o) => o.value === v); if (one('f-m', p.get('m'))) S.m = p.get('m'); else if (one('f-m', carried())) S.m = carried(); base = S.m; for (const k in SORT) $('f-' + k).innerHTML = Object.entries(SORT[k]).map(([v, o]) => `<option value="${v}">${o[0]}</option>`).join(''); for (const key of ['cmp', 'p', 'c', 'by', 'sh', 'tk', 'op']) if (one('f-' + key, p.get(key))) S[key] = p.get(key); if (p.get('scale') === 'zero') S.scale = 'zero'; if (METRICS.includes(p.get('metric'))) S.metric = p.get('metric');
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Self-service & channel shift v1.12`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Self-service & channel shift v1.13`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The self-service data could not be loaded. ' + e.message; }
@@ -199,7 +208,7 @@
   function change(m, a, b) { if (!b || a.val[m] == null || b.val[m] == null) return null; const c = fmt.change(a.val[m], b.val[m], F(m)), real = a.X[m] ? Q.beyond(...a.X[m], ...b.X[m]) : true; return c && { c, real, q: a.X[m] && real ? changeQuality(K[m], a.val[m], b.val[m], c) : 'neutral' }; }
   const arrow = (x) => (x.c.flat ? '– No change' : `${x.c.delta > 0 ? '▲' : '▼'} ${x.c.text}`);
   function renderTiles() {
-    const host = $('tiles'); host.innerHTML = '';
+    const host = $('tiles'); host.innerHTML = ''; const nm = S.metric === 'hours' ? 'Estimated agent hours avoided' : K[S.metric].name; $('tiles-cue').innerHTML = `<b>Click a card to chart it below.</b> Charting ${esc(/^.[a-z]/.test(nm) ? nm.charAt(0).toLowerCase() + nm.slice(1) : nm)} now.`;
     for (const m of METRICS) { const k = K[m], x = change(m, NOW, WAS), d = document.createElement('div'); d.className = 'tile' + (S.metric === m ? ' sel' : ''); const before = m === 'stuck' && NOW.done.k ? `${fmt.value(NOW.done.b7 / NOW.done.k * 100, 'pct')} contacted in the 7 days before` : 'No target';
       d.innerHTML = `<div class="tile-top"><button type="button" class="t" data-k="tile-${m}" aria-pressed="${S.metric === m}">${esc(k.name)}</button></div><div class="v">${fmt.value(NOW.val[m], k.format)}</div><div class="m">${before}</div>${x ? `<span class="chg ${x.q}">${Site.changeMark(x.q, `${arrow(x)} vs ${cmpName()}${k.format === 'count' && Site.perDay(NOW.val[m], Site.monthDays(NOW.m), WAS.val[m], Site.monthDays(WAS.m)) ? ` (${Site.perDay(NOW.val[m], Site.monthDays(NOW.m), WAS.val[m], Site.monthDays(WAS.m))})` : ''}`)}</span>${x.c.flat || !NOW.X[m] ? '' : `<div class="m">${x.real ? 'Beyond chance' : 'Within chance'}</div>`}` : ''}`;
       if (k.format === 'count') d.querySelector('.v').title = fmt.count(NOW.val[m]); d.querySelector('.tile-top').append(Site.infoButton(k)); d.addEventListener('click', (e) => { if (!e.target.closest('.info-btn') && S.metric !== m) { S.metric = m; S.m = base; go(); } }); host.append(d); }
@@ -216,7 +225,7 @@
   // ---------- Trend ----------
   function renderTrend() {
     const m = S.metric, k = K[m], st = m === 'stuck', tot = k.format === 'count', rows = TR.map((x, i) => ({ m: x.m, i, t: x.val[m], v: tot && x.val[m] != null ? x.val[m] / Site.monthDays(x.m) : x.val[m], b: st && x.done.k ? x.done.b7 / x.done.k * 100 : null, x })).filter((r) => r.v != null); cur.tr = rows;
-    $('t-tr').textContent = `${k.name} by month`; $('s-tr').textContent = `${k.short}, monthly, ${span()} · no target${tot ? ' · average per day, because months differ in length' : ''} · click a month to show it, again to undo`; swap('tr', ['c-tr', 'lg-tr']); $('ax-tr').hidden = true;
+    $('t-tr').textContent = `${k.name} by month`; $('s-tr').textContent = `Click another card above to chart it instead · ${k.short}, monthly, ${span()} · no target${tot ? ' · average per day, because months differ in length' : ''} · click a month to show it, again to undo`; swap('tr', ['c-tr', 'lg-tr']); $('ax-tr').hidden = true;
     if (tbl.tr) { $('tbl-tr').innerHTML = `<table><thead><tr><th scope="col">Month</th>${tot ? `<th scope="col">${esc(k.short)}</th><th scope="col">Average per day</th>` : `<th scope="col">${esc(k.short)}</th>`}${st ? '<th scope="col">7 days before</th>' : ''}${NOW.X[m] ? '<th scope="col">n</th>' : ''}</tr></thead><tbody>${rows.slice().reverse().map((r) => `<tr><td>${fmt.month(r.m)}</td>${tot ? `<td>${V(m, r.t)}</td>` : ''}<td>${V(m, r.v)}</td>${st ? `<td>${V(m, r.b)}</td>` : ''}${NOW.X[m] ? `<td>${fmt.count(r.x.X[m][1])}</td>` : ''}</tr>`).join('')}</tbody></table>`; return; }
     const host = $('c-tr'); host.innerHTML = ''; if (!rows.length) { host.textContent = 'No data for these filters.'; return; }
     const w = host.clientWidth || 800, narrow = w < 560, H = 260, G = { t: 40, r: 12, b: 28, l: 52 }, iw = w - G.l - G.r, ih = H - G.t - G.b, vs = rows.flatMap((r) => [r.v, ...(r.b == null ? [] : [r.b])]); const { a, b, edge } = Site.trendAxis(vs, k.format, S.scale === 'zero'), step = iw / TR.length, x = (i) => G.l + (i + .5) * step, y = (v) => G.t + (b - v) / (b - a) * ih;
