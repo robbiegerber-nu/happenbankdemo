@@ -53,6 +53,8 @@
   .rval { fill: var(--text-primary); font-size: 13px; font-family: var(--font); } .rsm { fill: var(--text-muted); font-size: 11px; font-family: var(--font); } .rline { stroke: var(--border); }
   .rbar { fill: var(--brand-blue); } .rall { fill: color-mix(in srgb, var(--brand-blue) 28%, transparent); } .rbad { fill: color-mix(in srgb, var(--off-wash) 16%, transparent); } .rbadt { fill: var(--off-ink); font-weight: 600; }
   .rfix { fill: var(--off-ink); } .rfixt { fill: #fff; font-size: 11px; font-weight: 700; font-family: var(--font); }
+  .hv0 { fill: color-mix(in srgb, var(--text-muted) 22%, transparent); } .hv1 { fill: color-mix(in srgb, var(--brand-blue) 30%, transparent); } .hv2 { fill: color-mix(in srgb, var(--brand-blue) 62%, transparent); } .hv3 { fill: var(--brand-purple); }
+  .hvin { fill: var(--text-primary); font-size: 12px; font-family: var(--font); } .hvin.w { fill: #fff; font-weight: 700; } .hvout { fill: var(--brand-purple); font-size: 13px; font-weight: 700; font-family: var(--font); } .hvall { fill: color-mix(in srgb, var(--brand-blue) 6%, transparent); }
   #tbl-rea td.bad { background: color-mix(in srgb, var(--off-wash) 16%, transparent); color: var(--off-ink); font-weight: 600; }
   tr.sel td { box-shadow: inset 0 2px 0 var(--brand-blue), inset 0 -2px 0 var(--brand-blue); }
   tr.faded td, tr.faded .name { color: var(--text-muted); font-weight: 400; }
@@ -136,8 +138,8 @@
       <div class="rhead" id="h-rea"></div><div class="chart" id="c-rea"></div><div class="legend" id="lg-rea"></div><div class="tbl" id="tbl-rea" tabindex="0" role="region" aria-label="Contact reasons" hidden></div><p class="note" id="n-rea"></p>
     </section>
     <section class="card wide-only" aria-labelledby="t-hv">
-      <div class="head"><div><h2 id="t-hv"></h2><div class="sub" id="s-hv"></div></div><div class="tools"><button class="btn" id="csv-hv" type="button">Download CSV</button></div></div>
-      <div class="tbl" id="tbl-hv"></div>
+      <div class="head"><div><h2 id="t-hv"></h2><div class="sub" id="s-hv"></div></div><div class="tools"><button class="btn" id="csv-hv" type="button">Download CSV</button><button class="btn" id="tb-hv" type="button">View as table</button></div></div>
+      <div class="rhead" id="h-hv"></div><div class="chart" id="c-hv"></div><div class="legend" id="lg-hv"></div><div class="tbl" id="tbl-hv" tabindex="0" role="region" aria-label="How often customers contact" hidden></div><p class="note" id="n-hv"></p>
     </section>
   </div>
 </main>
@@ -146,7 +148,7 @@
   'use strict';
   const { fmt, esc, showTip, hideTip, statusOf, STATUS_WORD, changeQuality } = Site, $ = (id) => document.getElementById(id), P = Personas, M = P.METRICS;
   Site.renderChrome('personas');
-  const DEF = { q: '', cmp: 'prior', p: '', s: '', a: '', d: '', metric: '', dim: 'p', sg: '', sr: '', scale: '' }, S = { ...DEF }, files = {}; let IDX, K, CELL, req = 0, cur = {}, NOW, WAS; const tbl = { tr: false, ch: false, rea: false };
+  const DEF = { q: '', cmp: 'prior', p: '', s: '', a: '', d: '', metric: '', dim: 'p', sg: '', sr: '', scale: '' }, S = { ...DEF }, files = {}; let IDX, K, CELL, req = 0, cur = {}, NOW, WAS; const tbl = { tr: false, ch: false, rea: false, hv: false };
   const metric = () => S.metric || 'csat';   // no tile picked: the cards below show customer satisfaction
   const get = async (u) => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ': ' + r.status); const b = new Uint8Array(await r.arrayBuffer()); return JSON.parse(b[0] === 0x1f && b[1] === 0x8b ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(b)); };
   const file = (u) => (files[u] ??= get(u).catch((e) => { delete files[u]; throw e; })), month = (m) => file(`data/dashboards/personas/${m}.json.gz`);
@@ -178,7 +180,7 @@
     DEF.q = S.q = i.quarters[i.quarters.length - 1]; $('f-q').innerHTML = [...i.quarters].reverse().map((q) => `<option value="${q}">${qName(q)}</option>`).join('');
     const opt = (id, rows) => { $(id).innerHTML = '<option value="">All</option>' + rows.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); }; opt('f-p', i.personas.map((x) => [x.id, x.name])); opt('f-s', Object.entries(i.names.s)); opt('f-a', Object.entries(i.names.a));
     const p = new URLSearchParams(location.search); for (const key of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) { const v = p.get(key); if (v && [...$('f-' + key).options].some((o) => o.value === v)) S[key] = v; } if (M.includes(p.get('metric'))) S.metric = p.get('metric'); if (p.get('scale') === 'zero') S.scale = 'zero'; for (const k of ['sg', 'sr']) S[k] = p.get(k) || '';
-    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.19`;
+    Site.setDataThrough(i.data_through); $('footer-generated').textContent = `Data through ${fmt.date(i.data_through)} · exported ${fmt.date(i.generated_at)}, ${fmt.time(i.generated_at)} CT · Customer & persona insights v1.20`;
     return update();
   }).catch(fail);
   function fail(e) { $('loading').hidden = false; $('loading').textContent = 'The customer data could not be loaded. ' + e.message; }
@@ -363,10 +365,41 @@
   }
   // ---------- Heavy users ----------
   function renderHeavy() {
-    const rows = [...groups().map(([id, t]) => ({ id, name: DIM[S.dim].label(id), t })), { name: allLabel(), t: cur.pool, all: true }]; cur.hv = rows;
-    $('t-hv').textContent = `How often customers contact, by ${DIM[S.dim].name.toLowerCase()}`; $('s-hv').textContent = `Customers by number of contacts in ${qName(S.q)}, all channels`;
+    const sh = (t) => { const c = t.cust || 0, f = (v) => (c ? v / c * 100 : 0); return { c, s: [f(c - (t.who || 0)), f(t.c1 || 0), f(t.c2 || 0), f(t.c4 || 0)], k: t.k ? (t.k4 || 0) / t.k * 100 : 0 }; };
+    const all = { name: allLabel(), t: cur.pool, all: true, ...sh(cur.pool) };
+    const rows = groups().map(([id, t]) => ({ id, name: DIM[S.dim].label(id), t, ...sh(t) })).filter((r) => r.c > 0).sort((x, y) => y.s[3] - x.s[3]); cur.hv = [...rows, all];
+    $('t-hv').textContent = `How often customers contact, by ${DIM[S.dim].name.toLowerCase()}`;
+    swap('hv', ['h-hv', 'c-hv', 'lg-hv']);
     const p = (a, b) => (b ? (a / b * 100).toFixed(1) + '%' : '–');
-    $('tbl-hv').innerHTML = `<table><thead><tr><th scope="col">${DIM[S.dim].name}</th><th scope="col">Customers</th><th scope="col">None</th><th scope="col">1 contact</th><th scope="col">2–3</th><th scope="col">4 or more</th><th scope="col">Share of contacts from the 4 or more</th></tr></thead><tbody>${rows.map(({ id, name, t, all }) => `<tr><td>${all ? `<b>${name}</b>` : head(esc(name), groupNote(S.dim, id))}</td><td>${fmt.count(t.cust || 0)}</td><td>${p((t.cust || 0) - (t.who || 0), t.cust)}</td><td>${p(t.c1 || 0, t.cust)}</td><td>${p(t.c2 || 0, t.cust)}</td><td>${p(t.c4 || 0, t.cust)}</td><td>${p(t.k4 || 0, t.k)}</td></tr>`).join('')}</tbody></table>`;
+    if (tbl.hv) {
+      $('s-hv').textContent = `Customers by number of contacts in ${qName(S.q)}, all channels · ranked by share contacting 4 or more times`; $('n-hv').textContent = '';
+      $('tbl-hv').innerHTML = `<table><thead><tr><th scope="col">${DIM[S.dim].name}</th><th scope="col">Customers</th><th scope="col">None</th><th scope="col">1 contact</th><th scope="col">2–3</th><th scope="col">4 or more</th><th scope="col">Contacts made by the 4 or more</th></tr></thead><tbody>${[all, ...rows].map(({ id, name, t, all: a }) => `<tr${a ? ' class="allrow"' : ''}><td>${a ? `<b>${name}</b>` : head(esc(name), groupNote(S.dim, id))}</td><td>${fmt.count(t.cust || 0)}</td><td>${p((t.cust || 0) - (t.who || 0), t.cust)}</td><td>${p(t.c1 || 0, t.cust)}</td><td>${p(t.c2 || 0, t.cust)}</td><td>${p(t.c4 || 0, t.cust)}</td><td>${p(t.k4 || 0, t.k)}</td></tr>`).join('')}</tbody></table>`;
+      return;
+    }
+    $('s-hv').textContent = `Share of customers by number of contacts, ${qName(S.q)}, all channels · ranked by share contacting 4 or more times`;
+    // Headline: whole sentences per grouping, so each can be translated as written.
+    const pc = (v) => (v > 0 && v < 1 ? v.toFixed(1) : Math.round(v)) + '%', top2 = rows.filter((r) => r.s[3] > all.s[3]).slice(0, 2).map((r) => r.name);
+    const plural = (n) => (/[^aeiou]y$/.test(n) ? n.slice(0, -1) + 'ies' : n + 's'), and = (xs) => xs.join(' and ');
+    const most = !top2.length || rows.length < 2 ? '' : S.dim === 'p' ? ` ${and(top2.map(plural))} have the most of these customers.` : S.dim === 's' ? ` The ${and(top2)} ${top2.length > 1 ? 'segments have' : 'segment has'} the most of these customers.` : S.dim === 'a' ? ` Customers aged ${and(top2)} include the most of them.` : ` Customers ${top2[0] === 'Enrolled' ? 'enrolled' : 'not enrolled'} in digital banking include more of them.`;
+    $('h-hv').innerHTML = !all.c ? 'No customers for this selection.' : !all.s[3] ? `No customers contacted us 4 or more times in ${qName(S.q)}.` : `<b>A few customers make many of ${allShown() ? 'the' : 'our'} contacts:</b> the ${pc(all.s[3])}${allShown() ? ' of these customers' : ''} who contacted us 4 or more times made ${pc(all.k)} of ${allShown() ? 'their' : 'all'} contacts.${esc(most)}`;
+    const host = $('c-hv'); host.innerHTML = ''; const w = host.clientWidth;
+    if (!w || !all.c) { $('lg-hv').innerHTML = ''; $('n-hv').textContent = ''; return; }
+    const L = 210, R = 200, rh = 34, list = [all, ...rows], H = list.length * rh + 30, x = (v) => L + v / 100 * (w - L - R - 56);
+    const sv = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Customers by number of contacts. Use View as table for values.' }, host);
+    text(sv, L, 14, 'Share of customers', 'rcol'); text(sv, w - 4, 14, 'Contacts made by the 4 or more', 'rcol', 'end');
+    list.forEach((r, i) => {
+      const y = 22 + i * rh + (i ? 6 : 0), mid = y + rh / 2;
+      if (r.all) el('rect', { class: 'hvall', x: 0, y, width: w, height: rh }, sv);
+      const lb = text(sv, L - 12, mid + 5, r.name, 'rname', 'end'), gn = r.all ? '' : groupNote(S.dim, r.id); if (r.all) lb.style.fontWeight = 700; if (gn) { lb.classList.add('lowv'); lb.setAttribute('tabindex', 0); lb.dataset.tip = gn; lb.setAttribute('aria-label', `${r.name}. ${gn}`); }
+      let b = 0; r.s.forEach((v, j) => { el('rect', { class: 'hv' + j, x: x(b), y: y + 7, width: Math.max(0, x(b + v) - x(b) - 1), height: rh - 14 }, sv); if (v >= 6) text(sv, x(b + v / 2), mid + 4, Math.round(v) + '%', 'hvin' + (j === 3 ? ' w' : ''), 'middle'); b += v; });
+      if (r.s[3] < 6) text(sv, x(100) + 8, mid + 5, r.s[3].toFixed(1) + '%', 'hvout');
+      const kt = text(sv, w - 4, mid + 5, r.k.toFixed(1) + '%', 'rval', 'end'); kt.style.fontSize = '14px'; if (!r.all && r.k > all.k) kt.style.fontWeight = 700;
+      const h = el('rect', { class: 'hit', x: L, y, width: w - L, height: rh, tabindex: i ? -1 : 0, role: 'img', 'aria-label': `${r.name}: no contacts ${r.s[0].toFixed(1)}%, 1 contact ${r.s[1].toFixed(1)}%, 2 to 3 ${r.s[2].toFixed(1)}%, 4 or more ${r.s[3].toFixed(1)}%; the 4 or more made ${r.k.toFixed(1)}% of contacts` }, sv);
+      tip(h, () => `<b>${esc(r.name)}</b><br>${fmt.count(r.c)} customers<br>No contacts: ${r.s[0].toFixed(1)}%<br>1 contact: ${r.s[1].toFixed(1)}%<br>2–3: ${r.s[2].toFixed(1)}%<br>4 or more: ${r.s[3].toFixed(1)}%<br>The 4 or more made ${r.k.toFixed(1)}% of ${r.all ? 'all' : 'this group’s'} contacts`);
+    });
+    arrows(sv);
+    $('lg-hv').innerHTML = leg([['<rect class="hv0" width="20" height="14"/>', 'No contacts'], ['<rect class="hv1" width="20" height="14"/>', '1 contact'], ['<rect class="hv2" width="20" height="14"/>', '2–3'], ['<rect class="hv3" width="20" height="14"/>', '4 or more']]);
+    $('n-hv').textContent = `Bold = the 4 or more made a bigger share of contacts than for ${allText()}. Point to a bar for its figures.`;
   }
   // ---------- Events ----------
   for (const k of ['q', 'cmp', 'p', 's', 'a', 'd', 'dim']) $('f-' + k).addEventListener('change', (e) => { S[k] = e.target.value; go(); });
@@ -377,9 +410,9 @@
   }
   $('tbl-grp').addEventListener('click', (e) => { const b = Site.rowButton(e, '[data-v]'); if (b) { S[S.dim] = S[S.dim] === b.dataset.v ? '' : b.dataset.v; go(); } });
   for (const [k, draw] of [['sg', () => renderGroups()], ['sr', () => renderReasons()]]) $('f-' + k).addEventListener('change', (e) => { S[k] = e.target.selectedIndex ? e.target.value : ''; writeUrl(); draw(); });
-  $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); tbl.tr = tbl.ch = tbl.rea = false; go(); }); $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
+  $('f-reset').addEventListener('click', () => { Object.assign(S, DEF); tbl.tr = tbl.ch = tbl.rea = tbl.hv = false; go(); }); $('copy-link').addEventListener('click', (e) => Site.copyLink(e.currentTarget));
   $('phone-f').addEventListener('click', (e) => { const o = $('ctls').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); });
-  $('tb-tr').addEventListener('click', () => { tbl.tr = !tbl.tr; renderTrend(); }); $('tb-ch').addEventListener('click', () => { tbl.ch = !tbl.ch; renderChannels(); }); $('tb-rea').addEventListener('click', () => { tbl.rea = !tbl.rea; renderReasons(); });
+  $('tb-tr').addEventListener('click', () => { tbl.tr = !tbl.tr; renderTrend(); }); $('tb-ch').addEventListener('click', () => { tbl.ch = !tbl.ch; renderChannels(); }); $('tb-rea').addEventListener('click', () => { tbl.rea = !tbl.rea; renderReasons(); }); $('tb-hv').addEventListener('click', () => { tbl.hv = !tbl.hv; renderHeavy(); });
   const csv = (n, w, h, r) => Site.downloadCsv(`personas_${n}`, IDX.data_through, `Customer and persona insights · ${w} · ${qName(S.q)} · filters: ${cur.chips.map((c) => c[1]).join('; ') || 'none'} · data through ${IDX.data_through}`, h, r);
   $('csv-grp').addEventListener('click', () => csv('groups', 'by ' + DIM[S.dim].name + ', ' + cur.grpBy, ['group', 'customers', ...M.flatMap((m) => [m, m + '_n']), metric() + '_gap_from_mix'], cur.grp.map((r) => [r.name, r.t.cust, ...M.flatMap((m) => [P.value(m, r.t), P.n(m, r.t)]), r.mix])));
   $('csv-tr').addEventListener('click', () => csv('trend', K[cur.trend.m].name + ' by ' + cur.trend.unit.toLowerCase(), [cur.trend.unit.toLowerCase(), ...cur.trend.rows.map((r) => r.name), 'all_shown'], cur.trend.per.map((pp, i) => [pp.id, ...cur.trend.rows.map((r) => r.pts[i].v), cur.trend.all[i]]).reverse()));
