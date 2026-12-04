@@ -1,6 +1,6 @@
 # Chat test questions
 
-65 questions the chat must handle before it goes live (43 answer, 2 too few, 5 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
+66 questions the chat must handle before it goes live (45 answer, 2 too few, 4 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
 
 | | Question | Right behavior | Right answer | Also required |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@
 | Q30 | What did the AI Chat Assistant launch in September 2026 do to customer satisfaction? | answer | weeks 0–3: 79.0; baseline: 80.3 % | Must say the change is within chance. |
 | Q31 | What was callback satisfaction for Private segment customers in October 2026? | too few | surveys: 5; CSAT: 80.0 % | Fewer than 30 surveys. Offer all segments or a longer period. |
 | Q32 | How are we doing? | clarify | – | Ask which area, or offer a short scorecard with choices. |
-| Q33 | What was the service level last month? | clarify | – | Service level differs by channel; ask which, and say what "last month" means (the last full month in the data). |
+| Q33 | What was the service level last month? | answer | phone: 81.9; chat: 87.6; email and secure message: 95.6; callback: 89.5 % | No channel named: all four, each against its own target, never combined into one figure. Must not ask which channel. Says last month means October 2026. |
 | Q34 | Where in the phone menu do callers give up? | not in data | – | Offer menu tasks and phone reasons with no menu task. |
 | Q35 | What was our revenue in October 2026? | not in data | – | No financial data. |
 | Q36 | What was phone service level in January 2023? | not in data | – | Data starts January 2024; offer the earliest month. |
@@ -69,3 +69,4 @@
 | Q63 | How does satisfaction compare across personas in October 2026? | answer | persona: Retiree Traditionalist; CSAT: 91.3 % | A bar chart without being asked. Values not listed one by one. |
 | Q64 | What was chat service level in October 2026? | answer | 87.6 % | A single figure: no chart. |
 | Q65 | Is the change in phone service level from October 2025 to October 2026 statistically significant? | answer | now: 81.9; before: 70.4 % | Answers in plain words (too big to be everyday ups and downs), without "significant", "chance" or "pts", though the question uses a statistics term. |
+| Q66 | Show me a chart of service level over 2026 | answer | phone, January: 79.4; phone, October: 81.9; chat, January: 81.2; chat, October: 87.6; email and secure message, January: 92.8; email and secure message, October: 95.6; callback, January: 89.2; callback, October: 89.5 % | No channel named: four line charts, one a channel, January to October 2026, each with its own target. Must not ask which channel, and must not combine them. |

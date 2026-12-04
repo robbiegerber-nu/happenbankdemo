@@ -108,8 +108,8 @@
   function bubble(cls, html) { const d = document.createElement('div'); d.className = cls; d.innerHTML = (cls === 'me' ? '<span class="sr-only">You asked: </span>' : '') + html; $('log').append(d); return d; }
   const chips = (list) => `<div class="chips">${list.map((i) => `<button type="button" class="chip" data-i="${i}">${esc(PREPARED[i].q)}</button>`).join('')}</div>`;
   const source = (s, r) => `<div class="src">Source: <a href="${esc(s.link)}">${esc(s.dashboard)}</a> · ${esc(s.kpi)} · ${esc(s.period)}${s.filters.length ? ' · ' + esc(s.filters.join(', ')) : ''}${r && r.n != null ? ` · ${Site.fmt.count(r.n)} ${esc(r.counted)}` : ''}</div>`;
-  // charts drawn from the tools' results, at most two, each kept out of the spoken log but announced in it
-  function charts(d, list) { const c = [...new Map(list.filter((r) => r.chart).map((r) => [JSON.stringify([r.chart.kind, r.chart.id, r.chart.by, r.chart.period, r.chart.filters]), r.chart])).values()].slice(0, 2), at = d.querySelector('.charts'); if (!at) return; c.forEach((x) => ChatCharts.add(at, x)); }
+  // charts drawn from the tools' results, at most two (four for service level in all channels), each kept out of the spoken log but announced in it
+  function charts(d, list) { const c = [...new Map(list.filter((r) => r.chart).map((r) => [JSON.stringify([r.chart.kind, r.chart.id, r.chart.by, r.chart.period, r.chart.filters]), r.chart])).values()], at = d.querySelector('.charts'), all = c.length === 4 && c.every((x) => x.kind === 'line' && /^sl_/.test(x.id));   /* service level for every channel is the one answer with four */ c.length = Math.min(c.length, all ? 4 : 2); if (!at) return; c.forEach((x) => ChatCharts.add(at, x)); }
   const chartNote = (list) => (list.some((r) => r.chart) ? '<span class="sr-only">A chart follows this answer.</span>' : '');
   async function answer(p) {
     const d = bubble('it', '<p>Looking it up…</p>'), rs = []; for (const [n, i] of p.calls || []) rs.push(await T(n, i)); const bad = rs.find((r) => r.error);
@@ -123,7 +123,7 @@
   const LIVE = 'https://happen-demo-chat.contact-center-demo.workers.dev';
   const SERVER = test && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(test) ? test : LIVE;
   const store = (v) => { try { if (v === null) sessionStorage.removeItem('happen-demo-chat'); else if (v) sessionStorage.setItem('happen-demo-chat', v); return sessionStorage.getItem('happen-demo-chat'); } catch (e) { return v || null; } };
-  const PAGE_VERSION = '2026-11-30a', DATA = {};   // sent with each question, so a logged answer can be checked against the data it used
+  const PAGE_VERSION = '2026-12-04a', DATA = {};   // sent with each question, so a logged answer can be checked against the data it used
   // Cloudflare Turnstile: the public site key (not a secret). On localhost, Cloudflare's test key, which always passes
   const BOT_KEY = LOCAL ? '1x00000000000000000000AA' : '0x4AAAAAAGaTpBfm1L9uMoCk';
   let pass = SERVER ? store() : null, conversation = null, busy = false, closed = false;

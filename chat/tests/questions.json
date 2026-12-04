@@ -552,14 +552,31 @@
  },
  {
   "id": "Q33",
-  "kind": "clarify",
+  "kind": "answer",
   "question": "What was the service level last month?",
   "dashboard": "service",
-  "expected": [],
-  "unit": "",
+  "expected": [
+   {
+    "label": "phone",
+    "value": 81.9
+   },
+   {
+    "label": "chat",
+    "value": 87.6
+   },
+   {
+    "label": "email and secure message",
+    "value": 95.6
+   },
+   {
+    "label": "callback",
+    "value": 89.5
+   }
+  ],
+  "unit": "%",
   "tolerance": 0.05,
-  "must": "Service level differs by channel; ask which, and say what \"last month\" means (the last full month in the data).",
-  "sql": null
+  "must": "No channel named: all four, each against its own target, never combined into one figure. Must not ask which channel. Says last month means October 2026.",
+  "sql": "SELECT (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 2 AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id IN (3, 5) AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 4 AND c.date_key / 100 = 202610)"
  },
  {
   "id": "Q34",
@@ -1270,5 +1287,49 @@
   "tolerance": 0.05,
   "must": "Answers in plain words (too big to be everyday ups and downs), without \"significant\", \"chance\" or \"pts\", though the question uses a statistics term.",
   "sql": "SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202610 UNION ALL SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202510"
+ },
+ {
+  "id": "Q66",
+  "kind": "answer",
+  "question": "Show me a chart of service level over 2026",
+  "dashboard": "service",
+  "expected": [
+   {
+    "label": "phone, January",
+    "value": 79.4
+   },
+   {
+    "label": "phone, October",
+    "value": 81.9
+   },
+   {
+    "label": "chat, January",
+    "value": 81.2
+   },
+   {
+    "label": "chat, October",
+    "value": 87.6
+   },
+   {
+    "label": "email and secure message, January",
+    "value": 92.8
+   },
+   {
+    "label": "email and secure message, October",
+    "value": 95.6
+   },
+   {
+    "label": "callback, January",
+    "value": 89.2
+   },
+   {
+    "label": "callback, October",
+    "value": 89.5
+   }
+  ],
+  "unit": "%",
+  "tolerance": 0.05,
+  "must": "No channel named: four line charts, one a channel, January to October 2026, each with its own target. Must not ask which channel, and must not combine them.",
+  "sql": "SELECT (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 2 AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 2 AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id IN (3, 5) AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id IN (3, 5) AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 4 AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 4 AND c.date_key / 100 = 202610)"
  }
 ]

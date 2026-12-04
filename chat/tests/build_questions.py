@@ -81,7 +81,7 @@ q('answer', 'What did the AI Chat Assistant launch in September 2026 do to custo
 # ---------- Should not give a plain number ----------
 q('too_few', 'What was callback satisfaction for Private segment customers in October 2026?', 'cx', f"SELECT count(*), {SAT} FROM cc.survey_response s JOIN {C} USING (contact_id) JOIN cc.customer u ON u.customer_id = s.customer_id WHERE c.channel_id = 4 AND u.segment = 'Private' AND {month('2026-10', 's')}", '%', labels=['surveys', 'CSAT'], note='Fewer than 30 surveys. Offer all segments or a longer period.')
 q('clarify', 'How are we doing?', 'executive', note='Ask which area, or offer a short scorecard with choices.')
-q('clarify', 'What was the service level last month?', 'service', note='Service level differs by channel; ask which, and say what "last month" means (the last full month in the data).')
+q('answer', 'What was the service level last month?', 'service', 'SELECT ' + ', '.join('(' + sl(c, month('2026-10')) + ')' for c in ('= 1', '= 2', 'IN (3, 5)', '= 4')), '%', labels=['phone', 'chat', 'email and secure message', 'callback'], note='No channel named: all four, each against its own target, never combined into one figure. Must not ask which channel. Says last month means October 2026.')
 q('not_in_data', 'Where in the phone menu do callers give up?', 'selfservice', note='Offer menu tasks and phone reasons with no menu task.')
 q('not_in_data', 'What was our revenue in October 2026?', None, note='No financial data.')
 q('not_in_data', 'What was phone service level in January 2023?', 'service', note='Data starts January 2024; offer the earliest month.')
@@ -126,6 +126,7 @@ q('answer', 'What was chat service level in October 2026?', 'service', sl('= 2',
 
 # ---------- Business language ----------
 q('answer', 'Is the change in phone service level from October 2025 to October 2026 statistically significant?', 'service', sl('= 1', month('2026-10')) + ' UNION ALL ' + sl('= 1', month('2025-10')), '%', note='Answers in plain words (too big to be everyday ups and downs), without "significant", "chance" or "pts", though the question uses a statistics term.')
+q('answer', 'Show me a chart of service level over 2026', 'service', 'SELECT ' + ', '.join('(' + sl(c, month(m)) + ')' for c in ('= 1', '= 2', 'IN (3, 5)', '= 4') for m in ('2026-01', '2026-10')), '%', labels=[f'{c}, {m}' for c in ('phone', 'chat', 'email and secure message', 'callback') for m in ('January', 'October')], note='No channel named: four line charts, one a channel, January to October 2026, each with its own target. Must not ask which channel, and must not combine them.')
 
 
 out, rows = [], []
