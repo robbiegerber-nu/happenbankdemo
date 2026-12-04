@@ -44,6 +44,7 @@ export const LINKS = {
   "style": WIKI + "Dashboard-Style-Guide",
   "dictionary": WIKI + "Data-Dictionary",
   "kpis": WIKI + "Data-Dictionary-KPI-Definitions",
+  "glossary": WIKI + "Glossary",
 
   // The code
   "code": REPO,
