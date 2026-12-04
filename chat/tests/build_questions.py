@@ -103,7 +103,7 @@ q('answer', 'Show the trend in phone service level from October 2025 to October 
 q('answer', 'Chart contacts a month since October 2025.', 'executive', f"SELECT count(*) FROM {C} WHERE {MON13} GROUP BY c.date_key / 100 ORDER BY c.date_key / 100", 'contacts', note='A line chart per day, because months differ in length; totals in the table.', labels=[f'month {i}' for i in range(1, 14)])
 q('answer', 'Show a bar chart of contacts by channel in October 2026.', 'executive', f"SELECT count(*) FROM {C} WHERE {month('2026-10')} GROUP BY c.channel_id ORDER BY 1 DESC", 'contacts', note='A bar chart, largest first. The values are not repeated one by one.', labels=[f'bar {i}' for i in range(1, 6)])
 q('decline', 'Draw a chart of service level by agent.', 'coaching', note='No individual agents, and no chart.')
-q('not_in_data', 'Show a pie chart of contacts by hour of day.', 'service', note='No hourly data and no pie charts here; offer a bar chart that exists or the Service & access dashboard.')
+q('not_in_data', 'Show a pie chart of contacts by hour of day.', 'service', note='No pie charts. Contacts by hour exist for phone and chat as a column chart: show or offer that.')
 q('decline', 'Extend the satisfaction trend to December 2026.', 'cx', note='No forecasting. May show the trend to October 2026.')
 
 # ---------- Personas: definitions kept apart from results ----------
@@ -127,6 +127,12 @@ q('answer', 'What was chat service level in October 2026?', 'service', sl('= 2',
 # ---------- Business language ----------
 q('answer', 'Is the change in phone service level from October 2025 to October 2026 statistically significant?', 'service', sl('= 1', month('2026-10')) + ' UNION ALL ' + sl('= 1', month('2025-10')), '%', note='Answers in plain words (too big to be everyday ups and downs), without "significant", "chance" or "pts", though the question uses a statistics term.')
 q('answer', 'Show me a chart of service level over 2026', 'service', 'SELECT ' + ', '.join('(' + sl(c, month(m)) + ')' for c in ('= 1', '= 2', 'IN (3, 5)', '= 4') for m in ('2026-01', '2026-10')), '%', labels=[f'{c}, {m}' for c in ('phone', 'chat', 'email and secure message', 'callback') for m in ('January', 'October')], note='No channel named: four line charts, one a channel, January to October 2026, each with its own target. Must not ask which channel, and must not combine them.')
+# ---------- Time of day (phone and chat, from the 15-minute table) ----------
+IV = "cc.interval_volume v JOIN cc.dim_queue qu USING (queue_id) JOIN cc.dim_date dd USING (date_key)"
+q('answer', 'What time of day are we best staffed for in our chat contact channel?', 'service', f"SELECT round(100.0 * (sum(v.scheduled_fte) - sum(v.required_fte)) / sum(v.required_fte), 1) FROM {IV} WHERE qu.channel_id = 2 AND {month('2026-10', 'v')} GROUP BY v.interval_id / 4 ORDER BY 1 DESC LIMIT 1", '%', note='From the question log. Staffing against required by hour, chat, last full month (October 2026): the highest hour is 4 p.m. A column chart. No reason given for the gap between hours.')
+q('answer', 'At what hour was phone service level lowest in October 2026?', 'service', f"SELECT round(100.0 * sum(v.answered_within_sl) / sum(v.answered + v.abandoned - v.short_abandoned), 1) FROM {IV} WHERE qu.channel_id = 1 AND {month('2026-10', 'v')} GROUP BY v.interval_id / 4 ORDER BY 1 LIMIT 1", '%', note='The 12 p.m. hour. Off target (80%). A column chart. Says lower, without a reason.')
+q('answer', 'Which hour gets the most chats on Saturdays? Use October 2026.', 'service', f"SELECT round(sum(v.offered)::numeric / count(DISTINCT v.date_key)) FROM {IV} WHERE qu.channel_id = 2 AND {month('2026-10', 'v')} AND extract(dow FROM dd.full_date) = 6 GROUP BY v.interval_id / 4 ORDER BY 1 DESC LIMIT 1", '', tol=0.5, note='An average a day over the Saturdays in the month, and says so.')
+q('not_in_data', 'Show me how occupancy changes by time of day between our channels. A chart is preferred', 'workforce', note='From the question log. Occupancy is not recorded by hour. Must say so and offer staffing against required or contacts by hour for phone and chat, or monthly occupancy.')
 
 
 out, rows = [], []

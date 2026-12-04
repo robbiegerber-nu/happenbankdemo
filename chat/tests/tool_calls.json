@@ -44,5 +44,8 @@
  "Q61": ["launch_impact", {"launch": "student checking account"}, "error"],
  "Q63": ["breakdown", {"metric": "csat", "by": "persona", "from": "2026-10"}, ["rows.0.name", "rows.0.raw"]],
  "Q64": ["get_metric", {"metric": "sl_chat", "from": "2026-10"}, ["raw"]],
- "Q65": ["get_metric", {"metric": "sl_phone", "from": "2026-10", "compare_from": "2025-10"}, ["raw", "comparison.raw"], {"comparison.clear_difference": true, "comparison.reading": "improved; the change is too big to be everyday ups and downs"}]
+ "Q65": ["get_metric", {"metric": "sl_phone", "from": "2026-10", "compare_from": "2025-10"}, ["raw", "comparison.raw"], {"comparison.clear_difference": true, "comparison.reading": "improved; the change is too big to be everyday ups and downs"}],
+ "Q67": ["time_of_day", {"measure": "staffing", "channel": "Chat", "from": "2026-10"}, ["hours.9.raw"], {"highest": "+56.5% at 4 p.m.", "hours.9.status": "On target"}],
+ "Q68": ["time_of_day", {"measure": "service_level", "channel": "Phone", "from": "2026-10"}, ["hours.5.raw"], {"lowest": "71.6% at 12 p.m.", "hours.5.status": "Off target", "whole_period.value": "81.9%"}],
+ "Q69": ["time_of_day", {"measure": "contacts", "channel": "Chat", "from": "2026-10", "day": "Saturday"}, ["hours.5.raw"], {"hours.5.value_is": "average a day", "open_days": 5}]
 }

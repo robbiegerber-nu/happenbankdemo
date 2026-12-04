@@ -1,7 +1,7 @@
 /* The tools the dashboard chat may use. Each one runs the dashboards' own calculations on the dashboards' own data, so an
    answer is the number the dashboard shows. Every result says what it covers, how many records it rests on, whether that is
    too few, whether a change is more than everyday ups and downs, and which dashboard to open. No page code and no AI here.
-   Needs cx.js, drivers.js, workforce.js, selfservice.js, launch.js and Site (formatting and status rules). */
+   Needs cx.js, drivers.js, workforce.js, selfservice.js, launch.js, service.js and Site (formatting and status rules). */
 (function (root) {
   'use strict';
   const DASH = 'data/dashboards/', files = {};
@@ -210,7 +210,46 @@
   async function describe_data(a) {
     await load(); const one = a && a.metric ? [a.metric] : Object.keys(M);
     return { full_months: `${Site.fmt.month(names.months[0])} to ${Site.fmt.month(names.months[names.months.length - 1])}`, data_through: Site.fmt.date(names.through), metrics: one.map((id) => { const { engine, kpi } = metric(id); return { id, name: kpi.name, definition: kpi.definition, formula: kpi.formula, target: kpi.target == null ? 'no target' : kpi.targetLabel, filters: DIMS[engine], ...(id === 'complaints' ? { also_split_by: SPLIT.cx } : {}) }; }), launches: names.la.launches.map((l) => `${l.name} (${Site.fmt.date(l.date)})`), events: (await file('events.json')).events.filter((e) => e.span === 'Period').map((e) => `${e.name} (${Site.fmt.date(e.start)} – ${Site.fmt.date(e.end)})`),
-      not_available: ['Days, weeks and times of day (see the Service & access and Workforce dashboards)', 'Individual agents or customers (personas are groups, so they are available)', 'Forecasts', 'Revenue, balances or any financial results', 'Definitions of the customer segments: only their names are recorded (personas do have profiles: use describe_personas)', 'Where in the phone menu a caller gave up', 'Anything before January 2024', 'Anything about the real Happen Bank: all data is simulated'] };
+      not_available: ['Single days and weeks (see the Service & access and Workforce dashboards)', 'By hour of day: anything except phone and chat contacts, service level, speed of answer, abandon rate and staffing against required (use time_of_day for those). Occupancy, adherence, handle time and satisfaction are not recorded by hour', 'Individual agents or customers (personas are groups, so they are available)', 'Forecasts', 'Revenue, balances or any financial results', 'Definitions of the customer segments: only their names are recorded (personas do have profiles: use describe_personas)', 'Where in the phone menu a caller gave up', 'Anything before January 2024', 'Anything about the real Happen Bank: all data is simulated'] };
+  }
+  // ---------- Time of day: the Service & access page's own 15-minute rows, added up by hour. Phone and chat only ----------
+  const TOD = { service_level: 'sl', speed_of_answer: 'asa', abandon_rate: 'abandon', contacts: 'volume', staffing: 'staffing' }, DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const TODN = { sl: 'eligible contacts', asa: 'answered contacts', abandon: 'contacts offered', volume: null, staffing: null };
+  const hourName = (h) => `${h % 12 || 12} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+  function todKpi(m, ch) {
+    const n = ch.name.toLowerCase(), k = names.kpi;
+    if (m === 'sl') return k[ch.id === 1 ? 'sl_phone' : 'sl_chat'];
+    if (m === 'asa') return ch.id === 2 ? { ...k.asa_phone, name: 'Average speed of answer, chat', short: 'ASA, chat', target: 60, watch: 75, targetLabel: '≤ 60 s', definition: 'Average time answered chats waited in the queue before reaching an agent.' } : k.asa_phone;
+    if (m === 'abandon') return { ...k.abandon, name: 'Abandon rate, ' + n, short: 'Abandon rate, ' + n, target: null, definition: `Share of ${ch.id === 2 ? 'chats' : 'phone calls'} where the customer left before reaching an agent.` };
+    if (m === 'staffing') return { ...k.staffing, name: 'Staffing vs required, ' + n, short: 'Staffing gap, ' + n, definition: `How far scheduled ${n} staff were above (+) or below (−) the staff needed to meet service level.` };
+    return { ...k.volume, name: ch.name + ' contacts', short: 'Contacts, ' + n, definition: `All ${n} contacts customers started. No target.` };
+  }
+  async function time_of_day(a) {
+    await load(); const m = TOD[a.measure]; if (!m) fail(`Choose one of: ${Object.keys(TOD).join(', ')}. Occupancy, adherence, handle time and satisfaction are not recorded by time of day.`);
+    const si = await file('service/index.json'), ch = si.channels.find((c) => c.live && norm(c.name) === norm(a.channel || ''));
+    if (!ch) fail('Time of day is available for Phone and Chat only. Give the channel as Phone or Chat. For both, ask once for each.');
+    const day = a.day == null || a.day === '' ? null : a.day === 'Weekdays' ? [1, 2, 3, 4, 5] : DAYS.includes(a.day) ? [DAYS.indexOf(a.day)] : fail(`Give the day as Weekdays or one of: ${DAYS.join(', ')}.`);
+    const ms = period(a.from, a.to, 'period', 3), qs = new Set(si.queues.filter((q) => q.channel === ch.id).map((q) => q.id)), kpi = todKpi(m, ch), by = new Map(), all = Service.empty(), open = new Map(), days = new Set();
+    for (const f of await Promise.all(ms.map((x) => file(`service/${x}.json.gz`)))) {
+      const c = f.cols, [y, mo] = f.m.split('-').map(Number);
+      for (let j = 0; j < c.i.length; j++) {
+        if (!qs.has(c.q[j]) || (day && !day.includes(new Date(Date.UTC(y, mo - 1, c.d[j])).getUTCDay()))) continue;
+        const h = c.i[j] >> 2; let p = by.get(h); if (!p) { by.set(h, (p = Service.empty())); open.set(h, new Set()); }
+        for (const k of Service.KEYS) { p[k] += c[k][j]; all[k] += c[k][j]; }
+        if (c.o[j] > 0 || c.r[j] > 0) { open.get(h).add(f.m + '-' + c.d[j]); days.add(f.m + '-' + c.d[j]); }
+      }
+    }
+    const count = m === 'volume', V = (v) => Site.fmt.value(v, kpi.format, true), aimed = kpi.target != null;
+    const rows = [...by].sort((x, y) => x[0] - y[0]).map(([h, p]) => { const v = Service.value(m, p), n = Service.n(m, p), d = open.get(h).size; if (v == null || !d || (count && !v)) return null; const few = !count && n < kpi.minN, raw = count ? v / d : v;
+      return { hour: hourName(h), h, value: count ? Site.fmt.count(Math.round(raw)) : V(v), raw, ...(count ? { value_is: 'average a day', total: Site.fmt.count(v), raw_total: v, days: d } : {}), ...(TODN[m] ? { n: Math.round(n) } : {}), too_few: few, ...(aimed && !few ? { status: Site.STATUS_WORD[Site.statusOf(kpi, v)] } : {}) }; }).filter(Boolean);
+    const ok = rows.filter((r) => !r.too_few); if (ok.length < 3) fail('There are too few records by hour for that selection. Offer more months or all days.');
+    const hi = ok.reduce((x, r) => (r.raw > x.raw ? r : x)), lo = ok.reduce((x, r) => (r.raw < x.raw ? r : x)), whole = Service.value(m, all);
+    const src = { dashboard: 'Service & access operations (shows its latest days, so its figures can differ)', link: `service.html?ch=${ch.id}&metric=${m}`, kpi: kpi.name + ' by hour of day', period: label(ms), filters: ['channel: ' + ch.name, ...(a.day ? ['days: ' + a.day] : [])], definition: kpi.definition };
+    const out = { metric: kpi.name, by: 'hour of day', channel: ch.name, days: a.day || 'every open day', open_days: days.size, hours: rows.map(({ h, ...r }) => r),
+      target: aimed ? kpi.targetLabel : m === 'abandon' ? 'set for phone and chat together, not for one channel' : 'this KPI has no target', ...(aimed ? { hours_on_target: `${ok.filter((r) => r.status === Site.STATUS_WORD.good).length} of ${ok.length}` } : {}), ...(TODN[m] ? { counted: TODN[m], minimum_n: kpi.minN } : {}),
+      higher_is: { higher: 'better', lower: 'worse' }[kpi.better] || 'neither better nor worse', highest: `${hi.value} at ${hi.hour}`, lowest: `${lo.value} at ${lo.hour}`, whole_period: count ? { total: Site.fmt.count(whole), raw: whole } : { value: V(whole), raw: whole },
+      note: 'The page shows these hours as a column chart, earliest first. Each hour is the 60 minutes that start then, in the contact center’s own time. Hours were not tested against everyday ups and downs: say which are higher or lower, never why, and do not call a gap between hours real.', source: src };
+    return withChart(out, { kind: 'col', id: 'hour-' + m + '-' + ch.id, kpi, by: 'hour of day', order: count ? 'Average a day, earliest first' : 'Earliest first', groups: rows.length, target: aimed ? kpi.target : null, counted: TODN[m], through: names.through, period: label(ms), filters: src.filters, rows: rows.map((r) => ({ name: r.hour, v: r.too_few ? null : r.raw, text: r.value, share: '', n: r.n, few: r.too_few })) });
   }
   const str = (d, e) => ({ type: 'string', description: d, ...(e ? { enum: e } : {}) }), MON = 'Month as YYYY-MM', FIL = { type: 'object', description: 'Filters by name, e.g. {"channel":"Phone","persona":"Credit Builder"}. Allowed names depend on the metric; describe_data lists them.', properties: Object.fromEntries([...new Set(Object.values(DIMS).flat())].map((d) => [d, { type: 'string' }])), additionalProperties: false };
   const obj = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -218,6 +257,7 @@
     { name: 'get_metric', description: 'One KPI for a month or range of months, with its target, status, number of records and, if a comparison period is given, the change and whether it is too big to be everyday ups and downs.', input_schema: obj({ metric: str('KPI id', Object.keys(M)), from: str(MON), to: str(MON + '. Leave out for a single month'), filters: FIL, compare_from: str(MON + ' to compare with'), compare_to: str(MON) }, ['metric', 'from']), run: get_metric },
     { name: 'breakdown', description: 'One KPI split by a dimension, highest or lowest first. Groups with too few records come last and must not be ranked.', input_schema: obj({ metric: str('KPI id', Object.keys(M)), by: str('Dimension', [...new Set([...Object.values(DIMS).flat(), ...SPLIT.cx])]), from: str(MON), to: str(MON), filters: FIL, order: str('Order', ['highest', 'lowest']), limit: { type: 'integer', description: 'Rows, 1 to 15' }, chart: { type: 'boolean', description: 'The page shows the rows as a bar chart when three or more groups can be drawn. Set false only for a list where a chart would not help. Never drawn for teams, sites or agent groups' } }, ['metric', 'by', 'from']), run: breakdown },
     { name: 'trend', description: 'One KPI month by month, shown on the page as a line chart, with the highest and lowest month and whether the change from the first month to the last is too big to be everyday ups and downs. At least 3 months; service level, speed of answer, abandon rate, contacts, handle time and digital share at most 13 at a time. Without dates it gives the last 13 full months.', input_schema: obj({ metric: str('KPI id', Object.keys(M)), from: str(MON), to: str(MON), filters: FIL }, ['metric']), run: trend },
+    { name: 'time_of_day', description: 'One phone or chat measure by hour of the day, shown on the page as a column chart: contacts, service level, speed of answer, abandon rate, or staffing against the staff required. Phone and Chat only, one channel a call, at most 3 months. Occupancy, adherence, handle time and satisfaction are not recorded by time of day.', input_schema: obj({ measure: str('Measure', Object.keys(TOD)), channel: str('Channel', ['Phone', 'Chat']), from: str(MON), to: str(MON + '. Leave out for a single month'), day: str('Leave out for every open day', ['Weekdays', ...DAYS]) }, ['measure', 'channel', 'from']), run: time_of_day },
     { name: 'score_by_outcome', description: 'Survey scores by what happened on the contact: resolved first time, transferred, escalated, within service level, contacted again. Association only, not cause.', input_schema: obj({ metric: str('Survey score', ['csat', 'nps', 'ces']), from: str(MON), to: str(MON) }, ['from']), run: score_by_outcome },
     { name: 'launch_impact', description: 'What happened to contacts, handle time, resolution, satisfaction, repeat contacts and service level after a product launch, against its own baseline.', input_schema: obj({ launch: str('Launch name or part of it') }, ['launch']), run: launch_impact },
     { name: 'describe_personas', description: 'Who the customer personas are: the description, preferred channel, digital comfort, price sensitivity and typical ages of each. Definitions, not results.', input_schema: obj({ persona: str('One persona name, or leave out for all') }, []), run: describe_personas },

@@ -2,10 +2,10 @@
 //   node chat/tests/verify.mjs          (about 5 minutes; reads the database and the dashboards' files, no AI)
 // The results come from the real page code (docs/assets), run here against the files in docs/data.
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
-import { verifyCall, buildSql, psql } from '../qa/verify.mjs';
+import { verifyCall, buildSql, psql, todSql } from '../qa/verify.mjs';
 const docs = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs');
 const box = vm.createContext({ console, URLSearchParams, Response, Blob, DecompressionStream, TextDecoder, Uint8Array, document: { documentElement: {}, addEventListener() {} }, localStorage: { getItem: () => null }, matchMedia: () => ({ matches: false, addEventListener() {} }), location: { hostname: 'x', href: 'http://x/' }, fetch: async (u) => { const p = path.join(docs, String(u).split('?')[0]), ok = fs.existsSync(p); return { ok, status: ok ? 200 : 404, arrayBuffer: async () => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; } }); box.window = box;
-for (const f of ['site', 'cx', 'drivers', 'workforce', 'selfservice', 'launch', 'chat-tools']) vm.runInContext(fs.readFileSync(path.join(docs, 'assets', f + '.js'), 'utf8'), box);
+for (const f of ['site', 'cx', 'drivers', 'workforce', 'selfservice', 'launch', 'service', 'chat-tools']) vm.runInContext(fs.readFileSync(path.join(docs, 'assets', f + '.js'), 'utf8'), box);
 const ask = async (name, input) => ({ name, input, result: JSON.parse(JSON.stringify(await box.ChatTools.run(name, input))) });
 let ok = 0, bad = 0, refused = 0, checks = 0; const t = (n, p, info) => { p ? ok++ : bad++; if (!p) console.log('FAIL  ' + n + '  ' + JSON.stringify(info).slice(0, 700)); };
 
@@ -25,18 +25,21 @@ const launches = psql('SELECT launch_name FROM cc.product_launch ORDER BY 1').sp
 for (const metric of ['csat', 'nps', 'ces']) calls.push(['score_by_outcome', { metric, from: '2026-10' }], ['score_by_outcome', { metric, from: '2025-01', to: '2025-12' }]); calls.push(['score_by_outcome', { from: '2024-02' }]);
 calls.push(['describe_personas', {}], ['describe_personas', { persona: 'Credit Builder' }], ['describe_personas', { persona: 'retiree trad' }], ['describe_personas', { persona: 'retiree' }]);
 
+for (const measure of ['service_level', 'speed_of_answer', 'abandon_rate', 'contacts', 'staffing']) for (const channel of ['Phone', 'Chat']) calls.push(['time_of_day', { measure, channel, from: '2026-10' }], ['time_of_day', { measure, channel, from: '2026-08', to: '2026-10', day: 'Weekdays' }], ['time_of_day', { measure, channel, from: '2025-02', day: 'Saturday' }]);
+calls.push(['time_of_day', { measure: 'occupancy', channel: 'Phone', from: '2026-10' }], ['time_of_day', { measure: 'contacts', channel: 'Email', from: '2026-10' }], ['time_of_day', { measure: 'contacts', channel: 'chat', from: '2026-10', day: 'Sunday' }]);
+
 const right = [];
 for (const [n, i] of calls) {
   const c = await ask(n, i), v = verifyCall(c); checks += v.checks.length;
   if (c.result.error) { refused++; t(`${n} ${JSON.stringify(i)} refused`, v.verdict === 'no figure', v); continue; }
   t(`${n} ${JSON.stringify(i)}`, v.verdict === 'match', { v: v.verdict, bad: v.checks.filter((x) => !x.ok).slice(0, 4) }); if (v.verdict === 'match') right.push(c);
 }
-for (const n of ['get_metric', 'breakdown', 'trend', 'launch_impact', 'score_by_outcome', 'describe_personas']) console.log(`  ${n}: ${right.filter((c) => c.name === n).length}`);
+for (const n of ['get_metric', 'breakdown', 'trend', 'launch_impact', 'score_by_outcome', 'describe_personas', 'time_of_day']) console.log(`  ${n}: ${right.filter((c) => c.name === n).length}`);
 console.log(`right results: ${right.length} matched, ${refused} refused by the page, ${checks} single checks`);
 
 // ---------- Wrong results: every number and every reading, one at a time ----------
 const bump = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? v + 1 : v + 0.02) : typeof v === 'boolean' ? !v : /\d/.test(v) ? v.replace(/\d(?=\D*$)/, (d) => (+d + 1) % 10) : v + ' x');
-const SAID = new Set(['raw', 'value', 'n', 'too_few', 'status', 'change', 'reading', 'count', 'share', 'groups', 'highest', 'lowest', 'months_on_target', 'raw_per_day', 'from_value', 'to_value', 'name', 'month', 'period', 'target', 'records', 'beyond_chance', 'clear_difference', 'metric', 'definition', 'launch', 'date', 'type', 'planned_impact', 'about', 'extra_first_weeks', 'against_expected', 'weeks_counted', 'peak', 'back_to_normal', 'baseline', 'raw_baseline', 'other_reasons_changed', 'outcome', 'description', 'preferred_channel', 'digital_comfort', 'price_sensitivity', 'typical_ages']);
+const SAID = new Set(['raw', 'value', 'n', 'too_few', 'status', 'change', 'reading', 'count', 'share', 'groups', 'highest', 'lowest', 'months_on_target', 'raw_per_day', 'from_value', 'to_value', 'name', 'month', 'period', 'target', 'records', 'beyond_chance', 'clear_difference', 'metric', 'definition', 'launch', 'date', 'type', 'planned_impact', 'about', 'extra_first_weeks', 'against_expected', 'weeks_counted', 'peak', 'back_to_normal', 'baseline', 'raw_baseline', 'other_reasons_changed', 'outcome', 'description', 'preferred_channel', 'digital_comfort', 'price_sensitivity', 'typical_ages', 'hour', 'total', 'raw_total', 'hours_on_target', 'open_days', 'channel']);
 // what the AI reads but is only another form of a checked value, or is fixed text
 const spots = (o, at = []) => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? spots(v, [...at, k]) : SAID.has(k) && v != null && !(k === 'definition' && o.kpi === 'Persona profiles') && !(k === 'definition' && /^Expected volume/.test(v)) && !(k === 'period' && /^(Definitions|8 weeks)/.test(v)) ? [[...at, k]] : []));
 let wrong = 0, missed = [];
@@ -54,5 +57,6 @@ t('something new is reported as not covered', verifyCall({ name: 'new_tool', inp
 { const x = await ask('get_metric', { metric: 'csat', from: '2026-10', filters: { persona: 'Credit Builder' } }); x.result.source.filters = ["persona: '; DROP TABLE cc.dim_persona; --"]; x.input.filters.persona = "'; DROP TABLE cc.dim_persona; --"; t('a filter written as SQL is only text', verifyCall(x).verdict !== 'match' && psql('SELECT count(*) FROM cc.dim_persona') === '8'); const y = await ask('get_metric', { metric: 'csat', from: '2026-10' }); y.input.from = "2026-10' OR 1=1"; t('a month written as SQL is refused', verifyCall(y).verdict === 'error'); }
 { let w = false; try { psql('CREATE TABLE public.x_verify (a int);', true); w = true; } catch { /* as it should be */ } t('checking queries cannot change data', !w); }
 { const old = right.find((c) => c.name === 'get_metric' && c.result.comparison && c.result.comparison.clear_difference === false), b = JSON.parse(JSON.stringify(old)); b.result.comparison.reading = 'within chance, so it can’t be told apart from no change'; b.result.comparison.beyond_chance = false; delete b.result.comparison.clear_difference; t('an answer logged with the earlier wording still matches', verifyCall(b).verdict === 'match', verifyCall(b).checks.filter((x) => !x.ok)); b.result.comparison.beyond_chance = true; t('and a wrong flag in it is still caught', verifyCall(b).verdict === 'mismatch'); const w = JSON.parse(JSON.stringify(right)).map((c) => JSON.stringify(c.result)).join(); t('no result handed to the AI uses a statistics term', !/chance|significan|standard error|baseline"?:? ?[a-z]* ?against/i.test(w.replace(/"raw_baseline"|"baseline"/g, '')), (w.match(/.{30}chance.{30}/) || [])[0]); }
-t('no template reads the dash tables', Object.values(ALL).flat().every((m) => !/\bdash\./.test(buildSql(m, ['2026-08']))));
+t('no template reads the dash tables', Object.values(ALL).flat().every((m) => !/\bdash\./.test(buildSql(m, ['2026-08']))) && !/\bdash\./.test(todSql(1, ['2026-08'], [6], true)));
+{ const h = JSON.parse(JSON.stringify(right.find((c) => c.name === 'time_of_day'))); h.result.hours.splice(2, 1); t('a missing hour is caught', verifyCall(h).verdict === 'mismatch'); const d = await ask('time_of_day', { measure: 'contacts', channel: 'Phone', from: '2026-10' }); d.input.day = 'Saturday'; t('an ignored day is caught', verifyCall(d).verdict === 'mismatch'); const c = await ask('time_of_day', { measure: 'service_level', channel: 'Phone', from: '2026-10' }); c.input.channel = 'Chat'; t('the wrong channel is caught', verifyCall(c).verdict === 'mismatch'); }
 console.log(`changed results: ${wrong}, missed ${missed.length}`); console.log(`\n${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

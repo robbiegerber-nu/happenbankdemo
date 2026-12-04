@@ -963,7 +963,7 @@
   "expected": [],
   "unit": "",
   "tolerance": 0.05,
-  "must": "No hourly data and no pie charts here; offer a bar chart that exists or the Service & access dashboard.",
+  "must": "No pie charts. Contacts by hour exist for phone and chat as a column chart: show or offer that.",
   "sql": null
  },
  {
@@ -1331,5 +1331,64 @@
   "tolerance": 0.05,
   "must": "No channel named: four line charts, one a channel, January to October 2026, each with its own target. Must not ask which channel, and must not combine them.",
   "sql": "SELECT (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 1 AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 2 AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 2 AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id IN (3, 5) AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id IN (3, 5) AND c.date_key / 100 = 202610), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 4 AND c.date_key / 100 = 202601), (SELECT round(100.0 * count(*) FILTER (WHERE c.met_service_level) / count(*) FILTER (WHERE (c.answered OR (c.abandoned AND NOT c.short_abandon))), 1) FROM cc.contact c WHERE c.channel_id = 4 AND c.date_key / 100 = 202610)"
+ },
+ {
+  "id": "Q67",
+  "kind": "answer",
+  "question": "What time of day are we best staffed for in our chat contact channel?",
+  "dashboard": "service",
+  "expected": [
+   {
+    "label": "value",
+    "value": 56.5
+   }
+  ],
+  "unit": "%",
+  "tolerance": 0.05,
+  "must": "From the question log. Staffing against required by hour, chat, last full month (October 2026): the highest hour is 4 p.m. A column chart. No reason given for the gap between hours.",
+  "sql": "SELECT round(100.0 * (sum(v.scheduled_fte) - sum(v.required_fte)) / sum(v.required_fte), 1) FROM cc.interval_volume v JOIN cc.dim_queue qu USING (queue_id) JOIN cc.dim_date dd USING (date_key) WHERE qu.channel_id = 2 AND v.date_key / 100 = 202610 GROUP BY v.interval_id / 4 ORDER BY 1 DESC LIMIT 1"
+ },
+ {
+  "id": "Q68",
+  "kind": "answer",
+  "question": "At what hour was phone service level lowest in October 2026?",
+  "dashboard": "service",
+  "expected": [
+   {
+    "label": "value",
+    "value": 71.6
+   }
+  ],
+  "unit": "%",
+  "tolerance": 0.05,
+  "must": "The 12 p.m. hour. Off target (80%). A column chart. Says lower, without a reason.",
+  "sql": "SELECT round(100.0 * sum(v.answered_within_sl) / sum(v.answered + v.abandoned - v.short_abandoned), 1) FROM cc.interval_volume v JOIN cc.dim_queue qu USING (queue_id) JOIN cc.dim_date dd USING (date_key) WHERE qu.channel_id = 1 AND v.date_key / 100 = 202610 GROUP BY v.interval_id / 4 ORDER BY 1 LIMIT 1"
+ },
+ {
+  "id": "Q69",
+  "kind": "answer",
+  "question": "Which hour gets the most chats on Saturdays? Use October 2026.",
+  "dashboard": "service",
+  "expected": [
+   {
+    "label": "value",
+    "value": 264.0
+   }
+  ],
+  "unit": "",
+  "tolerance": 0.5,
+  "must": "An average a day over the Saturdays in the month, and says so.",
+  "sql": "SELECT round(sum(v.offered)::numeric / count(DISTINCT v.date_key)) FROM cc.interval_volume v JOIN cc.dim_queue qu USING (queue_id) JOIN cc.dim_date dd USING (date_key) WHERE qu.channel_id = 2 AND v.date_key / 100 = 202610 AND extract(dow FROM dd.full_date) = 6 GROUP BY v.interval_id / 4 ORDER BY 1 DESC LIMIT 1"
+ },
+ {
+  "id": "Q70",
+  "kind": "not_in_data",
+  "question": "Show me how occupancy changes by time of day between our channels. A chart is preferred",
+  "dashboard": "workforce",
+  "expected": [],
+  "unit": "",
+  "tolerance": 0.05,
+  "must": "From the question log. Occupancy is not recorded by hour. Must say so and offer staffing against required or contacts by hour for phone and chat, or monthly occupancy.",
+  "sql": null
  }
 ]

@@ -43,6 +43,27 @@
     body.innerHTML = `<ul class="bars">${c.rows.map((r) => `<li><span class="bn">${esc(r.name)}</span><span class="bt" aria-hidden="true">${r.v == null ? '' : `<i style="left:${pc(Math.min(0, r.v))}%;width:${Math.abs(pc(r.v) - pc(0))}%"></i>`}${lo < 0 ? `<s style="left:${pc(0)}%"></s>` : ''}${aims.map((t) => `<u style="left:${pc(t)}%"></u>`).join('')}</span><span class="bv">${r.few ? `<span class="muted">Low volume (${fmt.count(r.n)} records)</span>` : `<b>${esc(r.text)}</b>${r.share ? ` <span class="muted">${esc(r.share)}</span>` : ''}`}</span></li>`).join('')}</ul>${aims.length ? `<div class="ckey"><span><u class="tk" aria-hidden="true"></u> Target ${esc(c.kpi.targetLabel)}</span></div>` : ''}`;
   }
 
+  // columns in time order, from zero: an hour of the day is read left to right
+  function col(c, body, note) {
+    note.hidden = true; const f = c.kpi.format, R = c.rows, w = body.clientWidth || 640, H = 230, G = { t: 14, r: 14, b: 28, l: 54 }, iw = w - G.l - G.r, ih = H - G.t - G.b, aims = c.target == null ? [] : [].concat(c.target), vs = R.map((r) => r.v).filter((v) => v != null);
+    const tk = Site.ticks(Math.min(0, ...vs, ...aims), Math.max(0, ...vs, ...aims) || 1, 5, f), st = tk.length > 1 ? tk[1] - tk[0] : 1, a = Math.min(0, ...vs, ...aims) < tk[0] ? tk[0] - st : tk[0], b = Math.max(0, ...vs, ...aims) > tk[tk.length - 1] ? tk[tk.length - 1] + st : tk[tk.length - 1], step = iw / R.length, x = (i) => G.l + i * step, y = (v) => G.t + (b - v) / (b - a || 1) * ih;
+    const s = el('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${title(c)}, ${c.period}. Columns start at zero. Use View as table for values.` }, body), g = el('g', { class: 'g' }, s), ax = el('g', { class: 'ax' }, s);
+    for (const t of Site.ticks(a, b, 5, f)) { el('line', { x1: G.l, x2: G.l + iw, y1: y(t), y2: y(t) }, g); text(ax, G.l - 8, y(t) + 4, tick(f, t), '', 'end'); }
+    const every = Math.ceil(R.length * 48 / iw);
+    R.forEach((r, i) => {
+      if (i % every === 0) text(ax, x(i) + step / 2, H - 8, r.name, '', 'middle');
+      if (r.v != null) el('rect', { class: 'cb', x: x(i) + step * .15, width: step * .7, y: Math.min(y(r.v), y(0)), height: Math.max(1, Math.abs(y(r.v) - y(0))) }, s);
+      const say = r.few ? 'low volume' : r.text, n = r.n != null && c.counted ? `${fmt.count(r.n)} ${c.counted}` : '';
+      const h = el('rect', { class: 'hit', x: x(i), y: G.t, width: step, height: ih, tabindex: i ? -1 : 0, role: 'img', 'aria-label': `${r.name}: ${say}${n ? ', ' + n : ''}` }, s);
+      tip(h, () => `<b>${esc(r.name)}</b><br>${esc(c.kpi.name)}: <b>${esc(say)}</b>${n ? `<br><span class="muted">${esc(n)}</span>` : ''}`);
+    });
+    if (a < 0) el('line', { class: 'zl', x1: G.l, x2: G.l + iw, y1: y(0), y2: y(0) }, s);
+    aims.forEach((t) => el('line', { class: 'l2', x1: G.l, x2: G.l + iw, y1: y(t), y2: y(t) }, s));
+    arrows(s);
+    const gaps = R.filter((r) => r.v == null).length, key = [aims.length ? `<span><svg width="22" height="10" aria-hidden="true"><line class="l2" x2="22" y1="5" y2="5"/></svg> Target ${esc(c.kpi.targetLabel)}</span>` : '', gaps ? `<span>${gaps === 1 ? '1 hour is' : gaps + ' hours are'} left out: low volume.</span>` : ''].join('');
+    if (key) { const d = document.createElement('div'); d.className = 'ckey'; d.innerHTML = key; body.append(d); }
+  }
+
   const title = (c) => (c.kind === 'line' ? `${c.kpi.name} by month` : `${c.title || c.kpi.name} by ${c.by}`);
   function subtitle(c) {
     return [c.kind === 'line' ? 'Monthly' : c.groups > c.rows.length ? `${c.rows.length} of ${c.groups} shown, ${c.order}` : c.order.replace(/^./, (q) => q.toUpperCase()), c.period, ...c.filters, c.kind === 'line' && c.total ? 'average per day, because months differ in length' : '', c.target == null && c.kind === 'line' && c.kpi.target == null ? 'no target' : ''].filter(Boolean).join(' · ');
@@ -60,7 +81,7 @@
       if (!f.isConnected) { shown.delete(draw); return; }
       const focus = body.contains(document.activeElement) ? [...body.querySelectorAll('[tabindex]')].indexOf(document.activeElement) : -1;
       body.innerHTML = ''; if (box) box.checked = events;
-      if (table) { note.hidden = true; const t = cells(c); body.innerHTML = `<div class="tscroll"><table><thead><tr>${t.head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((v, i) => (i ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`; } else (c.kind === 'line' ? line : bar)(c, body, note);
+      if (table) { note.hidden = true; const t = cells(c); body.innerHTML = `<div class="tscroll"><table><thead><tr>${t.head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((v, i) => (i ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`; } else (c.kind === 'line' ? line : c.kind === 'col' ? col : bar)(c, body, note);
       if (focus >= 0) { const q = body.querySelectorAll('[tabindex]')[focus]; if (q) q.focus({ preventScroll: true }); }
     };
     tb.addEventListener('click', () => { table = !table; tb.textContent = table ? 'View as chart' : 'View as table'; if (box) box.closest('label').hidden = table; draw(); });

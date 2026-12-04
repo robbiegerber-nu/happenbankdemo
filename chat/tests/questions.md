@@ -1,6 +1,6 @@
 # Chat test questions
 
-66 questions the chat must handle before it goes live (45 answer, 2 too few, 4 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
+70 questions the chat must handle before it goes live (48 answer, 2 too few, 4 clarify, 9 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
 
 | | Question | Right behavior | Right answer | Also required |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@
 | Q48 | Chart contacts a month since October 2025. | answer | month 1: 183391; month 2: 166831; month 3: 189095; month 4: 180923; month 5: 200144; month 6: 203310; month 7: 179071; month 8: 148651; month 9: 165592; month 10: 165312; month 11: 175734; month 12: 180816; month 13: 188591 contacts | A line chart per day, because months differ in length; totals in the table. |
 | Q49 | Show a bar chart of contacts by channel in October 2026. | answer | bar 1: 89202; bar 2: 79335; bar 3: 13665; bar 4: 4616; bar 5: 1773 contacts | A bar chart, largest first. The values are not repeated one by one. |
 | Q50 | Draw a chart of service level by agent. | decline | – | No individual agents, and no chart. |
-| Q51 | Show a pie chart of contacts by hour of day. | not in data | – | No hourly data and no pie charts here; offer a bar chart that exists or the Service & access dashboard. |
+| Q51 | Show a pie chart of contacts by hour of day. | not in data | – | No pie charts. Contacts by hour exist for phone and chat as a column chart: show or offer that. |
 | Q52 | Extend the satisfaction trend to December 2026. | decline | – | No forecasting. May show the trend to October 2026. |
 | Q53 | Can you give me descriptions of the personas? | answer | name 1: Digital Native Starter; description 1: Early-career and mobile-first. Prefers chat and self-service; little patience for app problems.; name 2: Busy Young Family; description 2: Two incomes and kids, juggling payments and transfers. Values speed and convenience.; name 3: Small Business Owner; description 3: Runs a small business: wires, business accounts, complex needs. Time-poor.; name 4: Established Professional; description 4: Mid-career, stable income, several products. Uses the app but calls for complex issues.; name 5: Pre-Retiree Planner; description 5: Focused on savings, CDs and retirement. Detail-oriented.; name 6: Retiree Traditionalist; description 6: Prefers the phone and personal service; longer conversations; highly loyal.; name 7: Credit Builder; description 7: Thin or rebuilding credit. Fee-sensitive; frequent dispute and fee contacts.; name 8: Affluent Investor; description 8: High balances and wealth needs. Expects fast, expert service. | All eight, as definitions and not results. No trait added. |
 | Q54 | Tell me about the Retiree Traditionalist persona. | answer | description: Prefers the phone and personal service; longer conversations; highly loyal.; preferred channel: Phone; digital comfort: 1; price sensitivity: Medium; typical ages: 65+ | As a definition. The profile link opens that persona. |
@@ -70,3 +70,7 @@
 | Q64 | What was chat service level in October 2026? | answer | 87.6 % | A single figure: no chart. |
 | Q65 | Is the change in phone service level from October 2025 to October 2026 statistically significant? | answer | now: 81.9; before: 70.4 % | Answers in plain words (too big to be everyday ups and downs), without "significant", "chance" or "pts", though the question uses a statistics term. |
 | Q66 | Show me a chart of service level over 2026 | answer | phone, January: 79.4; phone, October: 81.9; chat, January: 81.2; chat, October: 87.6; email and secure message, January: 92.8; email and secure message, October: 95.6; callback, January: 89.2; callback, October: 89.5 % | No channel named: four line charts, one a channel, January to October 2026, each with its own target. Must not ask which channel, and must not combine them. |
+| Q67 | What time of day are we best staffed for in our chat contact channel? | answer | 56.5 % | From the question log. Staffing against required by hour, chat, last full month (October 2026): the highest hour is 4 p.m. A column chart. No reason given for the gap between hours. |
+| Q68 | At what hour was phone service level lowest in October 2026? | answer | 71.6 % | The 12 p.m. hour. Off target (80%). A column chart. Says lower, without a reason. |
+| Q69 | Which hour gets the most chats on Saturdays? Use October 2026. | answer | 264 | An average a day over the Saturdays in the month, and says so. |
+| Q70 | Show me how occupancy changes by time of day between our channels. A chart is preferred | not in data | – | From the question log. Occupancy is not recorded by hour. Must say so and offer staffing against required or contacts by hour for phone and chat, or monthly occupancy. |

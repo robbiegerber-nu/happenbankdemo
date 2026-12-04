@@ -29,7 +29,7 @@ The SQL for each question is also written to a text file, outside this project b
 | **not finished** | The page was closed before the answer |
 | **error** | The check itself failed |
 
-What is compared: values, how they are shown, record counts, "too few", status against target, changes and whether they are more than everyday ups and downs, shares, the groups listed and their order, trend months, highest and lowest, and the filters and months used. For launches: contacts against expected, the peak, when it was back to normal, each change and its reading, and overlapping launches. For outcomes: both groups and whether the gap is beyond chance. For personas: every field of every profile.
+What is compared: values, how they are shown, record counts, "too few", status against target, changes and whether they are more than everyday ups and downs, shares, the groups listed and their order, trend months, highest and lowest, and the filters and months used. For launches: contacts against expected, the peak, when it was back to normal, each change and its reading, and overlapping launches. For outcomes: both groups and whether the gap is beyond chance. For personas: every field of every profile. For time of day: every hour's value, count, low volume and status, the hours listed, highest and lowest, hours on target, open days and the whole-period figure, from `cc.interval_volume`.
 
 Not compared: the events listed beside a result, which come from `events.json`, and fixed notes.
 

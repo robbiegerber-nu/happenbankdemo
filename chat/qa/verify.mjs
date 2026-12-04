@@ -165,6 +165,24 @@ function launchSpread(weeks, m) { // how far handle time normally moves from wee
   const [x, d] = LR[m], b = weeks.filter((r) => r.reasons === 'affected' && r.week >= -8 && r.week <= -3 && +r[d] > 0), all = b.reduce((t, r) => t + +r[x], 0) / b.reduce((t, r) => t + +r[d], 0); return b.length > 1 ? Math.sqrt(b.reduce((t, r) => t + (+r[x] / +r[d] - all) ** 2, 0) / (b.length - 1)) : 0;
 }
 
+// ---------- Time of day: cc.interval_volume by hour. Written separately from docs/assets/service.js and the chat's tool ----------
+const TODM = { service_level: 'sl', speed_of_answer: 'asa', abandon_rate: 'abandon', contacts: 'volume', staffing: 'staffing' }, TODD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const TODV = { sl: (p) => (p.a + p.b - p.s > 0 ? 100 * p.w / (p.a + p.b - p.s) : null), asa: (p) => (p.a > 0 ? p.z / p.a : null), abandon: (p) => (p.o > 0 ? 100 * p.b / p.o : null), volume: (p) => p.o, staffing: (p) => (p.r > 0 ? 100 * (p.h - p.r) / p.r : null) };
+const TODC = { sl: (p) => p.a + p.b - p.s, asa: (p) => p.a, abandon: (p) => p.o };
+export const todSql = (ch, ms, dows, byHour) => `SELECT ${byHour ? 'v.interval_id / 4 AS hour, ' : ''}sum(v.offered) AS o, sum(v.answered) AS a, sum(v.answered_within_sl) AS w, sum(v.abandoned) AS b, sum(v.short_abandoned) AS s,
+       sum(round(coalesce(v.asa_sec, 0) * v.answered, 1)) AS z, sum(v.scheduled_fte) AS h, sum(v.required_fte) AS r,
+       count(DISTINCT v.date_key) FILTER (WHERE v.offered > 0 OR v.required_fte > 0) AS days
+FROM cc.interval_volume v JOIN cc.dim_queue qu USING (queue_id) JOIN cc.dim_date dd USING (date_key)
+WHERE qu.channel_id = ${ch} AND v.date_key BETWEEN ${lo(ms[0])} AND ${hi(ms[ms.length - 1])}${dows ? ` AND extract(dow FROM dd.full_date) IN (${dows.join(', ')})` : ''}${byHour ? '\nGROUP BY 1 ORDER BY 1' : ''}`;
+function todKpi(m, ch) {
+  const n = ch === 1 ? 'phone' : 'chat';
+  if (m === 'sl') return KPI[ch === 1 ? 'sl_phone' : 'sl_chat'];
+  if (m === 'asa') return ch === 1 ? KPI.asa_phone : { ...KPI.asa_phone, name: 'Average speed of answer, chat', target: 60, watch: 75, targetLabel: '≤ 60 s', definition: 'Average time answered chats waited in the queue before reaching an agent.' };
+  if (m === 'abandon') return { ...KPI.abandon, name: 'Abandon rate, ' + n, target: null, definition: `Share of ${ch === 2 ? 'chats' : 'phone calls'} where the customer left before reaching an agent.` };
+  if (m === 'staffing') return { ...KPI.staffing, name: 'Staffing vs required, ' + n, definition: `How far scheduled ${n} staff were above (+) or below (−) the staff needed to meet service level.` };
+  return { ...KPI.volume, name: (ch === 1 ? 'Phone' : 'Chat') + ' contacts', definition: `All ${n} contacts customers started. No target.` };
+}
+
 // ---------- Checking one request ----------
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], toYm = (s) => { const [m, y] = String(s).split(' '); return `${y}-${String(MON.indexOf(m) + 1).padStart(2, '0')}`; };
 const YM = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -184,12 +202,28 @@ const NO_N = new Set(['staffing']), PAIRED = new Set(['abandon', 'sl_email']);
    verdict: match, mismatch, no figure (the page refused the request), not covered, not finished, error */
 export function verifyCall(call) {
   const checks = [], sql = [], done = (verdict) => ({ verdict, checks, sql }), add = (what, logged, database, ok) => checks.push({ what, logged: logged ?? null, database: database ?? null, ok: !!ok });
-  if (!['get_metric', 'breakdown', 'trend', 'score_by_outcome', 'launch_impact', 'describe_personas'].includes(call.name)) return done(call.name === 'describe_data' ? 'no figure' : 'not covered');
+  if (!['get_metric', 'breakdown', 'trend', 'score_by_outcome', 'launch_impact', 'describe_personas', 'time_of_day'].includes(call.name)) return done(call.name === 'describe_data' ? 'no figure' : 'not covered');
   const r = call.result, i = call.input || {}; if (r == null) return done('not finished'); if (call.error || r.error) return done('no figure'); if (typeof r !== 'object') return done('not covered');
   // wording before December 4, 2026 -> wording since (Style Guide: no statistics terms). A logged answer may hold either
   const BIG = 'too big to be everyday ups and downs', SMALL = 'too small to tell apart from everyday ups and downs', NOW = { 'too few records to compare': 'low volume, so the two can’t be compared', 'within chance, so it can’t be told apart from no change': SMALL, 'beyond chance': BIG, 'improved, beyond chance': 'improved; the change is ' + BIG, 'slipped, beyond chance': 'slipped; the change is ' + BIG, 'changed, beyond chance': 'changed; the change is ' + BIG, 'chance not tested for this measure': 'not tested, so it can’t be said whether it is more than everyday ups and downs' };
   const either = (what, logged, old) => add(what, logged, NOW[old] ?? old, logged === old || logged === (NOW[old] ?? old)), clear = (s) => ('clear_difference' in s ? s.clear_difference : s.beyond_chance);
   const same = (what, a, b) => add(what, a, b, a === b), ask = (title, s) => { sql.push({ title, sql: s }); return rows(s); };
+  if (call.name === 'time_of_day') try {
+    const m = TODM[i.measure], ch = { phone: 1, chat: 2 }[norm(i.channel || '')]; if (!m || !ch) return done('not covered');
+    const ms = span(i.from, i.to), dows = i.day == null || i.day === '' ? null : i.day === 'Weekdays' ? [1, 2, 3, 4, 5] : [TODD.indexOf(i.day)]; if (dows && dows[0] < 0) return done('not covered');
+    const num = (p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, +v])), hrs = ask('By hour of day', todSql(ch, ms, dows, true)).map(num), all = num(ask('The whole period', todSql(ch, ms, dows, false))[0]);
+    const k = todKpi(m, ch), count = m === 'volume', V = (v) => Site.fmt.value(v, k.format, true), hn = (h) => `${h % 12 || 12} ${h < 12 ? 'a.m.' : 'p.m.'}`, close = (a, b) => a != null && b != null && Math.abs(+a - +b) <= 1e-6 * Math.max(1, Math.abs(+b));
+    same('metric', r.metric, k.name); same('definition', r.source.definition, k.definition); same('period', r.source.period, label(ms)); same('channel', r.channel, ch === 1 ? 'Phone' : 'Chat'); same('days', r.days, i.day || 'every open day'); same('open days', r.open_days, all.days);
+    same('target', r.target, k.target != null ? k.targetLabel : m === 'abandon' ? 'set for phone and chat together, not for one channel' : 'this KPI has no target');
+    const want = hrs.map((p) => { const v = TODV[m](p), n = TODC[m] ? TODC[m](p) : null; if (v == null || !p.days || (count && !v)) return null; const few = !count && n != null && n < k.minN, raw = count ? v / p.days : v;
+      return { hour: hn(p.hour), raw, value: count ? Site.fmt.count(Math.round(raw)) : V(v), n: n == null ? undefined : Math.round(n), too_few: few, status: k.target != null && !few ? Site.STATUS_WORD[Site.statusOf(k, v)] : undefined, total: count ? Site.fmt.count(v) : undefined, raw_total: count ? v : undefined, days: count ? p.days : undefined }; }).filter(Boolean);
+    same('hours listed', (r.hours || []).map((x) => x.hour).join('; '), want.map((x) => x.hour).join('; '));
+    (r.hours || []).forEach((x, j) => { const w = want[j]; if (!w) return; add(x.hour, x.raw, w.raw, close(x.raw, w.raw)); for (const f of ['value', 'n', 'too_few', 'status', 'total', 'raw_total', 'days']) same(`${x.hour}, ${f.replace('_', ' ')}`, x[f], w[f]); });
+    const ok = want.filter((x) => !x.too_few); if (ok.length) { const top = ok.reduce((x, y) => (y.raw > x.raw ? y : x)), low = ok.reduce((x, y) => (y.raw < x.raw ? y : x)); same('highest', r.highest, `${top.value} at ${top.hour}`); same('lowest', r.lowest, `${low.value} at ${low.hour}`); }
+    if (k.target != null) same('hours on target', r.hours_on_target, `${ok.filter((x) => x.status === Site.STATUS_WORD.good).length} of ${ok.length}`); else same('hours on target', r.hours_on_target, undefined);
+    const whole = TODV[m](all), wp = r.whole_period || {}; add('whole period', wp.raw, whole, close(wp.raw, whole)); if (count) same('whole period, as shown', wp.total, Site.fmt.count(whole)); else same('whole period, as shown', wp.value, V(whole));
+    return done(checks.every((c) => c.ok) ? 'match' : 'mismatch');
+  } catch (e) { add('could not be checked', null, String(e.message).slice(0, 300), false); return done('error'); }
   if (call.name === 'describe_personas') try {
     const all = ask('Persona profiles', personaSql()), want = i.persona ? all.filter((x) => norm(x.name) === norm(i.persona)).concat(all.filter((x) => norm(x.name) !== norm(i.persona) && norm(x.name).includes(norm(i.persona)))).slice(0, 1) : all;
     same('personas listed', (r.personas || []).map((x) => x.name).join('; '), want.map((x) => x.name).join('; ')); (r.personas || []).forEach((p, j) => { for (const f of ['description', 'preferred_channel', 'digital_comfort', 'price_sensitivity', 'typical_ages']) same(p.name + ', ' + f.replace('_', ' '), p[f], (want[j] || {})[f]); });
