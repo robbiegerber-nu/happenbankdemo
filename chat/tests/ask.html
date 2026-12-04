@@ -9,6 +9,8 @@
 <h1>Ask the test questions</h1><p><button id="go">Start</button> <span id="s">Not started</span></p><table id="t"></table>
 <script>
 const P = new URLSearchParams(location.search), SERVER = 'http://127.0.0.1:' + (+P.get('port') || 8787), $ = (i) => document.getElementById(i); window.results = [];
+// words a business reader shouldn't meet (Style Guide: no statistics terms). Shown beside each answer for the marker
+const JARGON = /\bchance\b|significan|statistical|standard error|\bbaseline\b|\bsample\b|\bpts?\b|weeks? 0|against expected|\bCSAT\b|\bIVR\b|too_few|first_to_last/gi;
 const figures = (t) => (t.replace(/[, ]/g, '').match(/\d+(?:\.\d+)?/g) || []).map((x) => String(parseFloat(x)));
 const telling = (t) => [...new Set(figures(t.replace(/\b13 (full )?months\b/g, 'months')))].filter((x) => !(Number.isInteger(+x) && (+x <= 12 || (+x >= 2024 && +x <= 2026))));
 let pass = null;
@@ -23,9 +25,9 @@ $('go').addEventListener('click', async () => {
       const out = []; for (const c of r.calls) { const o = await ChatTools.run(c.name, c.input), s = JSON.stringify(o), content = s.length > 14000 ? JSON.stringify({ error: 'That result is too long. Ask for less at once.' }) : s; seen += ' ' + content; calls.push({ name: c.name, input: c.input, error: o.error || null, chart: o.chart ? o.chart.kind : null }); out.push({ id: c.id, content, ...(o.error ? { error: true } : {}) }); }
       r = await post('/tools', { conversation: id, results: out });
     }
-    const have = new Set(figures(seen)), row = { id: q.id, kind: q.kind, question: q.question, text: r.error ? null : r.text, failed: r.error ? r.error + ': ' + r.message : null, odd: r.error ? [] : telling(r.text).filter((x) => !have.has(x)), calls, charts: calls.filter((c) => c.chart).length, seconds: Math.round((Date.now() - t0) / 1000), expected: q.expected.map((e) => e.value), must: q.must };
+    const have = new Set(figures(seen)), row = { id: q.id, kind: q.kind, question: q.question, text: r.error ? null : r.text, failed: r.error ? r.error + ': ' + r.message : null, odd: r.error ? [] : telling(r.text).filter((x) => !have.has(x)), jargon: r.error ? [] : [...new Set(r.text.match(JARGON) || [])], calls, charts: calls.filter((c) => c.chart).length, seconds: Math.round((Date.now() - t0) / 1000), expected: q.expected.map((e) => e.value), must: q.must };
     results.push(row); localStorage.setItem('chat-test-run', JSON.stringify(results));
-    const tr = $('t').insertRow(); [q.id, q.question, row.text || row.failed, row.odd.length ? 'CHECK ' + row.odd.join(', ') : '', calls.map((c) => c.name + ' ' + JSON.stringify(c.input) + (c.chart ? ' [' + c.chart + ' chart]' : '') + (c.error ? ' ERROR ' + c.error : '')).join('\n'), row.expected.join(', ') + '\n' + row.must].forEach((x) => { tr.insertCell().textContent = x; });
+    const tr = $('t').insertRow(); [q.id, q.question, row.text || row.failed, (row.odd.length ? 'CHECK ' + row.odd.join(', ') : '') + (row.jargon.length ? ' WORDS ' + row.jargon.join(', ') : ''), calls.map((c) => c.name + ' ' + JSON.stringify(c.input) + (c.chart ? ' [' + c.chart + ' chart]' : '') + (c.error ? ' ERROR ' + c.error : '')).join('\n'), row.expected.join(', ') + '\n' + row.must].forEach((x) => { tr.insertCell().textContent = x; });
     $('s').textContent = `${results.length} of ${qs.length} asked`;
     if (['spend', 'day', 'visitor', 'offline', 'ai'].includes(r.error)) { $('s').textContent += ` · stopped at ${q.id}: ${r.message}`; return; }
   }

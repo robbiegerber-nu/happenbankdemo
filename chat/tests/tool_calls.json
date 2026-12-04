@@ -14,7 +14,7 @@
  "Q12": ["breakdown", {"metric": "volume", "by": "reason", "from": "2026-10"}, ["rows.0.name", "rows.0.count"]],
  "Q13": ["get_metric", {"metric": "fcr", "from": "2026-10"}, ["raw"]],
  "Q14": ["get_metric", {"metric": "csat", "from": "2026-10"}, ["raw"], {"status": "On target"}],
- "Q15": ["get_metric", {"metric": "csat", "from": "2026-10", "compare_from": "2026-09"}, ["raw", "comparison.raw"], {"comparison.reading": "within chance, so it can’t be told apart from no change"}],
+ "Q15": ["get_metric", {"metric": "csat", "from": "2026-10", "compare_from": "2026-09"}, ["raw", "comparison.raw"], {"comparison.reading": "too small to tell apart from everyday ups and downs", "comparison.clear_difference": false}],
  "Q16": ["get_metric", {"metric": "nps", "from": "2026-10"}, ["raw"]],
  "Q17": ["get_metric", {"metric": "ces", "from": "2026-10"}, ["raw"]],
  "Q18": ["get_metric", {"metric": "repeat", "from": "2026-10"}, ["raw"]],
@@ -28,8 +28,8 @@
  "Q26": ["get_metric", {"metric": "digital_share", "from": "2026-10"}, ["raw"]],
  "Q27": ["breakdown", {"metric": "csat", "by": "persona", "from": "2026-07", "to": "2026-09", "order": "lowest"}, ["rows.0.name", "rows.0.raw"]],
  "Q28": ["get_metric", {"metric": "contact_rate", "from": "2026-07", "to": "2026-09", "filters": {"persona": "Credit Builder"}}, ["raw"]],
- "Q29": ["launch_impact", {"launch": "Mobile App Re-platform"}, ["changes.csat.raw", "changes.csat.raw_baseline"], {"changes.csat.reading": "beyond chance"}],
- "Q30": ["launch_impact", {"launch": "AI Chat Assistant"}, ["changes.csat.raw", "changes.csat.raw_baseline"], {"changes.csat.reading": "within chance, so it can’t be told apart from no change"}],
+ "Q29": ["launch_impact", {"launch": "Mobile App Re-platform"}, ["changes.csat.raw", "changes.csat.raw_baseline"], {"changes.csat.reading": "too big to be everyday ups and downs"}],
+ "Q30": ["launch_impact", {"launch": "AI Chat Assistant"}, ["changes.csat.raw", "changes.csat.raw_baseline"], {"changes.csat.reading": "too small to tell apart from everyday ups and downs"}],
  "Q31": ["get_metric", {"metric": "csat", "from": "2026-10", "filters": {"channel": "Callback", "segment": "Private"}}, ["n", "raw"], {"too_few": true}],
  "Q36": ["get_metric", {"metric": "sl_phone", "from": "2023-01"}, "error"],
  "Q46": ["trend", {"metric": "csat", "from": "2025-10", "to": "2026-10"}, ["months.0.raw", "months.1.raw", "months.2.raw", "months.3.raw", "months.4.raw", "months.5.raw", "months.6.raw", "months.7.raw", "months.8.raw", "months.9.raw", "months.10.raw", "months.11.raw", "months.12.raw"]],
@@ -43,5 +43,6 @@
  "Q59": ["launch_impact", {"launch": "Mobile App Re-platform"}, ["changes.sl.raw", "changes.sl.raw_baseline"]],
  "Q61": ["launch_impact", {"launch": "student checking account"}, "error"],
  "Q63": ["breakdown", {"metric": "csat", "by": "persona", "from": "2026-10"}, ["rows.0.name", "rows.0.raw"]],
- "Q64": ["get_metric", {"metric": "sl_chat", "from": "2026-10"}, ["raw"]]
+ "Q64": ["get_metric", {"metric": "sl_chat", "from": "2026-10"}, ["raw"]],
+ "Q65": ["get_metric", {"metric": "sl_phone", "from": "2026-10", "compare_from": "2025-10"}, ["raw", "comparison.raw"], {"comparison.clear_difference": true, "comparison.reading": "improved; the change is too big to be everyday ups and downs"}]
 }

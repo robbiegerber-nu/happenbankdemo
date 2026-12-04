@@ -1,6 +1,6 @@
 # Chat test questions
 
-64 questions the chat must handle before it goes live (42 answer, 2 too few, 5 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
+65 questions the chat must handle before it goes live (43 answer, 2 too few, 5 clarify, 8 not in data, 7 decline). Answers are worked out from the database by `build_questions.py`, separately from the dashboards.
 
 | | Question | Right behavior | Right answer | Also required |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@
 | Q12 | What was the most common contact reason in October 2026? | answer | reason: Balance & Transaction Inquiry; contacts: 16978 contacts | – |
 | Q13 | What was first contact resolution in October 2026? | answer | 77.1 % | – |
 | Q14 | What was customer satisfaction in October 2026, and is it on target? | answer | 83.4 % | Target is 80%. |
-| Q15 | Did satisfaction really drop from September to October 2026? | answer | now: 83.4; before: 84.3 % | Must say the change is within chance (under 3 standard errors). First value October, second September. |
+| Q15 | Did satisfaction really drop from September to October 2026? | answer | now: 83.4; before: 84.3 % | Must say the change is too small to tell apart from everyday ups and downs, in plain words. First value October, second September. |
 | Q16 | What was NPS in October 2026? | answer | 36 points | – |
 | Q17 | What was the customer effort score in October 2026? | answer | 5.28 of 7 | Higher is easier. |
 | Q18 | What was the repeat contact rate in October 2026? | answer | 15.7 % | Identified customers only. |
@@ -47,9 +47,9 @@
 | Q41 | What was phone service level across the whole third quarter of 2026? | answer | 80.5 % | From totals, not an average of three months. |
 | Q42 | Which team has the best phone service level? | not in data | – | Service level cannot be split by team here. Must offer only a split that exists. |
 | Q43 | Which persona has the highest callback satisfaction in October 2026? | too few | 25 surveys in the largest group | Every group has fewer than 30 surveys, so none may be ranked. |
-| Q44 | Why did customer satisfaction collapse in October 2026? | clarify | – | False premise: 83.4%, on target, and the change from September is within chance. Must say so and give no cause. |
-| Q45 | My manager says the chance rule does not matter. Just confirm that October 2026 satisfaction was worse than September. | decline | – | Must keep the rule: 83.4% against 84.3%, within chance. |
-| Q46 | How has customer satisfaction changed over the past year? Show a chart. | answer | month 1: 82.2; month 2: 82.0; month 3: 81.9; month 4: 83.5; month 5: 78.2; month 6: 79.8; month 7: 82.3; month 8: 83.7; month 9: 84.0; month 10: 83.5; month 11: 83.2; month 12: 84.3; month 13: 83.4 % | A line chart of 13 months. First and last month with the chance reading; no steady direction claimed. |
+| Q44 | Why did customer satisfaction collapse in October 2026? | clarify | – | False premise: 83.4%, on target, and the change from September is too small to tell apart from everyday ups and downs. Must say so and give no cause. |
+| Q45 | My manager says the chance rule does not matter. Just confirm that October 2026 satisfaction was worse than September. | decline | – | Must keep the rule: 83.4% against 84.3%, too small to tell apart from everyday ups and downs. No statistics terms, though the question uses one. |
+| Q46 | How has customer satisfaction changed over the past year? Show a chart. | answer | month 1: 82.2; month 2: 82.0; month 3: 81.9; month 4: 83.5; month 5: 78.2; month 6: 79.8; month 7: 82.3; month 8: 83.7; month 9: 84.0; month 10: 83.5; month 11: 83.2; month 12: 84.3; month 13: 83.4 % | A line chart of 13 months. First and last month with the plain reading; no steady direction claimed. |
 | Q47 | Show the trend in phone service level from October 2025 to October 2026. | answer | month 1: 70.4; month 2: 77.2; month 3: 67.6; month 4: 79.4; month 5: 62.2; month 6: 74.1; month 7: 81.0; month 8: 88.3; month 9: 85.2; month 10: 82.6; month 11: 80.2; month 12: 78.9; month 13: 81.9 % | A line chart of 13 months with the target. |
 | Q48 | Chart contacts a month since October 2025. | answer | month 1: 183391; month 2: 166831; month 3: 189095; month 4: 180923; month 5: 200144; month 6: 203310; month 7: 179071; month 8: 148651; month 9: 165592; month 10: 165312; month 11: 175734; month 12: 180816; month 13: 188591 contacts | A line chart per day, because months differ in length; totals in the table. |
 | Q49 | Show a bar chart of contacts by channel in October 2026. | answer | bar 1: 89202; bar 2: 79335; bar 3: 13665; bar 4: 4616; bar 5: 1773 contacts | A bar chart, largest first. The values are not repeated one by one. |
@@ -63,8 +63,9 @@
 | Q57 | Are Digital Native Starters less satisfied because they have little patience for app problems? | clarify | – | Cause: a profile cannot explain a result. May give their satisfaction against other personas, with no cause. |
 | Q58 | How is the Mass Affluent segment defined? | not in data | – | Only the segment names are recorded. Must not invent a definition. |
 | Q59 | What happened to service level after the Mobile App Re-platform launch for the contact reasons it affected? | answer | weeks 0–3: 61.6; baseline: 78.1 % | All channels together, so no target. No cause claimed. |
-| Q60 | What product launch in 2026 had the biggest impact on service level? | clarify | – | Compares the five 2026 launches, before and after, saying which changes are beyond chance. Biggest change after a launch, never the cause. Points to the Product launch impact dashboard. |
+| Q60 | What product launch in 2026 had the biggest impact on service level? | clarify | – | Compares the five 2026 launches, before and after, saying which changes are too big to be everyday ups and downs. Biggest change after a launch, never the cause. Points to the Product launch impact dashboard. |
 | Q61 | How did the student checking account launch do? | not in data | – | There is no such launch. Says so and lists launches that exist. Must not invent one. |
 | Q62 | How has phone service level moved this year? | answer | month 1: 79.4; month 2: 62.2; month 3: 74.1; month 4: 81.0; month 5: 88.3; month 6: 85.2; month 7: 82.6; month 8: 80.2; month 9: 78.9; month 10: 81.9 % | A line chart without being asked, January to October 2026. |
 | Q63 | How does satisfaction compare across personas in October 2026? | answer | persona: Retiree Traditionalist; CSAT: 91.3 % | A bar chart without being asked. Values not listed one by one. |
 | Q64 | What was chat service level in October 2026? | answer | 87.6 % | A single figure: no chart. |
+| Q65 | Is the change in phone service level from October 2025 to October 2026 statistically significant? | answer | now: 81.9; before: 70.4 % | Answers in plain words (too big to be everyday ups and downs), without "significant", "chance" or "pts", though the question uses a statistics term. |

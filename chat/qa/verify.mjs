@@ -186,6 +186,9 @@ export function verifyCall(call) {
   const checks = [], sql = [], done = (verdict) => ({ verdict, checks, sql }), add = (what, logged, database, ok) => checks.push({ what, logged: logged ?? null, database: database ?? null, ok: !!ok });
   if (!['get_metric', 'breakdown', 'trend', 'score_by_outcome', 'launch_impact', 'describe_personas'].includes(call.name)) return done(call.name === 'describe_data' ? 'no figure' : 'not covered');
   const r = call.result, i = call.input || {}; if (r == null) return done('not finished'); if (call.error || r.error) return done('no figure'); if (typeof r !== 'object') return done('not covered');
+  // wording before December 4, 2026 -> wording since (Style Guide: no statistics terms). A logged answer may hold either
+  const BIG = 'too big to be everyday ups and downs', SMALL = 'too small to tell apart from everyday ups and downs', NOW = { 'too few records to compare': 'low volume, so the two can’t be compared', 'within chance, so it can’t be told apart from no change': SMALL, 'beyond chance': BIG, 'improved, beyond chance': 'improved; the change is ' + BIG, 'slipped, beyond chance': 'slipped; the change is ' + BIG, 'changed, beyond chance': 'changed; the change is ' + BIG, 'chance not tested for this measure': 'not tested, so it can’t be said whether it is more than everyday ups and downs' };
+  const either = (what, logged, old) => add(what, logged, NOW[old] ?? old, logged === old || logged === (NOW[old] ?? old)), clear = (s) => ('clear_difference' in s ? s.clear_difference : s.beyond_chance);
   const same = (what, a, b) => add(what, a, b, a === b), ask = (title, s) => { sql.push({ title, sql: s }); return rows(s); };
   if (call.name === 'describe_personas') try {
     const all = ask('Persona profiles', personaSql()), want = i.persona ? all.filter((x) => norm(x.name) === norm(i.persona)).concat(all.filter((x) => norm(x.name) !== norm(i.persona) && norm(x.name).includes(norm(i.persona)))).slice(0, 1) : all;
@@ -203,7 +206,7 @@ export function verifyCall(call) {
       const kp = m === 'sl' ? LAUNCH_SL : KPI[m], [, d, sc] = LR[m] || []; if (!d) { add(m, s.value, 'no such measure', false); continue; } const a = +A[m], b = +B[m], ch = Site.fmt.change(a, b, kp.format), vr = (p, n) => (n ? (p / sc) * (1 - p / sc) / n : 0);
       const sure = m === 'aht' ? Math.abs(a - b) >= 3 * Math.max(launchSpread(wk, 'aht') / Math.sqrt(v.weeks), 1e-9) : Math.abs(a - b) / sc >= 3 * Math.sqrt(vr(a, +A[d]) + vr(b, +B[d])), other = P[m] == null || Q[m] == null ? null : Site.fmt.change(b + (P[m] - Q[m]), b, kp.format);
       same(m + ', name', s.metric, kp.name); add(m, s.raw, a, near(s.raw, a, kp.format)); same(m + ', as shown', s.value, Site.fmt.value(a, kp.format, true)); add(m + ', baseline', s.raw_baseline, b, near(s.raw_baseline, b, kp.format)); same(m + ', baseline as shown', s.baseline, Site.fmt.value(b, kp.format, true)); same(m + ', change', s.change, ch.flat ? 'no change' : ch.text); same(m + ', too few', s.too_few, +A[d] < kp.minN);
-      same(m + ', reading', s.reading, sure ? 'beyond chance' : 'within chance, so it can’t be told apart from no change'); same(m + ', other reasons', s.other_reasons_changed, other == null ? null : other.flat ? 'no change' : other.text);
+      either(m + ', reading', s.reading, sure ? 'beyond chance' : 'within chance, so it can’t be told apart from no change'); same(m + ', other reasons', s.other_reasons_changed, other == null ? null : other.flat ? 'no change' : other.text);
     }
     return done(checks.every((x) => x.ok) ? 'match' : 'mismatch');
   } catch (e) { add('could not be checked', null, String(e.message).slice(0, 300), false); return done('error'); }
@@ -213,7 +216,7 @@ export function verifyCall(call) {
     for (const s of r.rows) {
       const pick = (h) => all.find((x) => x.outcome === s.outcome && x.happened === h), yes = pick(true), no = pick(false);
       for (const [w, g, d] of [['when it did', s.when_it_did, yes], ['when it did not', s.when_it_did_not, no]]) { const t = s.outcome + ', ' + w, x = d ? +d.value : null; add(t, g.raw, x, near(g.raw, x, kp.format)); same(t + ', as shown', g.value, x == null ? null : Site.fmt.value(x, kp.format, true)); same(t + ', records', g.n, d ? +d.n : 0); same(t + ', too few', g.too_few, (d ? +d.n : 0) < kp.minN); }
-      const n = (d) => ({ x: +d.x, den: +d.den, xx: +d.xx }); same(s.outcome + ', beyond chance', s.beyond_chance, !!(yes && no) && beyond('cx', n(yes), n(no)));
+      const n = (d) => ({ x: +d.x, den: +d.den, xx: +d.xx }); same(s.outcome + ', clear difference', clear(s), !!(yes && no) && beyond('cx', n(yes), n(no)));
     }
     return done(checks.every((x) => x.ok) ? 'match' : 'mismatch');
   } catch (e) { add('could not be checked', null, String(e.message).slice(0, 300), false); return done('error'); }
@@ -236,7 +239,7 @@ export function verifyCall(call) {
     };
     const change = (what, s, a, b, few) => { // a = later, b = earlier
       const c = Site.fmt.change(a.v, b.v, k.format), real = beyond(a.kind === undefined ? kind : a.kind, a, b), q2 = Site.changeQuality(k, a.v, b.v, c), word = few ? 'too few records to compare' : c.flat ? 'no change' : real === false ? 'within chance, so it can’t be told apart from no change' : real ? { better: 'improved, beyond chance', worse: 'slipped, beyond chance', neutral: 'changed, beyond chance' }[q2] : 'chance not tested for this measure';
-      add(what, s.change, c.flat ? 'no change' : c.text, s.change === (c.flat ? 'no change' : c.text)); same(what + ', reading', s.reading, word); same(what + ', beyond chance', s.beyond_chance, real);
+      add(what, s.change, c.flat ? 'no change' : c.text, s.change === (c.flat ? 'no change' : c.text)); either(what + ', reading', s.reading, word); same(what + ', clear difference', clear(s), real);
     };
     const num = (d) => ({ x: +d.x, den: +d.den, xx: d.xx == null ? null : +d.xx, v: +d.value });
 
